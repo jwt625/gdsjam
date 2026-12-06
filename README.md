@@ -46,7 +46,7 @@ GDSJam is a GDSII and DXF file viewer available as both a web application and de
 - **Interactive LVS** (layout vs schematic correspondence) for layouts that come with a schematic manifest: component tree, schematic and report on the left, highlighted layout on the right
 - **KLayout layer properties** (`.lyp`): layer names, groups, colors, fill patterns and default-hidden layers
 - **Fill styles**: solid, KLayout dither and hatch patterns, or outline
-- **Layer panel and minimap** docked at the right edge by default (windows at least 1024 px wide, first visit) or floating, with visibility controls and sync option; movable menu button
+- **Layer panel and minimap** docked at the right edge by default (windows at least 1024 px wide, first visit) or floating, with visibility controls and sync option; docked, they minimize to icons on a rail at the right edge; movable menu button
 - **Side panel** with Files and Examples tabs, organized like a file directory
 - **P2P collaboration** via WebRTC + Y.js (shareable sessions, host/viewer model, viewport sync)
 - **Interactive minimap** showing all participants' viewports

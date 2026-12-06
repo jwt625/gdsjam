@@ -159,6 +159,7 @@ $effect(() => {
 							<li>The layer panel and minimap start docked at the right edge on wide windows; their dock buttons float or dock them</li>
 							<li>Drag the docked column's left edge to resize it (arrow keys too; double-click resets); it folds to a rail when there is no room</li>
 							<li>Drag the floating minimap to the bottom-right corner to dock it; it sits there or at the bottom of the layer column</li>
+							<li>The docked minimap's minimize button puts it on the right rail as an icon; click the icon to show it again</li>
 							<li>In a session, the host can broadcast layer visibility ("Broadcast layers") and viewers can follow it ("Follow host")</li>
 						</ul>
 					{/if}
