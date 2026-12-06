@@ -269,7 +269,7 @@ export class RenderSourceBuilder {
 				const xy = (polygons[p] as DraftPolygon).xy;
 				const count = xy.length / 2;
 				polygonVertexStart[p] = v;
-				polygonTriangleStart[p] = triangles.length / 3;
+				polygonTriangleStart[p] = triangles.length;
 				let minX = Number.POSITIVE_INFINITY;
 				let minY = Number.POSITIVE_INFINITY;
 				let maxX = Number.NEGATIVE_INFINITY;
@@ -299,7 +299,7 @@ export class RenderSourceBuilder {
 				v += count;
 			}
 			polygonVertexStart[polygons.length] = v;
-			polygonTriangleStart[polygons.length] = triangles.length / 3;
+			polygonTriangleStart[polygons.length] = triangles.length;
 			batches.push({
 				layerId,
 				positions,

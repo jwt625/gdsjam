@@ -93,7 +93,7 @@ test.describe("WebGL2 renderer harness", () => {
 		expect(chain).not.toBeNull();
 		expect(chain?.[0]?.path).toBe("/array[417,63]");
 		expect(chain?.[0]?.cellName).toBe("unit");
-		expect(chain?.at(-1)?.path).toBe("");
+		expect(chain?.at(-1)?.path).toBe("/");
 	});
 
 	test("layer visibility toggles without rebuild and hides proxies", async ({ page }, testInfo) => {

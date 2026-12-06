@@ -21,7 +21,7 @@ import {
 import { composeChildFrame, FRAME_STRIDE, transformBBox } from "./traversal";
 
 export interface PickHit {
-	/** C1 path from the root cell ("" for the root itself). */
+	/** C1 path from the root cell ("/" for the root itself). */
 	path: string;
 	level: number;
 	cellId: number;
@@ -499,7 +499,7 @@ function distanceToBox(x: number, y: number, box: WorldBBox): number {
 function joinPath(chain: readonly ChainEntry[], extra?: string): string {
 	const segments = chain.map((entry) => entry.segment);
 	if (extra !== undefined) segments.push(extra);
-	return segments.length === 0 ? "" : `/${segments.join("/")}`;
+	return `/${segments.join("/")}`;
 }
 
 function leafHit(

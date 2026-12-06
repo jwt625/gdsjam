@@ -13,10 +13,10 @@ export const NO_CELL = 0xffffffff;
 export const REF_KIND_SREF = 0;
 export const REF_KIND_AREF = 1;
 
-/** Reference flag bits (`RenderReferences.flags`). */
+/** Reference flag bits (`RenderReferences.flags`), same values as W1's REF_FLAG_*. */
 export const REF_FLAG_MIRROR_X = 1;
-export const REF_FLAG_ABS_ROTATION = 2;
-export const REF_FLAG_ABS_MAGNIFICATION = 4;
+export const REF_FLAG_ABS_MAGNIFICATION = 2;
+export const REF_FLAG_ABS_ROTATION = 4;
 
 export interface RenderUnits {
 	/** Physical size of one DBU in meters (GDS UNITS second field). */
@@ -47,8 +47,9 @@ export interface RenderBatch {
 	 */
 	polygonVertexStart: Uint32Array;
 	/**
-	 * Polygon i owns triangles [polygonTriangleStart[i], polygonTriangleStart[i+1]),
-	 * counted in triangles (index offset = 3 * value). Length = polygonCount + 1.
+	 * Polygon i owns triangle index entries [polygonTriangleStart[i],
+	 * polygonTriangleStart[i+1]) of `triangles` (multiples of 3, same unit as
+	 * W1's LayerBatch). Length = polygonCount + 1.
 	 */
 	polygonTriangleStart: Uint32Array;
 	/** Per-polygon bbox, cell-local absolute DBU: minX, minY, maxX, maxY. */
@@ -180,6 +181,8 @@ export function validateRenderSource(source: RenderSource): string[] {
 			const polygons = batchPolygonCount(batch);
 			if (batch.polygonTriangleStart.length !== polygons + 1) {
 				problems.push(`${where}: polygonTriangleStart length mismatch`);
+			} else if (polygons > 0 && batch.polygonTriangleStart[polygons] !== batch.triangles.length) {
+				problems.push(`${where}: polygonTriangleStart does not end at triangles.length`);
 			}
 			if (batch.polygonBBox.length !== polygons * 4) {
 				problems.push(`${where}: polygonBBox length mismatch`);

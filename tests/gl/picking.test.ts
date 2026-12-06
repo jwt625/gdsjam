@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { applyAffine } from "../../src/lib/gl/math";
 import {
 	cellSegments,
+	decodeInstanceName,
+	encodeInstanceName,
 	parsePath,
 	resolvedOccurrenceBBox,
 	resolvePath,
@@ -73,6 +75,33 @@ describe("C1 paths", () => {
 		expect(resolvePath(scene, top, "/dup")).toBeNull();
 		expect(resolvePath(scene, top, "/dup@3")?.frame[4]).toBe(60);
 		expect(resolvePath(scene, top, "/arr[4,0]")).toBeNull();
+		expect(parsePath("/")).toEqual([]);
+	});
+
+	it("percent-encodes the five C1 characters in instance names", () => {
+		expect(encodeInstanceName("a/b[1]@x%y")).toBe("a%2Fb%5B1%5D%40x%25y");
+		expect(decodeInstanceName("a%2Fb%5B1%5D%40x%25y")).toBe("a/b[1]@x%y");
+		expect(encodeInstanceName("plain_name-1.2 (x)")).toBe("plain_name-1.2 (x)");
+		const b = new RenderSourceBuilder("escape");
+		const layer = b.layer(1, 0);
+		const leaf = b.cell("leaf");
+		b.rect(leaf, layer, 0, 0, 10, 10);
+		const top = b.cell("top");
+		b.sref(top, leaf, { name: "w/g[0]", x: 0 });
+		b.sref(top, leaf, { name: "", x: 20 });
+		b.aref(top, leaf, {
+			name: "a@b",
+			x: 40,
+			cols: 2,
+			rows: 1,
+			colPitch: [20, 0],
+			rowPitch: [0, 0],
+		});
+		const scene = prepareScene(b.build());
+		expect(cellSegments(scene, top)).toEqual(["w%2Fg%5B0%5D", "@1", "a%40b"]);
+		expect(resolvePath(scene, top, "/w%2Fg%5B0%5D")?.frame[4]).toBe(0);
+		expect(resolvePath(scene, top, "/@1")?.frame[4]).toBe(20);
+		expect(resolvePath(scene, top, "/a%40b[1,0]")?.frame[4]).toBe(60);
 	});
 });
 
@@ -87,7 +116,7 @@ describe("picking", () => {
 		// A point inside the left wall of the leaf "U" (local 100, 500).
 		const [wx, wy] = applyAffine(occurrence?.frame as Float64Array, 0, 100, 500);
 		const hits = pick(context(source, wx, wy, 1), { tolerancePx: 0.5 });
-		expect(hits.map((hit) => hit.path)).toEqual([path, "/q1/q2/q3", "/q1/q2", "/q1", ""]);
+		expect(hits.map((hit) => hit.path)).toEqual([path, "/q1/q2/q3", "/q1/q2", "/q1", "/"]);
 		expect(hits.map((hit) => hit.level)).toEqual([4, 3, 2, 1, 0]);
 		expect(hits[0]?.kind).toBe("polygon");
 		expect(hits[0]?.cellName).toBe("L0");

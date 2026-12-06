@@ -2,16 +2,37 @@
  * Instance paths per DevLog-008-00 contract C1 (DevLog-008-02).
  *
  * - Path = segments from the selected top cell: `/tx1/mod_te/mmi`. The top
- *   cell itself (level 0) is the empty path `""` (`"/"` is accepted as input).
- * - Segment = instance name when present and unique among siblings,
- *   `<name>@<ordinal>` for a duplicated name, `@<ordinal>` when unnamed.
+ *   cell itself (level 0) is `/` (`""` is accepted as input).
+ * - Segment = instance name when present (non-empty) and unique among
+ *   siblings, `<name>@<ordinal>` for a duplicated name, `@<ordinal>` when
+ *   unnamed.
  * - Array element suffix `[col,row]`; an AREF segment without suffix
  *   addresses the whole array.
+ * - Names are percent-encoded in segments: `%` `/` `[` `]` `@` become `%25`
+ *   `%2F` `%5B` `%5D` `%40` (C1 amendment 2026-12-05); nothing else is
+ *   escaped. Segments are kept encoded internally, so lookup needs no decode.
+ *   Must match W1's `src/lib/geometry/instancePath.ts` (replace this module
+ *   with it at the Wave 1 merge).
  */
 
 import type { PreparedScene } from "./prepareScene";
 import { REF_KIND_AREF, type RenderCell, type RenderReferences } from "./renderSource";
 import { composeChildFrame, FRAME_STRIDE, transformBBox } from "./traversal";
+
+/** C1 percent-encoding of an instance name for use in a segment. */
+export function encodeInstanceName(name: string): string {
+	return name.replace(
+		/[%/[\]@]/g,
+		(c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`,
+	);
+}
+
+/** Inverse of `encodeInstanceName`: decodes exactly the five C1 escapes. */
+export function decodeInstanceName(text: string): string {
+	return text.replace(/%(25|2F|5B|5D|40)/gi, (_, hex: string) =>
+		String.fromCharCode(Number.parseInt(hex, 16)),
+	);
+}
 
 const segmentCache = new WeakMap<PreparedScene, Map<number, string[]>>();
 const lookupCache = new WeakMap<PreparedScene, Map<number, Map<string, number>>>();
@@ -30,20 +51,21 @@ export function cellSegments(scene: PreparedScene, cellId: number): string[] {
 	const nameCount = new Map<string, number>();
 	for (let r = 0; r < refs.count; r++) {
 		const nameIndex = refs.nameIndex[r] as number;
-		if (nameIndex < 0) continue;
-		const name = strings[nameIndex] as string;
+		const name = nameIndex < 0 ? "" : (strings[nameIndex] as string);
+		if (name === "") continue;
 		nameCount.set(name, (nameCount.get(name) ?? 0) + 1);
 	}
 	const segments: string[] = [];
 	for (let r = 0; r < refs.count; r++) {
 		const nameIndex = refs.nameIndex[r] as number;
 		const ordinal = refs.ordinal[r] as number;
-		if (nameIndex < 0) {
+		const name = nameIndex < 0 ? "" : (strings[nameIndex] as string);
+		if (name === "") {
 			segments.push(`@${ordinal}`);
 			continue;
 		}
-		const name = strings[nameIndex] as string;
-		segments.push((nameCount.get(name) ?? 0) > 1 ? `${name}@${ordinal}` : name);
+		const encoded = encodeInstanceName(name);
+		segments.push((nameCount.get(name) ?? 0) > 1 ? `${encoded}@${ordinal}` : encoded);
 	}
 	byCell.set(cellId, segments);
 	return segments;
@@ -76,6 +98,7 @@ export function referenceIndexForSegment(
 }
 
 export interface ParsedSegment {
+	/** Segment without the array suffix, still percent-encoded. */
 	base: string;
 	element?: [number, number];
 }
