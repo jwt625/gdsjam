@@ -318,7 +318,12 @@ An agent that needs a change in a file it does not own records the request in it
   - Validated in KLayout 0.30.5.
   - 7 `render.yaml` colors lightened to contrast ratio 3.0 on the dark canvas (to confirm with Wentao).
 - [x] W12 footer info popover, landed on the trunk `a8ac04d`.
-- [ ] W9 fill patterns (KLayout bitmaps, GPL-2.0-or-later, allowed): final merge and gate in progress
+- [x] W9 fill patterns, landed on the trunk `567c79f` (fast-forward), plus `71fc2ef` (O shortcut text: "Cycle fill: solid, pattern, outline").
+  - KLayout dither bitmaps I0..I46 (GPL-2.0-or-later, attributed), WebGL2 pattern array texture, frame pass, minimap patterns; fill modes solid/pattern/outline.
+  - KLayout fidelity on Infinera with its `.lyp`: 96.5% of pixels match KLayout 0.30.5.
+  - GPU cost: pattern mode 2.5-5x solid (Infinera fit 10.73 vs 2.24 ms median); app zoom/pan stays vsync bound.
+  - Open, moved to W8: frame-pass cost and frame LOD, solid proxies in pattern mode, `transparent` has no effect, exact stipple offsets need the parser node index.
+  - Trunk gate 2026-12-05 22:43 (`71fc2ef`): check, lint (76 warnings, baseline), vitest 541 passed, build OK; Playwright WebGL2 59 passed (33 s), Pixi 59 passed (6.9 min), gl config 33 passed (35 s).
 
 ### Wave 3
 - [ ] W8 default WebGL2, pixi removed, regression checklist green
@@ -385,3 +390,9 @@ An agent that needs a change in a file it does not own records the request in it
   - `VITE_PARSER`/`VITE_RENDERER` are not declared in `vite-env.d.ts`.
   - Start-up console errors are not asserted in e2e.
   - Infinera e2e takes 23 s (desktop) and 66 s (iPad) to reach render idle under Pixi, the number to beat.
+- 2026-12-05, user request: removed the 15 branches already in `main`, on origin and locally, and their 14 worktrees, after checking that each was clean, pushed and matched origin.
+  - DevLog-007 sub-branches were not ancestors of `main` (rebased), but `git cherry` matched every commit; `473da91` adds the same lines as `9483ec1` in `main`.
+  - Untracked evidence (183 MB) moved from the worktrees into the main checkout's `artifacts/devlog-008/` (no collisions); the W6 LVS test cache is in `artifacts/devlog-008/w6-lvs-test-cache/`.
+  - Deleted tips (restore with `git branch <name> <sha>`): devlog-007 correctness-foundation `244a041`, integration `209df0f`, overview-prototype `111f218`, parser-diagnostics `0452f45`, parser-e2e `1ceec99`, playwright `c7b8b1b`, reference-raster `126c976`, scene-benchmarks `c1930b0`, scene-index `98ad6c6`, top-cell-ui `da966d6`; devlog-008 geometry `93416b9`, webgl `26cf24d`, overlays `4ac8835`, sidepanel `f7d4675`, lvs `8373631`.
+  - Remaining: trunk, picking, layerprops, footer, patterns (in the trunk, not yet in `main`).
+- 2026-12-05, gate time: the Pixi Playwright run takes 6.9 min against 33 s for WebGL2 (Infinera specs 1-6 min each on Pixi). Production has been WebGL2 since `web-v0.3.1`; proposed to gate on WebGL2 only and drop Pixi in W8 (awaiting Wentao).
