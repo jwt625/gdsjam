@@ -1,0 +1,111 @@
+<script module lang="ts">
+export interface LvsToggles {
+	outlines: boolean;
+	links: boolean;
+	spotlight: boolean;
+	fly: boolean;
+}
+</script>
+
+<script lang="ts">
+/** LVS toolbar: hover mode, display toggles, fit, match summary. */
+import type { LvsMode } from "../../lib/lvs/selection";
+
+interface Props {
+	mode: LvsMode;
+	toggles: LvsToggles;
+	designName: string;
+	matched: number;
+	total: number;
+	onMode: (m: LvsMode) => void;
+	onToggle: (k: keyof LvsToggles) => void;
+	onFit: () => void;
+}
+
+const { mode, toggles, designName, matched, total, onMode, onToggle, onFit }: Props = $props();
+
+const MODES: [LvsMode, string, string][] = [
+	["component", "Component", "Hover and click select one component (key 1)"],
+	["category", "Category", "Hover and click select every component of the same category (key 2)"],
+	["subsystem", "Subsystem", "Hover and click select the whole subsystem (key 3)"],
+];
+const TOGGLES: [keyof LvsToggles, string, string][] = [
+	["outlines", "Outlines", "Faint outlines of every matched layout occurrence (O)"],
+	["links", "Links", "Connector lines between schematic and layout"],
+	["spotlight", "Spotlight", "Dim everything outside the selection"],
+	["fly", "Fly", "Zoom the layout and schematic to a selection on click"],
+];
+</script>
+
+<div class="lvs-toolbar" data-testid="lvs-toolbar">
+	<span class="title" title={designName}>{designName}</span>
+	<span class="lbl">Mode</span>
+	<span class="grp">
+		{#each MODES as [m, label, tip]}
+			<button class:on={mode === m} title={tip} onclick={() => onMode(m)}>{label}</button>
+		{/each}
+	</span>
+	<span class="lbl">Show</span>
+	<span class="grp">
+		{#each TOGGLES as [k, label, tip]}
+			<button class:on={toggles[k]} title={tip} onclick={() => onToggle(k)}>{label}</button>
+		{/each}
+	</span>
+	<span class="grp"><button title="Fit schematic and layout (F)" onclick={onFit}>Fit</button></span>
+	<span class="sum" title="Schematic components with at least one claimed layout instance path">
+		{matched}/{total} matched
+	</span>
+</div>
+
+<style>
+	.lvs-toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 8px;
+		padding: 3px 6px;
+		background: var(--lvs-panel, #15181d);
+		border-bottom: 1px solid var(--lvs-line, #2a2f38);
+		font-size: 12px;
+	}
+	.title {
+		font-weight: 600;
+		max-width: 240px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.lbl {
+		color: var(--lvs-muted, #8a929e);
+	}
+	.grp {
+		display: flex;
+		border: 1px solid var(--lvs-line, #2a2f38);
+	}
+	button {
+		background: var(--lvs-panel2, #1b1f26);
+		color: var(--lvs-text, #d7dbe0);
+		border: 0;
+		border-right: 1px solid var(--lvs-line, #2a2f38);
+		border-radius: 0;
+		padding: 3px 7px;
+		font: inherit;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+	.grp button:last-child {
+		border-right: 0;
+	}
+	button:hover {
+		background: #252a33;
+	}
+	button.on {
+		background: #24384a;
+		color: #fff;
+	}
+	.sum {
+		margin-left: auto;
+		color: var(--lvs-muted, #8a929e);
+		font-variant-numeric: tabular-nums;
+	}
+</style>

@@ -16,6 +16,7 @@ import {
 	LvsSelectionModel,
 	members,
 	parseSelKey,
+	schematicGroupFor,
 	selForComponent,
 	selKey,
 } from "../../src/lib/lvs/selection";
@@ -172,6 +173,14 @@ describe("selection model", () => {
 			"Photodetector",
 		]);
 		expect(breadcrumb(index, null).map((c) => c.label)).toEqual(["Mini PIC"]);
+	});
+	it("frames selections by their schematic level", () => {
+		expect(schematicGroupFor(index, { type: "comp", key: "mzm" })).toBe("mzm");
+		expect(schematicGroupFor(index, { type: "comp", key: "mzm_arm_a" })).toBe("mzm");
+		expect(schematicGroupFor(index, { type: "comp", key: "laser_gain" })).toBe("tx_laser");
+		expect(schematicGroupFor(index, { type: "comp", key: "align_mark" })).toBeNull();
+		expect(schematicGroupFor(index, { type: "hier", key: "rx" })).toBe("rx");
+		expect(schematicGroupFor(index, { type: "cat", key: "pd" })).toBeNull();
 	});
 	it("tracks hover vs pin and notifies", () => {
 		const m = new LvsSelectionModel(index);
