@@ -105,8 +105,7 @@ test("Infinera example: LVS tab, split view, tree to layout and layout to tree",
 	page,
 	consoleMessages,
 }, testInfo) => {
-	// WebGL2 runs take about 10 s; the generous limit covers a cold dev server.
-	test.setTimeout(420_000);
+	test.setTimeout(60_000);
 	const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as ManifestLite;
 	const matched = manifest.components.filter(
 		(c) => c.layout.match !== "none" && c.layout.paths.length > 0,
@@ -118,7 +117,7 @@ test("Infinera example: LVS tab, split view, tree to layout and layout to tree",
 	// 1. Open the example from the Examples tab.
 	await page.getByTestId("side-panel-example-infinera-pic").click();
 	await page.evaluate(async () => {
-		await (window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 200_000 });
+		await (window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 45_000 });
 	});
 
 	// 2. LVS tab: matched counts from the example manifest.
@@ -251,8 +250,12 @@ test("Infinera example: LVS tab, split view, tree to layout and layout to tree",
 	});
 	expect(target, "no TE1 component large enough on screen").not.toBeNull();
 	const t = target as { id: string; path: string; x: number; y: number };
-	if (isTouch(testInfo)) await page.touchscreen.tap(t.x, t.y);
-	else await page.mouse.click(t.x, t.y);
+	if (isTouch(testInfo)) {
+		// A tap does not move the emulated mouse: it would stay on the tree row clicked in step 4 and
+		// hover whatever row scrolls under it when the tree reveals the selection.
+		await page.mouse.move(t.x, t.y);
+		await page.touchscreen.tap(t.x, t.y);
+	} else await page.mouse.click(t.x, t.y);
 	await expect(page.getByTestId("lvs-view")).toHaveAttribute("data-pin", /^comp:/, {
 		timeout: 5_000,
 	});
@@ -297,7 +300,7 @@ test("Infinera example: LVS tab, split view, tree to layout and layout to tree",
 	await expect.poll(() => page.evaluate(() => location.search)).not.toContain("lvssel");
 	// the viewer redraws at its restored width
 	await page.evaluate(() =>
-		(window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 60_000 }),
+		(window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 20_000 }),
 	);
 	await page.waitForTimeout(500);
 	await shot(page, testInfo, "05-exit");
@@ -310,7 +313,7 @@ async function openInfineraLvs(page: Page, matchedText: string): Promise<void> {
 	await page.waitForFunction(() => window.__GDSJAM_TEST__?.version === 1);
 	await page.getByTestId("side-panel-example-infinera-pic").click();
 	await page.evaluate(async () => {
-		await (window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 200_000 });
+		await (window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 45_000 });
 	});
 	await page.getByTestId("side-panel-tab-lvs").click();
 	await expect(page.getByTestId("lvs-matched")).toHaveText(matchedText, { timeout: 20_000 });
@@ -325,7 +328,7 @@ test("Infinera LVS view: resizable hierarchy and report column", async ({
 	page,
 	consoleMessages,
 }, testInfo) => {
-	test.setTimeout(420_000);
+	test.setTimeout(90_000);
 	const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as ManifestLite;
 	const matched = manifest.components.filter(
 		(c) => c.layout.match !== "none" && c.layout.paths.length > 0,

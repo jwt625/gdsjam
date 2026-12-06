@@ -56,7 +56,7 @@ function consoleErrors(messages: string[]): string[] {
 	);
 }
 
-async function renderIdle(page: Page, timeoutMs = 200_000) {
+async function renderIdle(page: Page, timeoutMs = 45_000) {
 	await page.evaluate(
 		(t) => (window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: t }),
 		timeoutMs,
@@ -74,7 +74,7 @@ async function loadSmall(page: Page) {
 		const api = window.__GDSJAM_TEST__ as GDSJamTestApi;
 		const buffer = await (await fetch("/__e2e_fixture__/small.gds")).arrayBuffer();
 		await api.loadFixture(buffer, "non_default_dbu.gds");
-		await api.waitForRenderIdle({ timeoutMs: 60_000 });
+		await api.waitForRenderIdle({ timeoutMs: 20_000 });
 	});
 }
 
@@ -187,7 +187,7 @@ test("dock, reload, L while docked, undock to the floating position, snap by dra
 		const api = window.__GDSJAM_TEST__ as GDSJamTestApi;
 		const buffer = await (await fetch("/__e2e_fixture__/small.gds")).arrayBuffer();
 		await api.loadFixture(buffer, "non_default_dbu.gds");
-		await api.waitForRenderIdle({ timeoutMs: 60_000 });
+		await api.waitForRenderIdle({ timeoutMs: 20_000 });
 	});
 	await expect(panel).toHaveAttribute("data-docked", "true");
 	await expect
@@ -314,7 +314,7 @@ test("Infinera: picking after docking, LVS split view next to the docked column"
 }, testInfo) => {
 	test.skip(testInfo.project.name.includes("ipad"), "docking is offered from 1024 px up");
 	test.skip(!existsSync(infineraGdsPath), `Infinera GDS not cached in ${cacheDir}`);
-	test.setTimeout(420_000);
+	test.setTimeout(60_000);
 	const served: Record<string, { body: Buffer; type: string }> = {
 		[GDS_URL]: { body: await readFile(infineraGdsPath), type: "application/octet-stream" },
 		[LVS_URL]: { body: await readFile(infineraLvsPath), type: "application/json" },

@@ -38,64 +38,28 @@ const documentWith = (cells: Cell[]): GDSDocument => ({
 		malformed: { count: 0, details: [] },
 		unresolvedReferences: { count: 0, details: [] },
 		referenceCycles: { count: 0, details: [] },
+		degenerate: { skipped: 0, zeroArea: 0, details: [] },
 	},
 });
 
 describe("render diagnostics", () => {
 	it("reports complete for a fully represented document", () => {
-		const result = buildRenderDiagnostics(documentWith([cell("TOP")]), {
-			budgetExhausted: false,
-			depthLimited: false,
-			renderedPolygons: 4,
-			polygonBudget: 100,
-		});
+		const result = buildRenderDiagnostics(documentWith([cell("TOP")]), { renderedPolygons: 4 });
 		expect(result.status).toBe("complete");
 		expect(renderStatusMessage(result)).toBe("Render complete");
 	});
 
-	it("prioritizes polygon budget exhaustion and never calls it complete", () => {
-		const result = buildRenderDiagnostics(documentWith([cell("TOP", ["MISSING"])]), {
-			budgetExhausted: true,
-			depthLimited: false,
-			renderedPolygons: 100,
-			polygonBudget: 100,
-		});
-		expect(result.status).toBe("partial-budget");
-		expect(result.issues.map((issue) => issue.code)).toEqual([
-			"unresolved-reference",
-			"polygon-budget",
-		]);
-		expect(renderStatusMessage(result)).toContain("incomplete");
-	});
-
 	it("reports unresolved references and bounded cycles", () => {
 		const unresolved = buildRenderDiagnostics(documentWith([cell("TOP", ["MISSING"])]), {
-			budgetExhausted: false,
-			depthLimited: false,
 			renderedPolygons: 0,
-			polygonBudget: 100,
 		});
 		expect(unresolved.status).toBe("partial-unresolved");
 
 		const cyclic = buildRenderDiagnostics(documentWith([cell("A", ["B"]), cell("B", ["A"])]), {
-			budgetExhausted: false,
-			depthLimited: false,
 			renderedPolygons: 0,
-			polygonBudget: 100,
 		});
 		expect(cyclic.status).toBe("partial-cycle");
 		expect(cyclic.issues).toHaveLength(1);
-	});
-
-	it("reports hierarchy depth truncation", () => {
-		const result = buildRenderDiagnostics(documentWith([cell("TOP")]), {
-			budgetExhausted: false,
-			depthLimited: true,
-			renderedPolygons: 0,
-			polygonBudget: 100,
-		});
-		expect(result.status).toBe("partial-depth");
-		expect(renderStatusMessage(result)).toContain("incomplete");
 	});
 
 	it("represents failures explicitly", () => {
@@ -112,31 +76,62 @@ describe("render diagnostics", () => {
 				{
 					code: "malformed-element",
 					cellName: "TOP",
-					elementType: "BOX",
+					elementType: "BOUNDARY",
 					recordIndex: 42,
-					message: "BOX has fewer than three unique points",
+					message: "BOUNDARY is missing ENDEL",
 				},
 			],
 		};
-		const result = buildRenderDiagnostics(document, {
-			budgetExhausted: false,
-			depthLimited: false,
-			renderedPolygons: 0,
-			polygonBudget: 100,
-		});
+		const result = buildRenderDiagnostics(document, { renderedPolygons: 0 });
 		expect(result.status).toBe("partial-malformed");
 		expect(result.issues[0]).toMatchObject({ code: "malformed" });
+		expect(renderStatusMessage(result)).toContain("incomplete");
+	});
+
+	it("keeps zero-area polygons informational: complete status, notes only", () => {
+		const document = documentWith([cell("TOP")]);
+		document.diagnostics.degenerate = {
+			skipped: 1,
+			zeroArea: 2,
+			details: [
+				{
+					code: "degenerate-polygon",
+					cellName: "$$$CONTEXT_INFO$$$",
+					elementType: "BOUNDARY",
+					recordIndex: 6,
+					message: "BOUNDARY has fewer than three unique points (zero area, skipped)",
+				},
+			],
+		};
+		const result = buildRenderDiagnostics(document, { renderedPolygons: 4 });
+		expect(result.status).toBe("complete");
+		expect(result.issues).toEqual([]);
+		expect(result.notes).toEqual([
+			{
+				code: "degenerate-polygon",
+				message: "1 degenerate polygon skipped (fewer than three unique points)",
+				count: 1,
+			},
+			{
+				code: "zero-area-polygon",
+				message: "2 zero-area polygons kept (collinear points)",
+				count: 2,
+			},
+		]);
+		expect(renderStatusMessage(result)).toBe("Render complete");
+
+		// Notes ride along with real warnings without changing their status.
+		const partial = buildRenderDiagnostics(documentWith([cell("TOP", ["MISSING"])]), {
+			renderedPolygons: 0,
+		});
+		expect(partial.status).toBe("partial-unresolved");
+		expect(partial.notes).toEqual([]);
 	});
 
 	it("reports parser-owned unsupported elements", () => {
 		const document = documentWith([cell("TOP")]);
-		document.diagnostics.unsupportedElements = { NODE: 2, TEXTNODE: 1 };
-		const result = buildRenderDiagnostics(document, {
-			budgetExhausted: false,
-			depthLimited: false,
-			renderedPolygons: 0,
-			polygonBudget: 100,
-		});
+		document.diagnostics.unsupportedElements = { NODE: 2, TEXTNODE: 1, "PATH type 4": 1 };
+		const result = buildRenderDiagnostics(document, { renderedPolygons: 0 });
 
 		expect(result.status).toBe("partial-unsupported");
 		expect(result.issues).toEqual([
@@ -148,6 +143,11 @@ describe("render diagnostics", () => {
 			{
 				code: "unsupported",
 				message: "Unsupported TEXTNODE element was not rendered",
+				count: 1,
+			},
+			{
+				code: "unsupported",
+				message: "Unsupported PATH type 4 element was drawn approximately",
 				count: 1,
 			},
 		]);

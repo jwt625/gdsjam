@@ -72,7 +72,7 @@ describe("GDS parser semantic elements and diagnostics", () => {
 		});
 	});
 
-	it("keeps valid content and reports unsupported and malformed elements", async () => {
+	it("keeps valid content, reports unsupported elements and degenerate polygons", async () => {
 		const document = await buildGDSDocument([
 			...beginCell("TOP"),
 			record(RecordType.BOUNDARY),
@@ -91,8 +91,11 @@ describe("GDS parser semantic elements and diagnostics", () => {
 		]);
 
 		expect(document.cells.has("TOP")).toBe(true);
-		expect(document.diagnostics.malformed).toMatchObject({ count: 1 });
-		expect(document.diagnostics.malformed.details[0]).toMatchObject({
+		// A two-point BOUNDARY has zero area: informational, not malformed.
+		expect(document.diagnostics.malformed.count).toBe(0);
+		expect(document.diagnostics.degenerate).toMatchObject({ skipped: 1, zeroArea: 0 });
+		expect(document.diagnostics.degenerate.details[0]).toMatchObject({
+			code: "degenerate-polygon",
 			cellName: "TOP",
 			elementType: "BOUNDARY",
 			recordIndex: 3,

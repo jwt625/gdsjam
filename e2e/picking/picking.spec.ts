@@ -7,8 +7,8 @@ import type { PickingTestApi } from "../../src/lib/picking/e2eHook";
 import type { GDSJamTestApi } from "../../src/lib/testing/e2eTestApi";
 import { expect as baseExpect, test } from "../fixtures";
 
-// Room for a cold dev server on the Infinera layout (WebGL2 settles immediately after load).
-const expect = baseExpect.configure({ timeout: 60_000 });
+// Fly-to animations and LVS updates on the Infinera layout settle within a few seconds.
+const expect = baseExpect.configure({ timeout: 20_000 });
 
 // Git-ignored DevLog-008 cache (or GDSJAM_E2E_CACHE). Skipped when the Infinera GDS is absent.
 const cacheDir =
@@ -62,7 +62,7 @@ async function loadInfinera(page: Page) {
 		const api = window.__GDSJAM_TEST__ as GDSJamTestApi;
 		const buffer = await (await fetch("/__e2e_fixture__/infinera_pic_layout.gds")).arrayBuffer();
 		await api.loadFixture(buffer, "infinera_pic_layout.gds");
-		await api.waitForRenderIdle({ timeoutMs: 150_000 });
+		await api.waitForRenderIdle({ timeoutMs: 45_000 });
 	});
 	await page.waitForFunction(() => window.__GDSJAM_PICKING__ !== undefined);
 }
@@ -73,7 +73,7 @@ const selectedPaths = async (page: Page) => (await state(page)).selected.map((e)
 /** Wait for the renderer to settle. */
 async function renderIdle(page: Page) {
 	await page.evaluate(() =>
-		(window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 200_000 }),
+		(window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 45_000 }),
 	);
 }
 
@@ -138,7 +138,7 @@ async function openHierarchyTab(page: Page) {
 }
 
 test.describe("hierarchy picking on the Infinera PIC", () => {
-	test.describe.configure({ timeout: 420_000 });
+	test.describe.configure({ timeout: 60_000 });
 
 	test("canvas picks: auto level, cycling, Alt up, level 1, Shift add, Escape, reveal", async ({
 		page,
@@ -262,7 +262,7 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 					const moved = Math.abs((before.minX + before.maxX) / 2 - (v.minX + v.maxX) / 2) > tol;
 					return inside && moved && dx < tol && dy < tol;
 				},
-				{ timeout: 60_000 },
+				{ timeout: 20_000 },
 			)
 			.toBe(true);
 		await screenshot(page, testInfo, "hierarchy-fly");
@@ -317,7 +317,7 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 		consoleMessages,
 	}, testInfo) => {
 		test.skip(!existsSync(manifestPath), `LVS manifest not cached at ${manifestPath}`);
-		test.setTimeout(420_000);
+		test.setTimeout(60_000);
 		const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as {
 			components: {
 				id: string;
@@ -354,7 +354,7 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 		await page.waitForFunction(() => window.__GDSJAM_TEST__?.version === 1);
 		await page.getByTestId("side-panel-example-infinera-pic").click();
 		await page.evaluate(() =>
-			(window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 200_000 }),
+			(window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 45_000 }),
 		);
 		await page.getByTestId("side-panel-tab-lvs").click();
 		await page.getByTestId("lvs-open-view").click();
@@ -363,7 +363,7 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 			() => !!(window as unknown as { __GDSJAM_LVS__?: unknown }).__GDSJAM_LVS__,
 		);
 		await page.evaluate(() =>
-			(window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 200_000 }),
+			(window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 45_000 }),
 		);
 
 		// The layer panel covers most of the narrow viewer: L hides it (a viewer key the LVS pane passes on).

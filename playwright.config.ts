@@ -9,6 +9,8 @@ const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
 	testDir: "./e2e",
+	// Per-test default. Small fixtures take 0.5-2 s on WebGL2; Infinera tests set their own 60-90 s.
+	timeout: 30_000,
 	fullyParallel: true,
 	forbidOnly: Boolean(process.env.CI),
 	retries: process.env.CI ? 2 : 0,

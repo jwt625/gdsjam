@@ -42,7 +42,7 @@ async function loadFixture(page: Page, bytes: Buffer, fileName: string) {
 			const api = window.__GDSJAM_TEST__ as GDSJamTestApi;
 			const buffer = await (await fetch(fixtureUrl)).arrayBuffer();
 			await api.loadFixture(buffer, name);
-			await api.waitForRenderIdle({ timeoutMs: 150_000 });
+			await api.waitForRenderIdle({ timeoutMs: 45_000 });
 		},
 		[url, fileName] as const,
 	);
@@ -169,7 +169,7 @@ test("review screenshots: desktop 1440 x 900 at DPR 2, phone 390 x 844, iPad", a
 }, testInfo) => {
 	test.skip(!screenshotDir, "set HEADER_HELP_SCREENSHOT_DIR to write review screenshots");
 	test.skip(!existsSync(infineraPath), `Infinera layout not cached at ${infineraPath}`);
-	test.setTimeout(300_000);
+	test.setTimeout(60_000);
 	const dir = screenshotDir as string;
 	await mkdir(dir, { recursive: true });
 	const gds = await readFile(infineraPath);

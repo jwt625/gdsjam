@@ -11,6 +11,7 @@
  * differences are listed in DevLog-008-01.
  */
 import type { GDSParserDiagnostics, Point } from "../../types/gds";
+import { addDegenerateDiagnostic, classifyRing } from "../diagnostics/degenerateGeometry";
 import { pathToPolygon } from "../gds/pathToPolygon";
 import { decodeGDSUnits } from "../layout/coordinates";
 import { writeReferenceAffine } from "./affine";
@@ -149,6 +150,7 @@ function emptyDiagnostics(): GDSParserDiagnostics {
 		malformed: { count: 0, details: [] },
 		unresolvedReferences: { count: 0, details: [] },
 		referenceCycles: { count: 0, details: [] },
+		degenerate: { skipped: 0, zeroArea: 0, details: [] },
 	};
 }
 
@@ -402,43 +404,6 @@ export function readGDSGeometry(
 		shapeOrdinal++;
 	};
 
-	const countUniquePoints = (start: number, count: number): number => {
-		if (count <= 3) {
-			// Small rings: pairwise comparison.
-			let unique = 0;
-			for (let i = 0; i < count; i++) {
-				let seen = false;
-				for (let j = 0; j < i; j++) {
-					if (
-						sCoords.data[2 * (start + i)] === sCoords.data[2 * (start + j)] &&
-						sCoords.data[2 * (start + i) + 1] === sCoords.data[2 * (start + j) + 1]
-					) {
-						seen = true;
-						break;
-					}
-				}
-				if (!seen) unique++;
-			}
-			return unique;
-		}
-		// Only ">= 3 unique" matters: find 3 distinct points.
-		const x0 = sCoords.data[2 * start] as number;
-		const y0 = sCoords.data[2 * start + 1] as number;
-		let second = -1;
-		for (let i = 1; i < count; i++) {
-			const x = sCoords.data[2 * (start + i)] as number;
-			const y = sCoords.data[2 * (start + i) + 1] as number;
-			if (second < 0) {
-				if (x !== x0 || y !== y0) second = i;
-			} else {
-				const x1 = sCoords.data[2 * (start + second)] as number;
-				const y1 = sCoords.data[2 * (start + second) + 1] as number;
-				if ((x !== x0 || y !== y0) && (x !== x1 || y !== y1)) return 3;
-			}
-		}
-		return second < 0 ? 1 : 2;
-	};
-
 	/** Removes the closing vertex of a closed ring in sCoords; returns the new count and flags. */
 	const normalizeRing = (
 		start: number,
@@ -478,10 +443,14 @@ export function readGDSGeometry(
 		const typeName = isBox ? "BOX" : "BOUNDARY";
 		const count = elXYStart < 0 ? 0 : elXYCount;
 		const start = elXYStart < 0 ? sCoords.length / 2 : elXYStart;
-		if (countUniquePoints(start, count) < 3) {
-			addMalformed(typeName, elementStart, `${typeName} has fewer than three unique points`);
-			sCoords.length = 2 * start;
-			return;
+		// Zero-area rings are informational, not malformed (DevLog-008-14).
+		const degeneracy = classifyRing(sCoords.data, start, count);
+		if (degeneracy !== "none") {
+			addDegenerateDiagnostic(diagnostics, degeneracy, typeName, elementStart, cellNameForDiag());
+			if (degeneracy === "too-few-points") {
+				sCoords.length = 2 * start;
+				return;
+			}
 		}
 		let layerId: number;
 		if (isBox) {

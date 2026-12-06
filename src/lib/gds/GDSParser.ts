@@ -18,6 +18,7 @@ import type {
 	TextLabel,
 } from "../../types/gds";
 import { DEBUG_PARSER } from "../debug";
+import { addDegenerateDiagnostic, classifyRing } from "../diagnostics/degenerateGeometry";
 import {
 	composeGDSHierarchyTransform,
 	type GDSHierarchyTransform,
@@ -707,6 +708,25 @@ export async function buildGDSDocument(
 		malformed: { count: 0, details: [] },
 		unresolvedReferences: { count: 0, details: [] },
 		referenceCycles: { count: 0, details: [] },
+		degenerate: { skipped: 0, zeroArea: 0, details: [] },
+	};
+	/** Zero-area BOUNDARY/BOX: informational (DevLog-008-14); returns true when the ring is kept. */
+	const keepRing = (elementType: "BOUNDARY" | "BOX", points: readonly Point[]): boolean => {
+		const flat = new Float64Array(2 * points.length);
+		for (let i = 0; i < points.length; i++) {
+			flat[2 * i] = (points[i] as Point).x;
+			flat[2 * i + 1] = (points[i] as Point).y;
+		}
+		const degeneracy = classifyRing(flat, 0, points.length);
+		if (degeneracy === "none") return true;
+		addDegenerateDiagnostic(
+			diagnostics,
+			degeneracy,
+			elementType,
+			currentElementStartIndex,
+			currentCell?.name || undefined,
+		);
+		return degeneracy === "collinear";
 	};
 	const addMalformed = (
 		elementType: string,
@@ -992,10 +1012,8 @@ export async function buildGDSDocument(
 						currentPolygon.datatype = currentDatatype || 0;
 					}
 
-					// Filter degenerate polygons (< 3 unique points)
-					const uniquePoints = new Set(currentPolygon.points.map((p) => `${p.x},${p.y}`));
-
-					if (uniquePoints.size >= 3) {
+					// Skip polygons with fewer than three unique points (zero area)
+					if (keepRing("BOUNDARY", currentPolygon.points)) {
 						// Add polygon to current cell
 						currentCell.polygons.push(currentPolygon as Polygon);
 
@@ -1013,24 +1031,14 @@ export async function buildGDSDocument(
 								visible: true,
 							});
 						}
-					} else {
-						addMalformed(
-							"BOUNDARY",
-							currentElementStartIndex,
-							"BOUNDARY has fewer than three unique points",
-						);
-						if (DEBUG_PARSER) {
-							console.log(
-								`[GDSParser] Skipping degenerate polygon with ${uniquePoints.size} unique points in cell ${currentCell.name}`,
-							);
-						}
+					} else if (DEBUG_PARSER) {
+						console.log(`[GDSParser] Skipping degenerate polygon in cell ${currentCell.name}`);
 					}
 
 					currentPolygon = null;
 				} else if (currentBox && currentCell) {
 					const points = currentBox.points ?? [];
-					const uniquePoints = new Set(points.map((point) => `${point.x},${point.y}`));
-					if (uniquePoints.size >= 3) {
+					if (keepRing("BOX", points)) {
 						currentBox.layer ??= currentLayer;
 						currentBox.datatype ??= currentBox.boxType ?? 0;
 						currentBox.boundingBox ??= calculateBoundingBox(points);
@@ -1045,8 +1053,6 @@ export async function buildGDSDocument(
 								visible: true,
 							});
 						}
-					} else {
-						addMalformed("BOX", currentElementStartIndex, "BOX has fewer than three unique points");
 					}
 					currentBox = null;
 				} else if (currentText && currentCell) {

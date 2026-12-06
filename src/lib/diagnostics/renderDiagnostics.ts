@@ -1,5 +1,10 @@
 import type { GDSDocument } from "../../types/gds";
 
+/**
+ * Render completeness. Every `partial-*` status means geometry may be missing or misplaced and
+ * shows the warning banner. Zero-area polygons are reported as `notes` and never change the
+ * status: they have no area to draw (DevLog-008-14).
+ */
 export type RenderCompletenessStatus =
 	| "pending"
 	| "complete"
@@ -7,35 +12,57 @@ export type RenderCompletenessStatus =
 	| "partial-unresolved"
 	| "partial-cycle"
 	| "partial-malformed"
-	| "partial-budget"
-	| "partial-depth"
 	| "failed";
 
 export interface RenderDiagnosticIssue {
-	code:
-		| "unsupported"
-		| "unresolved-reference"
-		| "reference-cycle"
-		| "malformed"
-		| "polygon-budget"
-		| "hierarchy-depth"
-		| "render-failed";
+	code: "unsupported" | "unresolved-reference" | "reference-cycle" | "malformed" | "render-failed";
 	message: string;
 	count?: number;
 	path?: string[];
 }
 
+/** Informational finding: nothing visible is missing. */
+export interface RenderDiagnosticNote {
+	code: "degenerate-polygon" | "zero-area-polygon";
+	message: string;
+	count: number;
+}
+
 export interface RenderDiagnostics {
 	status: RenderCompletenessStatus;
 	issues: RenderDiagnosticIssue[];
+	notes: RenderDiagnosticNote[];
 	renderedPolygons?: number;
-	polygonBudget?: number;
 }
 
 export const pendingRenderDiagnostics = (): RenderDiagnostics => ({
 	status: "pending",
 	issues: [],
+	notes: [],
 });
+
+const plural = (count: number, word: string): string =>
+	`${count.toLocaleString()} ${word}${count === 1 ? "" : "s"}`;
+
+function degenerateNotes(document: GDSDocument): RenderDiagnosticNote[] {
+	const { skipped, zeroArea } = document.diagnostics.degenerate;
+	const notes: RenderDiagnosticNote[] = [];
+	if (skipped > 0) {
+		notes.push({
+			code: "degenerate-polygon",
+			message: `${plural(skipped, "degenerate polygon")} skipped (fewer than three unique points)`,
+			count: skipped,
+		});
+	}
+	if (zeroArea > 0) {
+		notes.push({
+			code: "zero-area-polygon",
+			message: `${plural(zeroArea, "zero-area polygon")} kept (collinear points)`,
+			count: zeroArea,
+		});
+	}
+	return notes;
+}
 
 function findReferenceProblems(document: GDSDocument): RenderDiagnosticIssue[] {
 	const unresolved = new Map<string, number>();
@@ -85,12 +112,7 @@ function findReferenceProblems(document: GDSDocument): RenderDiagnosticIssue[] {
 
 export function buildRenderDiagnostics(
 	document: GDSDocument,
-	options: {
-		budgetExhausted: boolean;
-		depthLimited: boolean;
-		renderedPolygons: number;
-		polygonBudget: number;
-	},
+	options: { renderedPolygons: number },
 ): RenderDiagnostics {
 	const parserDiagnostics = document.diagnostics;
 	const hasParserReferenceDiagnostics =
@@ -113,31 +135,19 @@ export function buildRenderDiagnostics(
 	if (unsupported) {
 		for (const [element, count] of Object.entries(unsupported)) {
 			if (count > 0) {
+				// PATH variants keep an outline (|WIDTH|, flush ends); NODE/TEXTNODE are not drawn.
+				const outcome = element.includes("PATH") ? "drawn approximately" : "not rendered";
 				issues.push({
 					code: "unsupported",
-					message: `Unsupported ${element} element${count === 1 ? " was" : "s were"} not rendered`,
+					message: `Unsupported ${element} element${count === 1 ? " was" : "s were"} ${outcome}`,
 					count,
 				});
 			}
 		}
 	}
-	if (options.budgetExhausted) {
-		issues.push({
-			code: "polygon-budget",
-			message: `Polygon budget reached after ${options.renderedPolygons.toLocaleString()} polygon${options.renderedPolygons === 1 ? "" : "s"}`,
-		});
-	}
-	if (options.depthLimited) {
-		issues.push({
-			code: "hierarchy-depth",
-			message: "Hierarchy depth limit omitted referenced-cell geometry",
-		});
-	}
 
 	let status: RenderCompletenessStatus = "complete";
-	if (issues.some((issue) => issue.code === "polygon-budget")) status = "partial-budget";
-	else if (issues.some((issue) => issue.code === "hierarchy-depth")) status = "partial-depth";
-	else if (issues.some((issue) => issue.code === "malformed")) status = "partial-malformed";
+	if (issues.some((issue) => issue.code === "malformed")) status = "partial-malformed";
 	else if (issues.some((issue) => issue.code === "unsupported")) status = "partial-unsupported";
 	else if (issues.some((issue) => issue.code === "unresolved-reference"))
 		status = "partial-unresolved";
@@ -146,14 +156,14 @@ export function buildRenderDiagnostics(
 	return {
 		status,
 		issues,
+		notes: degenerateNotes(document),
 		renderedPolygons: options.renderedPolygons,
-		polygonBudget: options.polygonBudget,
 	};
 }
 
 export function failedRenderDiagnostics(error: unknown): RenderDiagnostics {
 	const message = error instanceof Error ? error.message : String(error);
-	return { status: "failed", issues: [{ code: "render-failed", message }] };
+	return { status: "failed", issues: [{ code: "render-failed", message }], notes: [] };
 }
 
 export function renderStatusMessage(diagnostics: RenderDiagnostics): string {

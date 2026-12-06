@@ -94,7 +94,7 @@ async function serve(page: Page, files: Record<string, { body: Buffer; type: str
 	});
 }
 
-async function waitIdle(page: Page, timeoutMs = 120_000) {
+async function waitIdle(page: Page, timeoutMs = 20_000) {
 	await page.waitForFunction(() => window.__GDSJAM_TEST__?.version === 1);
 	await page.evaluate(async (t) => {
 		await (window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: t });
@@ -136,7 +136,7 @@ test("Infinera example applies its layer properties: names, groups, hidden layer
 	consoleMessages,
 }, testInfo) => {
 	test.skip(!existsSync(infineraGdsPath), `Infinera GDS not cached in ${cacheDir}`);
-	test.setTimeout(300_000);
+	test.setTimeout(90_000);
 	const lvs = JSON.parse(await readFile(lvsMiniPath, "utf8"));
 	lvs.design.topCell = "infinera_pic";
 	await serve(page, {
@@ -153,7 +153,7 @@ test("Infinera example applies its layer properties: names, groups, hidden layer
 	await page.goto("/");
 	await page.waitForFunction(() => window.__GDSJAM_TEST__?.version === 1);
 	await page.getByTestId("side-panel-example-infinera-pic").click();
-	await waitIdle(page, 240_000);
+	await waitIdle(page, 45_000);
 	await showLayerPanel(page);
 
 	const panel = page.getByTestId("layer-panel");
@@ -190,16 +190,16 @@ test("Infinera example applies its layer properties: names, groups, hidden layer
 	const drawn = () =>
 		page.evaluate(async () => {
 			const api = window.__GDSJAM_TEST__ as GDSJamTestApi;
-			await api.waitForRenderIdle({ timeoutMs: 60_000 });
+			await api.waitForRenderIdle({ timeoutMs: 20_000 });
 			await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 			return Number(api.getRendererMetrics()?.visiblePolygons ?? 0);
 		});
 	const withHidden = await drawn();
 	await panel.getByRole("button", { name: "Show All" }).click();
-	await expect.poll(drawn, { timeout: 60_000 }).toBeGreaterThan(withHidden);
+	await expect.poll(drawn, { timeout: 20_000 }).toBeGreaterThan(withHidden);
 	// hide the six again by hand: back to the file state
 	for (const k of hidden) await page.getByTestId(`layer-row-${k}`).click();
-	await expect.poll(drawn, { timeout: 60_000 }).toBe(withHidden);
+	await expect.poll(drawn, { timeout: 20_000 }).toBe(withHidden);
 
 	// a toggle still goes out on the visibility event
 	await wg.click();

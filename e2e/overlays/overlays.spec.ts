@@ -13,8 +13,8 @@ async function loadFixture(page: Page) {
 	await page.evaluate(async (bytes) => {
 		const api = window.__GDSJAM_TEST__ as GDSJamTestApi;
 		await api.loadFixture(Uint8Array.from(bytes).buffer, "transformed_sref.gds");
-		// Generous: the suite runs next to Infinera loads that saturate the CPU.
-		await api.waitForRenderIdle({ timeoutMs: 60_000 });
+		// The suite runs next to Infinera loads that saturate the CPU.
+		await api.waitForRenderIdle({ timeoutMs: 20_000 });
 	}, fixture);
 	// Overlays redraw in the next animation frame.
 	await page.evaluate(
@@ -116,7 +116,7 @@ test("overlay canvases sit around the layout canvas and follow the viewport", as
 	await page.evaluate(async () => {
 		const api = window.__GDSJAM_TEST__;
 		await api?.setWorldViewport({ minX: 1000, minY: 1000, maxX: 1300, maxY: 1200 });
-		await api?.waitForRenderIdle({ timeoutMs: 60_000 });
+		await api?.waitForRenderIdle({ timeoutMs: 20_000 });
 	});
 	await check();
 

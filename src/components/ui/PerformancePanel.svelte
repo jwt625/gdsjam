@@ -1,7 +1,12 @@
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
+import type {
+	RenderDiagnosticNote,
+	RenderDiagnostics,
+} from "../../lib/diagnostics/renderDiagnostics";
 import { followViewerRightInset } from "../../lib/layers/layerPanelDock";
 import type { ViewerRenderer } from "../../lib/viewer/initializeViewerRenderer";
+import { gdsStore } from "../../stores/gdsStore";
 import { getPanelZIndex, panelZIndexStore } from "../../stores/panelZIndexStore";
 import type { FileStatistics } from "../../types/gds";
 
@@ -162,12 +167,7 @@ let metrics = $state<ReturnType<ViewerRenderer["getPerformanceMetrics"]>>({
 	fps: 0,
 	visiblePolygons: 0,
 	totalPolygons: 0,
-	polygonBudget: Number.POSITIVE_INFINITY,
-	budgetUtilization: 0,
-	currentDepth: -1,
 	zoomLevel: 1.0,
-	zoomThresholdLow: 0,
-	zoomThresholdHigh: 0,
 	viewportBounds: {
 		minX: 0,
 		minY: 0,
@@ -264,6 +264,44 @@ function formatFileSize(bytes: number): string {
 function formatTime(ms: number): string {
 	if (ms < 1000) return `${ms.toFixed(0)} ms`;
 	return `${(ms / 1000).toFixed(2)} s`;
+}
+
+// Render completeness and informational notes (zero-area polygons) for the Diagnostics section
+// biome-ignore lint/correctness/noUnusedVariables: renderStatusLabel is used in template
+function renderStatusLabel(diagnostics: RenderDiagnostics): string {
+	switch (diagnostics.status) {
+		case "complete":
+			return "Complete";
+		case "pending":
+			return "Rendering";
+		case "failed":
+			return "Failed";
+		default:
+			return `Incomplete (${diagnostics.issues.length} warning${diagnostics.issues.length === 1 ? "" : "s"})`;
+	}
+}
+
+const NOTE_LABELS: Record<RenderDiagnosticNote["code"], { label: string; explanation: string }> = {
+	"degenerate-polygon": {
+		label: "Degenerate Polygons Skipped",
+		explanation:
+			"BOUNDARY or BOX records with fewer than three unique points. They have zero area and draw nothing, so no visible geometry is missing.",
+	},
+	"zero-area-polygon": {
+		label: "Zero-Area Polygons",
+		explanation:
+			"BOUNDARY or BOX records whose points all lie on one line. They have zero area and are kept.",
+	},
+};
+
+// biome-ignore lint/correctness/noUnusedVariables: noteTooltip is used in template
+function noteTooltip(note: RenderDiagnosticNote): string {
+	const where = ($gdsStore.document?.diagnostics.degenerate.details ?? [])
+		.filter((detail) => detail.code === note.code)
+		.slice(0, 5)
+		.map((detail) => `${detail.cellName ?? "(no cell)"}, record ${detail.recordIndex ?? "N/A"}`);
+	const more = note.count > where.length ? `\n...and ${note.count - where.length} more` : "";
+	return `${note.message}.\n${NOTE_LABELS[note.code].explanation}${where.length > 0 ? `\n\n${where.join("\n")}${more}` : ""}`;
 }
 
 // Format dimensions
@@ -423,6 +461,29 @@ function formatDimension(um: number): string {
 						{formatDimension(statistics.layoutWidth)} × {formatDimension(statistics.layoutHeight)}
 					</span>
 				</div>
+			</div>
+		{/if}
+
+		{#if $gdsStore.renderDiagnostics.status !== "pending"}
+			<div class="section-title">Diagnostics</div>
+			<div class="metrics-grid" data-testid="performance-diagnostics">
+				<div class="metric" title={$gdsStore.renderDiagnostics.issues.map((issue) => issue.message).join("\n")}>
+					<span class="label">Render:</span>
+					<span
+						class="value"
+						class:good={$gdsStore.renderDiagnostics.status === "complete"}
+						class:warning={$gdsStore.renderDiagnostics.status !== "complete"}
+						data-testid="performance-render-status"
+					>
+						{renderStatusLabel($gdsStore.renderDiagnostics)}
+					</span>
+				</div>
+				{#each $gdsStore.renderDiagnostics.notes as note (note.code)}
+					<div class="metric" title={noteTooltip(note)} data-testid="performance-diagnostic-note" data-code={note.code}>
+						<span class="label">{NOTE_LABELS[note.code].label}:</span>
+						<span class="value">{formatNumber(note.count)}</span>
+					</div>
+				{/each}
 			</div>
 		{/if}
 		{/if}

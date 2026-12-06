@@ -368,12 +368,7 @@ export class WebGLRenderer {
 				for (const batch of cell.batches)
 					polygons += Math.max(0, batch.polygonVertexStart.length - 1);
 			}
-			const diagnostics = buildRenderDiagnostics(document, {
-				budgetExhausted: false,
-				depthLimited: false,
-				renderedPolygons: polygons,
-				polygonBudget: Number.POSITIVE_INFINITY,
-			});
+			const diagnostics = buildRenderDiagnostics(document, { renderedPolygons: polygons });
 			onProgress?.(100, renderStatusMessage(diagnostics), diagnostics);
 		} catch (error) {
 			this.clear();
@@ -1138,15 +1133,9 @@ export class WebGLRenderer {
 		if (this.scene) for (const count of this.scene.localPolygons) totalPolygons += count;
 		return {
 			fps: this.frameTimes.length,
-			// Legacy fields (PerformancePanel): no budget and no depth limit any more.
 			visiblePolygons: t?.drawnPolygons ?? 0,
 			totalPolygons,
-			polygonBudget: Number.POSITIVE_INFINITY,
-			budgetUtilization: 0,
-			currentDepth: -1,
 			zoomLevel: Math.abs(this.vscale),
-			zoomThresholdLow: 0,
-			zoomThresholdHigh: 0,
 			viewportBounds: {
 				...viewportBounds,
 				width: viewportBounds.maxX - viewportBounds.minX,
