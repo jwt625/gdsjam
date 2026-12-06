@@ -230,7 +230,20 @@ An agent that needs a change in a file it does not own records the request in it
 - [x] W1 wired: the worker geometry parser is the default (`VITE_PARSER=legacy` escape hatch). `gdsStore.geometry` is available. A new load aborts the previous one. Context cells are no longer top cells. Landed on the trunk.
   - Browser parse: Infinera 210 -> 86 ms; tt02 152 -> 66 ms.
   - Heap is unchanged: Pixi dominates it.
-- [ ] W2 wired behind `VITE_RENDERER`
+- [x] W2 wired behind `VITE_RENDERER` (default pixi until W8); landed on the trunk `72a790c`.
+  - Playwright 35/35 in both modes, gl suite 27/27, vitest 324 passed.
+  - App benchmark, Pixi -> WebGL2:
+
+    | Layout | First frame ms | Heap after GC MB |
+    |---|---|---|
+    | Infinera | 1,988 -> 719 | 539 -> 36 |
+    | sg13g2 | 3,572 -> 628 | 1,957 -> 18.5 |
+    | tt02 | 2,979 -> 734 | 1,966 -> 37.5 |
+    | AREF 1000 x 100 | 1,332 -> 607 | 382 -> 24 (`failed` -> complete) |
+
+  - p95 frame about 18 ms, at the machine floor (blank page 18.6 ms).
+  - Per-frame allocation 5.27 -> 0.10 MB.
+  - Large flat cells are split into spatial chunks with float64 origins: exact at 3e7 DBU.
 - [x] W3 minimap and overlays off pixi, landed on the trunk `c56f779`.
   - Canvas2D `OverlayLayer`, which implements the W2 `OverlayHost`. `MinimapSource` is identical to W2's.
   - Infinera: first frame about 1,930 -> 1,440 ms and heap about 640 -> 414 MB (second Pixi app removed).
@@ -244,7 +257,7 @@ An agent that needs a change in a file it does not own records the request in it
 
 ### Wave 2
 - [ ] W6 LVS wired; Infinera example live
-- [ ] W7 picking by path/level
+- [ ] W7 picking by path/level (started from the trunk `d106882`; shared pick dispatcher, Hierarchy tab, level selector, breadcrumb)
 
 ### Wave 3
 - [ ] W8 default WebGL2, pixi removed, regression checklist green
@@ -279,7 +292,12 @@ An agent that needs a change in a file it does not own records the request in it
   - `pickAll` added.
   - Proxy/polygon/occurrence hit kinds.
   - The only possible gap: a truncated frame for AREF enumerations above 1e6 elements of absolute-STRANS cells after 12 cap retries, flagged in telemetry.
+- Open performance decision: sg13g2 GPU fit time is 9.7 ms in the app. The cause is translucent fill overdraw (about 30 fragments per pixel from 75 library cells stacked at the origin, MSAA x4, DPR 2). Two options, both changing the image: a per-layer stencil (each pixel blended once per layer, so same-layer overlaps stop darkening) or MSAA off at DPR >= 2. Default: no change.
 - Deferred to W8:
+  - `expandArrays: false` in `geometryParse` when webgl is active (the expanded legacy document is most of the remaining heap).
+  - Exact per-tile origins for store cells wider than 2^24 DBU.
+  - Layer color edits not reaching the WebGL2 view and minimap.
+  - PerformancePanel total vs visible polygon semantics.
   - Tauri fs scope for the desktop Files tab: prefer dialog-granted scope over a blanket `$HOME/**`.
   - The participant list overlaps the side-panel tab strip.
   - `VITE_PARSER`/`VITE_RENDERER` are not declared in `vite-env.d.ts`.
