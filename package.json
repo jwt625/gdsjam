@@ -52,6 +52,7 @@
 		"@tauri-apps/plugin-dialog": "^2.4.2",
 		"@tauri-apps/plugin-fs": "^2.4.4",
 		"dxf-parser": "^1.1.2",
+		"earcut": "^3.2.4",
 		"gdsii": "^0.1.0",
 		"monaco-editor": "^0.55.1",
 		"pako": "^2.1.0",

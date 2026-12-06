@@ -1,0 +1,3 @@
+# Raw DevLog-008 run logs stay local; reviewed summaries go in DevLog/benchmarks/devlog-008/.
+*
+!.gitignore
