@@ -183,6 +183,10 @@ Worktrees live next to the main checkout in `PlayGround/20251117_GDSJam/gdsjam-<
 | W11 | Infinera `.lyp` generation, KLayout validation, HF upload | PlayGround `20261205_infinera_pic_layout` | that project's `DevLog/DevLog-003-layer-properties.md` | C5 | 2 |
 | W12 | Footer: keep text from "Created by" onward; move controls, touch and privacy notes into an "i" info popover (user request) | `feature/devlog-008-footer` / `gdsjam-footer` | DevLog-008-10 | none | 2 |
 | W8 | Integration, default switch, Pixi removal, regression, perf comparison, audits | `feature/devlog-008-integration` / `gdsjam-devlog008-integration` | DevLog-008-07 | all | 3 |
+| W13 | Header fold-up button; help menu brought up to date | `feature/devlog-008-header-help` / `gdsjam-header-help` (port 48231) | DevLog-008-11 | none | 3 |
+| W14 | Layer panel dockable to the right edge of the viewer | `feature/devlog-008-layer-dock` / `gdsjam-layer-dock` (port 48241) | DevLog-008-12 | none | 3 |
+| W15 | LVS view: resizable Hierarchy/Report column | `feature/devlog-008-lvs-resize` / `gdsjam-lvs-resize` (port 48251) | DevLog-008-13 | none | 3 |
+| W8a | Pixi removal (first part of W8) | `feature/devlog-008-final` / `gdsjam-final` (port 48181) | DevLog-008-07 | all | 3 |
 
 ### Waves
 
@@ -326,6 +330,12 @@ An agent that needs a change in a file it does not own records the request in it
   - Trunk gate 2026-12-05 22:43 (`71fc2ef`): check, lint (76 warnings, baseline), vitest 541 passed, build OK; Playwright WebGL2 59 passed (33 s), Pixi 59 passed (6.9 min), gl config 33 passed (35 s).
 
 ### Wave 3
+- [ ] W13 header fold-up and help menu (running)
+- [ ] W14 dockable layer panel (running)
+- [ ] W15 LVS resizable column (running)
+- [x] README brought up to date (features, stack, URL parameters, architecture, acknowledgments)
+- [ ] web-v0.3.3: W13-W15 + README, independent of W8a
+- [ ] W8a Pixi removal (running)
 - [ ] W8 default WebGL2, pixi removed, regression checklist green
 - [ ] Fresh-context audit 1 and fixes
 - [ ] Fresh-context audit 2 and fixes
@@ -396,3 +406,8 @@ An agent that needs a change in a file it does not own records the request in it
   - Deleted tips (restore with `git branch <name> <sha>`): devlog-007 correctness-foundation `244a041`, integration `209df0f`, overview-prototype `111f218`, parser-diagnostics `0452f45`, parser-e2e `1ceec99`, playwright `c7b8b1b`, reference-raster `126c976`, scene-benchmarks `c1930b0`, scene-index `98ad6c6`, top-cell-ui `da966d6`; devlog-008 geometry `93416b9`, webgl `26cf24d`, overlays `4ac8835`, sidepanel `f7d4675`, lvs `8373631`.
   - Remaining: trunk, picking, layerprops, footer, patterns (in the trunk, not yet in `main`).
 - 2026-12-05, gate time: the Pixi Playwright run takes 6.9 min against 33 s for WebGL2 (Infinera specs 1-6 min each on Pixi). Production has been WebGL2 since `web-v0.3.1`; proposed to gate on WebGL2 only and drop Pixi in W8 (awaiting Wentao).
+- 2026-12-05, user request: released `web-v0.3.2` (trunk `57ec466` fast-forwarded to `main`; deploy run 47620342310 succeeded; production smoke: v0.3.2 at `57ec466`, Infinera example with its `.lyp`, 26 layers, O cycles fill, LVS 486/489 and 329/329, no console errors).
+- 2026-12-05, user decision: deprecate Pixi now that WebGL2 is tested; gates run WebGL2 only from now on (no `VITE_RENDERER=pixi` pass). W8a removes Pixi on `feature/devlog-008-final`.
+- 2026-12-05, user request: README update; UI: header fold-up button, help menu update, layer panel dockable to the right edge, resizable Hierarchy/Report column in the LVS view. Commit, merge and release independent of the Pixi removal (planned `web-v0.3.3`).
+  - "Top banner" read as the app header (logo, Upload File, Create Session, loaded file line; about 210 CSS px at 1440 x 900). The partial-render notice already folds.
+  - W13, W14, W15 run in parallel from `main` `57ec466` with disjoint files; HelpModal lines for W14/W15 features are specified by the orchestrator. W8a told not to edit README and to keep App/ViewerCanvas changes minimal.

@@ -41,9 +41,13 @@ GDSJam is a GDSII and DXF file viewer available as both a web application and de
 
 ## Features
 
-- **GDSII/DXF viewing** with WebGL acceleration
-- **LOD rendering** with polygon budgeting for large files
+- **GDSII/DXF viewing** with a WebGL2 renderer: complete layouts, no polygon budget or depth limit
+- **Hierarchy-aware picking**: click to select an instance, choose the hierarchy level, browse and search the cell tree in the Hierarchy tab
+- **Interactive LVS** (layout vs schematic correspondence) for layouts that come with a schematic manifest: component tree, schematic and report on the left, highlighted layout on the right
+- **KLayout layer properties** (`.lyp`): layer names, groups, colors, fill patterns and default-hidden layers
+- **Fill styles**: solid, KLayout dither and hatch patterns, or outline
 - **Layer visibility controls** with sync option
+- **Side panel** with Files and Examples tabs, organized like a file directory
 - **P2P collaboration** via WebRTC + Y.js (shareable sessions, host/viewer model, viewport sync)
 - **Interactive minimap** showing all participants' viewports
 - **Mobile-friendly** with touch controls
@@ -52,12 +56,12 @@ GDSJam is a GDSII and DXF file viewer available as both a web application and de
 ## Technology Stack
 
 - **Frontend**: Svelte 5 + TypeScript + Vite
-- **Rendering**: [Pixi.js](https://pixijs.com/) v8 (WebGL2)
-- **GDSII Parsing**: [gdsii](https://github.com/TinyTapeout/gdsii) by TinyTapeout
-- **Spatial Indexing**: [rbush](https://github.com/mourner/rbush) (R-tree for viewport culling)
+- **Rendering**: hand-written WebGL2 renderer, one instanced draw per cell and layer
+- **GDSII Parsing**: typed-array binary reader in a Web Worker; [gdsii](https://github.com/TinyTapeout/gdsii) by TinyTapeout for the legacy parser (`VITE_PARSER=legacy` builds)
+- **Triangulation**: [earcut](https://github.com/mapbox/earcut), once at load
 - **Desktop**: [Tauri](https://tauri.app/) v2 (Rust + system WebView)
-- **Styling**: Tailwind CSS v4
-- **Tooling**: Biome, Vitest, Husky
+- **Collaboration**: [Y.js](https://yjs.dev/) over WebRTC
+- **Tooling**: Biome, Vitest, Playwright, Husky
 
 ## Development
 
@@ -76,9 +80,22 @@ pnpm check
 # Run linter
 pnpm lint
 
-# Run tests
+# Run unit tests
 pnpm test
+
+# Run browser tests (Playwright; first run: pnpm test:e2e:install)
+pnpm test:e2e
 ```
+
+## URL parameters
+
+| Parameter | Effect |
+|---|---|
+| `?url=<GDS_URL>` | Load a remote GDSII file (the host must allow cross-origin fetches) |
+| `?lvs=<URL>` | Load an LVS manifest (`.lvs.json`) for the layout and enable the LVS view |
+| `?lyp=<URL>` | Apply a KLayout layer properties file (`.lyp`) to the first layout loaded |
+| `?embed=true` | Embed mode: viewer only (see below) |
+| `?sidepanel=true` | With `embed=true`, keep the side panel |
 
 ## Embedding (iframe)
 
@@ -171,7 +188,9 @@ See [src-tauri/README.md](src-tauri/README.md) for detailed desktop app document
 ## Architecture
 
 - **Coordinate System**: Database units with Y-up Cartesian convention (typically µm, but depends on file)
-- **Rendering**: LOD with polygon budgeting, R-tree spatial indexing for viewport culling
+- **Geometry**: typed arrays, triangulated once at load; cell hierarchy and arrays stay compact (no flattening, no array expansion)
+- **Rendering**: one instanced WebGL2 draw per cell and layer, bounding-box culling, proxy boxes for cells too small to see
+- **Picking**: instance paths through the hierarchy, selectable by level
 - **Collaboration**: Y.js CRDT with WebRTC, host as ground truth (localStorage), viewers sync via signaling server
 
 ## Acknowledgments
@@ -179,8 +198,11 @@ See [src-tauri/README.md](src-tauri/README.md) for detailed desktop app document
 This project uses the following open-source libraries:
 
 - **[gdsii](https://github.com/TinyTapeout/gdsii)** - GDSII parser by TinyTapeout (MIT/Apache-2.0)
-- **[Pixi.js](https://pixijs.com/)** - WebGL rendering engine (MIT)
-- **[rbush](https://github.com/mourner/rbush)** - High-performance R-tree spatial index by Vladimir Agafonkin (MIT)
+- **[earcut](https://github.com/mapbox/earcut)** - Polygon triangulation by Mapbox (ISC)
+- **[KLayout](https://github.com/KLayout/klayout)** - Built-in dither patterns (`layDitherPattern.cc`) by Matthias Koefferlein (GPL-2.0-or-later)
+- **[Pixi.js](https://pixijs.com/)** - Legacy renderer, being removed (MIT)
+- **[rbush](https://github.com/mourner/rbush)** - R-tree spatial index used by the legacy renderer, by Vladimir Agafonkin (MIT)
+- **[Y.js](https://yjs.dev/)** - CRDT for collaboration sessions (MIT)
 - **[Svelte](https://svelte.dev/)** - Reactive UI framework (MIT)
 
 ## Privacy
