@@ -9,7 +9,7 @@
 
   [![CI](https://github.com/jwt625/gdsjam/actions/workflows/ci.yml/badge.svg)](https://github.com/jwt625/gdsjam/actions/workflows/ci.yml)
   [![Deploy](https://github.com/jwt625/gdsjam/actions/workflows/deploy.yml/badge.svg)](https://github.com/jwt625/gdsjam/actions/workflows/deploy.yml)
-  [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+  [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
   [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue.svg)](https://www.typescriptlang.org/)
   [![Svelte](https://img.shields.io/badge/Svelte-5-orange.svg)](https://svelte.dev/)
 </div>
@@ -199,7 +199,7 @@ This project uses the following open-source libraries:
 
 ## License
 
-MIT
+GNU General Public License v3.0 only (GPL-3.0-only). See [LICENSE](LICENSE).
 
 ## Author
 
