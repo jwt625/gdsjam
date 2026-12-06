@@ -2,9 +2,23 @@
 import { onDestroy, onMount } from "svelte";
 import type { ParticipantViewport } from "../../lib/collaboration/types";
 import { createMinimapSource } from "../../lib/gl/minimapSource";
-import { followViewerRightInset } from "../../lib/layers/layerPanelDock";
+import {
+	DOCK_WIDTH_DEFAULT,
+	dockAllowed,
+	followViewerRightInset,
+	viewerRightInset,
+} from "../../lib/layers/layerPanelDock";
 import { MinimapRenderer } from "../../lib/renderer/MinimapRenderer";
 import type { ViewerRenderer } from "../../lib/viewer/initializeViewerRenderer";
+import {
+	clampCornerSize,
+	columnMinimapHeight,
+	isSnapToCorner,
+	layerDockColumn,
+	minimapPlacement,
+	parseMinimapState,
+	setDockedMinimapRect,
+} from "../../lib/viewer/minimapDock";
 import { layerStore } from "../../stores/layerStore";
 import { getPanelZIndex, panelZIndexStore } from "../../stores/panelZIndexStore";
 import type { BoundingBox, GDSDocument } from "../../types/gds";
@@ -43,7 +57,21 @@ let isResizing = $state(false);
 let dragStart = $state({ x: 0, y: 0 });
 let resizeStart = $state({ width: 0, height: 0, x: 0, y: 0 });
 
-// Canvas and renderer
+// Docking (DevLog-008-15): saved preference; shown docked only where docking is offered.
+let isDocked = $state(false);
+let canDock = $state(typeof window !== "undefined" && dockAllowed(window.innerWidth));
+const placement = $derived(minimapPlacement(isDocked, canDock, $layerDockColumn));
+const docked = $derived(placement !== "floating");
+/** Floating position when the current drag started (kept when the drag docks the minimap). */
+let dragOrigin = { x: 0, y: 0 };
+let lastPointer = { x: 0, y: 0 };
+/** Docked placement preview while a drag would snap docked (window coordinates). */
+let snapPreview = $state<{ left: number; top: number; width: number; height: number } | null>(null);
+
+// Elements, canvas and renderer
+let panelElement: HTMLDivElement | null = $state(null);
+let headerElement: HTMLDivElement | null = $state(null);
+let contentElement: HTMLDivElement | null = $state(null);
 let canvasElement: HTMLCanvasElement | null = $state(null);
 let minimapRenderer: MinimapRenderer | null = $state(null);
 
@@ -51,17 +79,24 @@ let minimapRenderer: MinimapRenderer | null = $state(null);
 const MIN_SIZE = 100;
 const MAX_SIZE = 800; // 2x larger limit
 const STORAGE_KEY = "minimap-state";
+/** Above the floating panels (z-index 100 and up), below menus and modals (z-index 998 and up). */
+const DOCKED_Z_INDEX = 120;
+
+/** Canvas height when docked in the column: column width x layout aspect, clamped. */
+const columnHeight = $derived(
+	columnMinimapHeight($viewerRightInset || DOCK_WIDTH_DEFAULT, document?.boundingBox ?? null),
+);
+/** Corner resize (top-left handle): +1 grows up and left. */
+let resizeSign = 1;
 
 // Load saved state from localStorage
 function loadState() {
 	try {
-		const saved = localStorage.getItem(STORAGE_KEY);
-		if (saved) {
-			const state = JSON.parse(saved);
-			if (state.position) panelPosition = state.position;
-			if (state.size) panelSize = state.size;
-			if (state.collapsed !== undefined) isCollapsed = state.collapsed;
-		}
+		const state = parseMinimapState(localStorage.getItem(STORAGE_KEY));
+		panelPosition = state.position;
+		if (state.size) panelSize = state.size;
+		isCollapsed = state.collapsed;
+		isDocked = state.docked;
 	} catch (e) {
 		// Silently fail - state loading is not critical
 	}
@@ -76,6 +111,7 @@ function saveState() {
 				position: panelPosition,
 				size: panelSize,
 				collapsed: isCollapsed,
+				docked: isDocked,
 			}),
 		);
 	} catch (e) {
@@ -140,17 +176,115 @@ function constrainPosition() {
 
 // Handle window resize
 function handleWindowResize() {
+	canDock = dockAllowed(window.innerWidth);
 	constrainPosition();
+	publishReservedRect();
 }
 
-// Drag handlers (mouse)
+// ---------------------------------------------------------------- docking
+
+function setDocked(next: boolean) {
+	if (next && !canDock) return;
+	isDocked = next;
+	snapPreview = null;
+	if (!next) constrainPosition();
+	saveState();
+}
+
+function stopHeaderPointer(e: Event) {
+	e.stopPropagation();
+}
+
+/**
+ * The docked placement a drag released at (clientX, clientY) would snap to (window coordinates),
+ * or null. Snap points: the viewer's bottom-right corner and, with the layer column open, the
+ * column's bottom-right corner.
+ */
+function snapTarget(
+	clientX: number,
+	clientY: number,
+): { left: number; top: number; width: number; height: number } | null {
+	if (!canDock) return null;
+	const doc = window.document;
+	const viewer = doc.querySelector(".viewer-wrapper")?.getBoundingClientRect();
+	if (!viewer) return null;
+	const nearViewer = isSnapToCorner(clientX, clientY, { x: viewer.right, y: viewer.bottom });
+	const headerHeight = headerElement?.offsetHeight ?? 27;
+	if ($layerDockColumn === "column") {
+		const slot = doc.querySelector("[data-layer-dock-slot]")?.getBoundingClientRect();
+		if (!slot) return null;
+		if (!nearViewer && !isSnapToCorner(clientX, clientY, { x: slot.right, y: slot.bottom }))
+			return null;
+		const height = headerHeight + (isCollapsed ? 0 : columnHeight);
+		return { left: slot.left, top: slot.bottom - height, width: slot.width, height };
+	}
+	if (!nearViewer) return null;
+	const width = panelSize.width + 1;
+	const height = headerHeight + (isCollapsed ? 0 : panelSize.height) + 1;
+	return { left: viewer.right - width, top: viewer.bottom - height, width, height };
+}
+
+/**
+ * Column placement: moves the panel's root element into App's dock slot (below the docked layer
+ * panel) and back to its own place otherwise. The root is the component's only node, so Svelte
+ * removes it correctly wherever it sits.
+ */
+function dockInto(node: HTMLElement, inColumn: boolean) {
+	const home = node.parentNode;
+	const homeNext = node.nextSibling;
+	const apply = (want: boolean) => {
+		const slot = window.document.querySelector<HTMLElement>("[data-layer-dock-slot]");
+		if (want && slot) {
+			if (node.parentNode !== slot) slot.appendChild(node);
+			return;
+		}
+		if (home && node.parentNode !== home) {
+			home.insertBefore(node, homeNext && homeNext.parentNode === home ? homeNext : null);
+		}
+	};
+	apply(inColumn);
+	return { update: apply };
+}
+
+/** Publish the corner-docked rectangle for the menu button and floating panels. */
+function publishReservedRect() {
+	if (placement !== "corner" || !visible || !panelElement) {
+		setDockedMinimapRect(null);
+		return;
+	}
+	const r = panelElement.getBoundingClientRect();
+	setDockedMinimapRect(
+		r.width > 0 && r.height > 0
+			? { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+			: null,
+	);
+}
+
+// Re-publish on placement and visibility changes (both read in publishReservedRect); the
+// observer covers size changes of the panel (collapse) and of the viewer container it sits in
+// (side panel, LVS split, layer column).
+$effect(() => {
+	const panel = panelElement;
+	publishReservedRect();
+	if (!panel || placement !== "corner" || typeof ResizeObserver === "undefined") return;
+	const observer = new ResizeObserver(() => publishReservedRect());
+	observer.observe(panel);
+	if (panel.parentElement) observer.observe(panel.parentElement);
+	return () => observer.disconnect();
+});
+
+// ---------------------------------------------------------------- drag and resize
+
+// Drag handlers (mouse); the docked minimap does not move
 function handleHeaderMouseDown(e: MouseEvent) {
+	if (docked) return;
 	e.preventDefault();
 	startDrag(e.clientX, e.clientY);
 }
 
 // Drag handlers (touch)
 function handleHeaderTouchStart(e: TouchEvent) {
+	if (docked) return;
 	e.preventDefault();
 	const touch = e.touches[0];
 	if (touch) {
@@ -161,6 +295,8 @@ function handleHeaderTouchStart(e: TouchEvent) {
 function startDrag(clientX: number, clientY: number) {
 	isDragging = true;
 	dragStart = { x: clientX - panelPosition.x, y: clientY - panelPosition.y };
+	dragOrigin = { ...panelPosition };
+	lastPointer = { x: clientX, y: clientY };
 	window.addEventListener("mousemove", handlePointerMove);
 	window.addEventListener("mouseup", handlePointerUp);
 	window.addEventListener("touchmove", handleTouchMove, { passive: false });
@@ -168,42 +304,47 @@ function startDrag(clientX: number, clientY: number) {
 }
 
 function handlePointerMove(e: MouseEvent) {
-	if (isDragging) {
-		panelPosition = {
-			x: e.clientX - dragStart.x,
-			y: e.clientY - dragStart.y,
-		};
-	} else if (isResizing) {
-		const dx = e.clientX - resizeStart.x;
-		const dy = e.clientY - resizeStart.y;
-		panelSize = {
-			width: Math.min(Math.max(resizeStart.width + dx, MIN_SIZE), MAX_SIZE),
-			height: Math.min(Math.max(resizeStart.height + dy, MIN_SIZE), MAX_SIZE),
-		};
-	}
+	movePointer(e.clientX, e.clientY);
 }
 
 function handleTouchMove(e: TouchEvent) {
 	e.preventDefault();
 	const touch = e.touches[0];
-	if (!touch) return;
+	if (touch) movePointer(touch.clientX, touch.clientY);
+}
 
+function movePointer(clientX: number, clientY: number) {
+	lastPointer = { x: clientX, y: clientY };
 	if (isDragging) {
 		panelPosition = {
-			x: touch.clientX - dragStart.x,
-			y: touch.clientY - dragStart.y,
+			x: clientX - dragStart.x,
+			y: clientY - dragStart.y,
 		};
+		snapPreview = snapTarget(clientX, clientY);
 	} else if (isResizing) {
-		const dx = touch.clientX - resizeStart.x;
-		const dy = touch.clientY - resizeStart.y;
-		panelSize = {
+		const dx = (clientX - resizeStart.x) * resizeSign;
+		const dy = (clientY - resizeStart.y) * resizeSign;
+		const next = {
 			width: Math.min(Math.max(resizeStart.width + dx, MIN_SIZE), MAX_SIZE),
 			height: Math.min(Math.max(resizeStart.height + dy, MIN_SIZE), MAX_SIZE),
 		};
+		panelSize = placement === "corner" ? clampToViewer(next) : next;
 	}
 }
 
-function handlePointerUp() {
+function handlePointerUp(e: MouseEvent | TouchEvent) {
+	const touch = "changedTouches" in e ? e.changedTouches[0] : undefined;
+	const point = touch
+		? { x: touch.clientX, y: touch.clientY }
+		: "clientX" in e
+			? { x: e.clientX, y: e.clientY }
+			: lastPointer;
+	if (isDragging && snapTarget(point.x, point.y)) {
+		// docked by the drag: the floating position stays where the drag started
+		panelPosition = dragOrigin;
+		isDocked = true;
+	}
+	snapPreview = null;
 	isDragging = false;
 	isResizing = false;
 	window.removeEventListener("mousemove", handlePointerMove);
@@ -214,7 +355,22 @@ function handlePointerUp() {
 	saveState();
 }
 
-// Resize handle (mouse)
+/** Corner-docked size limits: the minimap stays inside the viewer area. */
+function clampToViewer(size: { width: number; height: number }) {
+	const viewer = window.document.querySelector(".viewer-wrapper")?.getBoundingClientRect();
+	const header = headerElement?.offsetHeight ?? 27;
+	return clampCornerSize(
+		size,
+		viewer ? { width: viewer.width, height: viewer.height } : null,
+		header,
+		{
+			min: MIN_SIZE,
+			max: MAX_SIZE,
+		},
+	);
+}
+
+// Resize handle (mouse); the corner-docked minimap's handle is on its top-left
 function handleResizeMouseDown(e: MouseEvent) {
 	e.preventDefault();
 	e.stopPropagation();
@@ -232,6 +388,7 @@ function handleResizeTouchStart(e: TouchEvent) {
 }
 
 function startResize(clientX: number, clientY: number) {
+	resizeSign = placement === "corner" ? -1 : 1;
 	isResizing = true;
 	resizeStart = { width: panelSize.width, height: panelSize.height, x: clientX, y: clientY };
 	window.addEventListener("mousemove", handlePointerMove);
@@ -256,8 +413,10 @@ async function initRenderer() {
 		onNavigate?.(worldX, worldY, scale);
 	});
 
-	// Resize to match current panel size
-	newRenderer.resize(panelSize.width, panelSize.height);
+	// Resize to the canvas box (the panel size while it is not laid out)
+	const box = contentElement?.getBoundingClientRect();
+	if (box && box.width > 0 && box.height > 0) newRenderer.resize(box.width, box.height);
+	else newRenderer.resize(panelSize.width, panelSize.height);
 
 	// Assign to reactive state AFTER setup is complete; the effects below then feed it.
 	minimapRenderer = newRenderer;
@@ -329,16 +488,21 @@ $effect(() => {
 	}
 });
 
-// Resize renderer when panel size changes
-// Read panelSize at top level to ensure Svelte tracks it as a dependency
+// Keep the canvas backing store at the canvas box size in every placement (floating resize,
+// docking, column width changes). A collapsed or hidden minimap has no box and is skipped.
 $effect(() => {
-	const width = panelSize.width;
-	const height = panelSize.height;
-	const collapsed = isCollapsed;
-
-	if (minimapRenderer && !collapsed) {
-		minimapRenderer.resize(width, height);
-	}
+	const renderer = minimapRenderer;
+	const content = contentElement;
+	if (!renderer || !content || typeof ResizeObserver === "undefined") return;
+	const sync = () => {
+		// Fractional CSS size (a 202.5 px box at DPR 2 is 405 device px, not 406)
+		const r = content.getBoundingClientRect();
+		if (r.width > 0 && r.height > 0) renderer.resize(r.width, r.height);
+	};
+	sync();
+	const observer = new ResizeObserver(sync);
+	observer.observe(content);
+	return () => observer.disconnect();
 });
 
 // Initialize canvas when element is bound
@@ -356,7 +520,8 @@ onMount(() => {
 	initDefaultPosition();
 	window.addEventListener("resize", handleWindowResize);
 	stopFollowDock = followViewerRightInset(
-		() => ({ x: panelPosition.x, width: isCollapsed ? 100 : panelSize.width }),
+		// While docked, the saved floating position stays as it is (undock returns there).
+		() => (docked ? null : { x: panelPosition.x, width: isCollapsed ? 100 : panelSize.width }),
 		(x) => {
 			panelPosition = { ...panelPosition, x };
 			saveState();
@@ -366,22 +531,48 @@ onMount(() => {
 
 onDestroy(() => {
 	window.removeEventListener("resize", handleWindowResize);
+	window.removeEventListener("mousemove", handlePointerMove);
+	window.removeEventListener("mouseup", handlePointerUp);
+	window.removeEventListener("touchmove", handleTouchMove);
+	window.removeEventListener("touchend", handlePointerUp);
 	stopFollowDock?.();
+	setDockedMinimapRect(null);
 	minimapRenderer?.destroy();
 	minimapRenderer = null;
 });
+
+const panelStyle = $derived.by(() => {
+	const display = `display: ${visible ? "block" : "none"};`;
+	if (placement === "column") return display;
+	// Corner: 1 px left border outside the floating canvas width (canvas size unchanged)
+	if (placement === "corner")
+		return `width: ${panelSize.width + 1}px; z-index: ${DOCKED_Z_INDEX}; ${display}`;
+	return `left: ${panelPosition.x}px; top: ${panelPosition.y}px; z-index: ${$zIndex}; ${display}`;
+});
+const contentStyle = $derived(
+	placement === "column"
+		? `height: ${columnHeight}px; display: ${isCollapsed ? "none" : "block"};`
+		: `width: ${panelSize.width}px; height: ${panelSize.height}px; display: ${isCollapsed ? "none" : "block"};`,
+);
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
+	bind:this={panelElement}
 	class="minimap-panel"
 	class:collapsed={isCollapsed}
-	style="left: {panelPosition.x}px; top: {panelPosition.y}px; z-index: {$zIndex}; display: {visible ? 'block' : 'none'};"
+	class:docked-corner={placement === "corner"}
+	class:docked-column={placement === "column"}
+	style={panelStyle}
 	onmousedown={() => panelZIndexStore.bringToFront("minimap")}
 	ontouchstart={() => panelZIndexStore.bringToFront("minimap")}
+	use:dockInto={placement === "column"}
+	data-testid="minimap-panel"
+	data-placement={placement}
 >
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
+			bind:this={headerElement}
 			class="panel-header"
 			onmousedown={handleHeaderMouseDown}
 			ontouchstart={handleHeaderTouchStart}
@@ -389,22 +580,65 @@ onDestroy(() => {
 			tabindex="0"
 		>
 			<h3>Minimap</h3>
-			<button class="collapse-btn" onclick={toggleCollapse}>
-				{isCollapsed ? "▼" : "▲"}
-			</button>
+			<div class="header-controls">
+				{#if canDock}
+					<button
+						type="button"
+						class="dock-button"
+						aria-pressed={docked}
+						aria-label={docked ? "Undock the minimap" : "Dock the minimap to the bottom right"}
+						title={docked ? "Undock: float the minimap at its last position" : "Dock to the bottom right of the viewer (or drag the minimap to the bottom-right corner)"}
+						onmousedown={stopHeaderPointer}
+						ontouchstart={stopHeaderPointer}
+						onclick={() => setDocked(!docked)}
+						data-testid="minimap-dock-toggle"
+					>
+						<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
+							{#if docked}
+								<rect x="1.5" y="2.5" width="13" height="11"></rect>
+								<rect x="5.5" y="5.5" width="6" height="5" fill="currentColor" stroke="none"></rect>
+							{:else}
+								<rect x="1.5" y="2.5" width="13" height="11"></rect>
+								<rect x="8.5" y="8.5" width="6" height="5" fill="currentColor" stroke="none"></rect>
+							{/if}
+						</svg>
+					</button>
+				{/if}
+				<button
+					type="button"
+					class="collapse-btn"
+					onmousedown={stopHeaderPointer}
+					onclick={toggleCollapse}
+					aria-label={isCollapsed ? "Expand the minimap" : "Collapse the minimap"}
+					data-testid="minimap-collapse"
+				>
+					{isCollapsed ? "▼" : "▲"}
+				</button>
+			</div>
 		</div>
 
-		<div class="minimap-content" style="width: {panelSize.width}px; height: {panelSize.height}px; display: {isCollapsed ? 'none' : 'block'};">
+		<div class="minimap-content" bind:this={contentElement} style={contentStyle}>
 			<!-- Backing-store size (CSS size x device pixel ratio) is set by MinimapRenderer -->
 			<canvas bind:this={canvasElement} data-testid="minimap-canvas"></canvas>
 		</div>
-		<!-- svelte-ignore a11y_no_static_element_interactions -->
-		<div
-			class="resize-handle"
-			style="display: {isCollapsed ? 'none' : 'block'};"
-			onmousedown={handleResizeMouseDown}
-			ontouchstart={handleResizeTouchStart}
-		></div>
+		{#if placement !== "column"}
+			<!-- svelte-ignore a11y_no_static_element_interactions -->
+			<div
+				class="resize-handle"
+				class:top-left={placement === "corner"}
+				style="display: {isCollapsed ? 'none' : 'block'};"
+				data-testid="minimap-resize"
+				onmousedown={handleResizeMouseDown}
+				ontouchstart={handleResizeTouchStart}
+			></div>
+		{/if}
+		{#if snapPreview}
+			<div
+				class="dock-preview"
+				style="left: {snapPreview.left}px; top: {snapPreview.top}px; width: {snapPreview.width}px; height: {snapPreview.height}px;"
+				data-testid="minimap-dock-preview"
+			></div>
+		{/if}
 	</div>
 
 <style>
@@ -419,6 +653,33 @@ onDestroy(() => {
 		color: #ccc;
 	}
 
+	.minimap-panel.collapsed {
+		width: auto;
+	}
+
+	/* Docked in the viewer's bottom-right corner: flush, no margin, border on top and left */
+	.minimap-panel.docked-corner {
+		position: absolute;
+		right: 0;
+		bottom: 0;
+		box-sizing: border-box;
+		border-top: 1px solid #333;
+		border-left: 1px solid #333;
+		box-shadow: none;
+	}
+
+	/* Docked at the bottom of the right dock column, below the docked layer panel */
+	.minimap-panel.docked-column {
+		position: relative;
+		order: 1;
+		flex: none;
+		width: 100%;
+		box-sizing: border-box;
+		border-top: 1px solid #333;
+		border-left: 1px solid #333;
+		box-shadow: none;
+	}
+
 	.panel-header {
 		display: flex;
 		justify-content: space-between;
@@ -428,10 +689,53 @@ onDestroy(() => {
 		border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 	}
 
+	.docked-corner .panel-header,
+	.docked-column .panel-header {
+		cursor: default;
+	}
+
+	/* Room for the top-left resize grip */
+	.docked-corner .panel-header {
+		padding-left: 22px;
+	}
+
 	.panel-header h3 {
 		margin: 0;
 		font-size: 12px;
 		font-weight: normal;
+	}
+
+	.header-controls {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.dock-button {
+		width: 20px;
+		height: 20px;
+		padding: 2px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		background: none;
+		border: 1px solid transparent;
+		border-radius: 0;
+		color: #888;
+		cursor: pointer;
+		flex-shrink: 0;
+	}
+	.dock-button svg { width: 14px; height: 14px; }
+	.dock-button:hover { color: #ddd; border-color: #555; }
+	.dock-button[aria-pressed="true"] { color: #4a9eff; }
+	.dock-button:focus-visible { outline: 1px solid #4a9eff; outline-offset: 0; }
+
+	.dock-preview {
+		position: fixed;
+		box-sizing: border-box;
+		background: rgba(74, 158, 255, 0.15);
+		border: 1px solid #4a9eff;
+		pointer-events: none;
 	}
 
 	.collapse-btn {
@@ -452,7 +756,11 @@ onDestroy(() => {
 		overflow: hidden;
 	}
 
+	/* Absolute: the canvas's backing-store size must not feed the panel's intrinsic width (the
+	   docked column's width comes from the layer panel only) */
 	.minimap-content canvas {
+		position: absolute;
+		inset: 0;
 		display: block;
 		width: 100%;
 		height: 100%;
@@ -470,8 +778,14 @@ onDestroy(() => {
 		border-radius: 0;
 	}
 
-	.minimap-panel.collapsed {
-		width: auto;
+	/* Corner-docked: the grip sits top-left (the panel grows up and left) */
+	.resize-handle.top-left {
+		top: 0;
+		left: 0;
+		bottom: auto;
+		right: auto;
+		cursor: nw-resize;
+		background: linear-gradient(315deg, transparent 50%, rgba(255, 255, 255, 0.3) 50%);
+		z-index: 1;
 	}
 </style>
-

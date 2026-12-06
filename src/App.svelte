@@ -655,7 +655,8 @@ onDestroy(() => {
 		<!-- Help Modal (shown on first page load) -->
 		<HelpModal visible={showHelpModal} onClose={handleCloseHelpModal} />
 	</div>
-	<!-- The layer panel moves itself in here when docked to the right edge -->
+	<!-- The layer panel moves itself in here when docked to the right edge; the docked minimap
+	     joins it at the bottom -->
 	<div class="layer-dock-slot" data-layer-dock-slot data-testid="layer-dock-slot"></div>
 	</div>
 
@@ -706,6 +707,10 @@ onDestroy(() => {
 	}
 	.app-body:has(> .layer-dock-slot:not(:empty)) > .viewer-wrapper {
 		min-width: 240px;
+	}
+	/* The docked minimap joins the column below the layer panel (DevLog-008-15) */
+	.layer-dock-slot:has(> :global(.minimap-panel)) {
+		flex-direction: column;
 	}
 
 	/* Formerly Tailwind text-sm text-gray-400 (v4 values) */

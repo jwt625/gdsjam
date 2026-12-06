@@ -99,3 +99,40 @@ export function followViewerRightInset(
 		if (x !== box.x) setX(x);
 	});
 }
+
+// ---------------------------------------------------------------- docked column width (DevLog-008-15)
+
+/** Default, minimum and maximum share of the window for the docked column width (CSS px). */
+export const DOCK_WIDTH_DEFAULT = 300;
+export const DOCK_WIDTH_MIN = 220;
+export const DOCK_WIDTH_MAX_FRACTION = 0.5;
+/** The viewer keeps at least this width next to the docked column (the docked viewer minimum). */
+export const DOCK_VIEWER_MIN = 240;
+/** Splitter keyboard steps (px), like the side panel and the LVS pane. */
+export const DOCK_WIDTH_STEP = 16;
+export const DOCK_WIDTH_STEP_LARGE = 64;
+
+/** Saved docked column width in `layer-panel-state`; missing or invalid = the default. */
+export function parseDockWidth(raw: string | null): number {
+	try {
+		const saved = raw ? (JSON.parse(raw) as { dockWidth?: unknown } | null) : null;
+		const w = saved?.dockWidth;
+		return typeof w === "number" && Number.isFinite(w) && w >= DOCK_WIDTH_MIN
+			? Math.round(w)
+			: DOCK_WIDTH_DEFAULT;
+	} catch {
+		return DOCK_WIDTH_DEFAULT;
+	}
+}
+
+/**
+ * Displayed docked column width for a preferred width `px`. `available` is the width shared by
+ * the viewer and the column (window right edge minus the viewer's left edge). Upper bound: half
+ * the window, and the viewer keeps DOCK_VIEWER_MIN; the minimum wins when both do not fit. Before
+ * layout (`available` <= 0) only the window share applies.
+ */
+export function clampDockWidth(px: number, windowWidth: number, available: number): number {
+	let max = windowWidth * DOCK_WIDTH_MAX_FRACTION;
+	if (available > 0) max = Math.min(max, available - DOCK_VIEWER_MIN);
+	return Math.round(Math.min(Math.max(px, DOCK_WIDTH_MIN), Math.max(DOCK_WIDTH_MIN, max)));
+}
