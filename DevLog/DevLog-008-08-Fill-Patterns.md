@@ -1,0 +1,177 @@
+# DevLog-008-08: Fill Patterns (W9)
+
+**Date**: 2026-12-05
+**Status**: in progress
+**Branch / worktree**: `feature/devlog-008-patterns` / `gdsjam-patterns` (from trunk `96e1b47`, trunk `7a0c717` merged)
+**Master plan**: [DevLog-008-00](DevLog-008-00-Instanced-Renderer-Hierarchy-and-Interactive-LVS-Plan.md), contract C5 (binding)
+**Test port**: 48191
+
+## Scope
+
+User request: KLayout-like fill options (dotted, hatched with a per-layer direction, solid as today, and other styles).
+
+W9 owns:
+- the pattern registry `src/lib/layers/patterns.ts` and its data file `src/lib/layers/klayoutDitherPatterns.ts`
+- WebGL2 pattern rendering in `src/lib/gl/**`
+- pattern drawing in the WebGL2 minimap source (`src/lib/gl/minimapSource.ts`)
+- tests: `tests/layers/patterns*`, `tests/gl/**`, `e2e/gl/**`
+
+W10 owns the `.lyp` parser, the layerStore style model, LayerPanel and load paths, and calls the renderer API below.
+
+## Renderer style API (for W10; stable from 2026-12-05)
+
+`src/lib/gl/WebGLRenderer.ts` (types exported from `src/lib/gl/layerStyle.ts`):
+
+```ts
+export type FillMode = "solid" | "pattern" | "outline";
+
+export interface LayerStyle {
+	/** CSS hex "#rrggbb" or 0xRRGGBB. Default: the layer color. */
+	fillColor?: string | number;
+	/** CSS hex or 0xRRGGBB. Default: fillColor. */
+	frameColor?: string | number;
+	/** Pattern id: "I<n>" (KLayout built-in), a registered custom id (e.g. "C0"), or a registry alias. Default: auto pattern. */
+	pattern?: string;
+	/** When given, also updates layer visibility (last writer wins with `layer-visibility-changed`). */
+	visible?: boolean;
+	/** Accepted and stored; no visual effect (fills are already blended, see Decisions). */
+	transparent?: boolean;
+	/** Frame line width in CSS px (KLayout `width`; 0 or missing = 1). */
+	frameWidthPx?: number;
+}
+
+// Keys are "layer:datatype" (the same keys as layerStore and `layer-visibility-changed`).
+renderer.setLayerStyles(styles: ReadonlyMap<string, LayerStyle> | Readonly<Record<string, LayerStyle>>): void; // replaces all styles; missing keys get defaults
+renderer.getLayerStyles(): Map<string, LayerStyle>;                // what was set
+renderer.getEffectiveLayerStyles(): Map<string, ResolvedLayerStyle>; // per loaded layer, defaults and auto patterns resolved
+renderer.setFillMode(mode: FillMode): void;
+renderer.getFillMode(): FillMode;
+renderer.toggleFill(): void;   // cycles solid -> pattern -> outline -> solid
+renderer.isFillMode(): boolean; // mode !== "outline" (legacy meaning)
+renderer.subscribeStyle(listener: () => void): () => void; // fill mode, styles or custom patterns changed
+
+interface ResolvedLayerStyle {
+	fillColor: string;  // "#rrggbb"
+	frameColor: string; // "#rrggbb"
+	pattern: string;    // resolved id, always registered
+	frameWidthPx: number;
+	auto: boolean;      // pattern came from autoPatternFor
+}
+```
+
+Registry (`src/lib/layers/patterns.ts`):
+
+```ts
+export interface FillPattern {
+	id: string;           // "I4", "C0", ...
+	name: string;         // plain words, e.g. "left-hatched"
+	width: number;        // 1..32
+	height: number;       // 1..32
+	bits: Uint8Array;     // width * height, row-major, row 0 = top, 1 = set
+	builtin: boolean;
+}
+export function getPattern(id: string): FillPattern | undefined;
+export function registerCustomPattern(id: string, rows: string | readonly string[], name?: string): FillPattern; // "*"/"." or "1"/"0" rows, <= 32 x 32; re-register replaces
+export function listBuiltins(): readonly FillPattern[];
+export function listPatterns(): readonly FillPattern[];   // builtins then customs
+export function autoPatternFor(layerIndex: number): string;  // deterministic cycle
+export function autoPatternsForKeys(keys: Iterable<string>): Map<string, string>; // sorts "layer:datatype" numerically, then autoPatternFor(rank)
+export function renderPatternPreview(ctx: CanvasRenderingContext2D, id: string, size: number, options?: { color?: string; background?: string; frameColor?: string }): void;
+export function patternRegistryVersion(): number;          // bumps on every registerCustomPattern
+export function subscribePatterns(listener: () => void): () => void;
+```
+
+## Design
+
+### Patterns
+
+- Built-ins `I0..I46` are KLayout's own bitmaps (see Attribution); ids, names and bitmaps match KLayout exactly, so a `.lyp` `dither-pattern` value renders as in KLayout.
+- Bitmap rows run top to bottom. Verified against KLayout's own rendering: a box drawn by the klayout module with I4, I23 and I19 shows the string rows in the same top-to-bottom order.
+- One pattern texel = one CSS pixel, anchored to the top-left of the view (screen-anchored, as in KLayout). Patterns do not move relative to each other while panning.
+
+### WebGL2
+
+- `R8` `TEXTURE_2D_ARRAY` of 32 x 32 layers, one per registered pattern; `texelFetch` at `(x mod w, y mod h, index)` with per-pattern size uniforms, so non-power-of-two custom patterns tile exactly.
+- Fragment position: `floor(gl_FragCoord.xy / dpr)`, Y flipped so row 0 is the top of the view.
+- `solid` mode: the existing fill program and draw calls, unchanged.
+- `pattern` mode, per layer: pattern fill (separate program; clear texels discarded), then the frame from the edge buffer in the frame color, then proxies (pattern fill + proxy-quad frame). Hollow (`I1`) skips the fill draw.
+- `outline` mode unchanged.
+- Highlight, spotlight and LVS highlight keep their solid override color in every mode.
+- The texture is rebuilt when the registry version changes; it is re-created on context restore.
+
+### Minimap
+
+- Canvas2D `createPattern` from the same bitmaps in the fill color, path built under the instance transform and filled under the identity transform, so the pattern is anchored to the thumbnail. Frames are stroked 1 px in the frame color.
+- The minimap redraws when the renderer's style version changes (Minimap.svelte subscribes to `subscribeStyle`).
+
+### Auto patterns
+
+Without a properties file, `pattern` mode assigns `autoPatternFor(rank)` by the layer's numeric `(layer, datatype)` rank in the loaded layout. The cycle alternates hatch direction and density, then dots, cross-hatch, grid and 22.5/67.5 degree lines (table below).
+
+## TODO
+
+- [x] Read C5, DevLog-008-02, DevLog-008-03, the backend and the minimap source
+- [x] License check (orchestrator update): KLayout is GPL-2.0-or-later, gdsjam GPL-3.0-only; use KLayout bitmaps
+- [x] Extract built-in bitmaps and names into `klayoutDitherPatterns.ts`
+- [x] Renderer style API in this DevLog, pushed
+- [ ] `patterns.ts` registry, custom rows, auto cycle, preview
+- [ ] GL: pattern array texture, pattern fill program, frame pass, proxy pattern + frame
+- [ ] `WebGLRenderer`: `setLayerStyles`, `setFillMode`, three-mode `toggleFill`, style subscription
+- [ ] Minimap patterns
+- [ ] Help text for the `O` key
+- [ ] Vitest: registry, custom rows, auto cycle
+- [ ] Playwright: pattern screenshots (Infinera, synthetic multi-layer), periodic coverage check, solid unchanged
+- [ ] GPU cost, pattern vs solid, Infinera and sg13g2 at DPR 2
+- [ ] Gate: vitest, check, biome, build, Playwright both modes, gl config
+- [ ] Handoff
+
+## Progress log
+
+- 2026-12-05 21:40 PST: worktree set up (`pnpm install`, cache symlink). Read C5 and the W2/W3 DevLogs.
+- 2026-12-05 21:55 PST: orchestrator update: gdsjam is now GPL-3.0-only (`7a0c717`, merged). KLayout license checked: the installed wheel's metadata says `GPL-3.0-or-later`; the header of `layDitherPattern.cc` in KLayout's public repository says GPL version 2 or (at your option) any later version. Both are compatible with GPL-3.0-only, so the built-in bitmaps are KLayout's own, kept in one data file with a source header.
+- 2026-12-05 22:00 PST: extracted 47 built-ins with the klayout module (`LayoutView.get_stipple(0..46)`; index 47 and above return the 1 x 1 placeholder). Names from `layDitherPattern.cc`. Orientation verified against a KLayout-rendered PNG (I4, I23, I19).
+
+## Attribution
+
+Built-in dither patterns `I0..I46` (names and bitmaps) come from KLayout (https://github.com/KLayout/klayout, `src/laybasic/laybasic/layDitherPattern.cc`), Copyright (C) 2006-2026 Matthias Koefferlein, GPL-2.0-or-later.
+
+## Pattern table (KLayout built-in index -> name)
+
+Source: `layDitherPattern.cc` in the KLayout repository (names); bitmaps from the klayout Python module 0.30.5.
+
+| Id | Name | Size | Id | Name | Size |
+|---|---|---|---|---|---|
+| I0 | solid | 1x1 | I24 | 22.5 degree up | 8x8 |
+| I1 | hollow | 1x1 | I25 | 67.5 degree down | 8x8 |
+| I2 | dotted | 2x2 | I26 | 67.5 degree up | 8x8 |
+| I3 | coarsely dotted | 4x4 | I27 | 22.5 degree cross hatched | 8x8 |
+| I4 | left-hatched | 4x4 | I28 | zig zag | 8x8 |
+| I5 | lightly left-hatched | 8x8 | I29 | sine | 8x8 |
+| I6 | strongly left-hatched dense | 4x4 | I30 | heavy unordered | 8x8 |
+| I7 | strongly left-hatched sparse | 8x8 | I31 | light unordered | 8x8 |
+| I8 | right-hatched | 4x4 | I32 | vertical dense | 2x2 |
+| I9 | lightly right-hatched | 8x8 | I33 | vertical | 4x4 |
+| I10 | strongly right-hatched dense | 4x4 | I34 | vertical thick | 4x4 |
+| I11 | strongly right-hatched sparse | 8x8 | I35 | vertical sparse | 8x4 |
+| I12 | cross-hatched | 4x4 | I36 | vertical sparse, thick | 8x4 |
+| I13 | lightly cross-hatched | 8x8 | I37 | horizontal dense | 2x2 |
+| I14 | checkerboard 2px | 4x4 | I38 | horizontal | 4x4 |
+| I15 | strongly cross-hatched sparse | 8x8 | I39 | horizontal thick | 4x4 |
+| I16 | heavy checkerboard | 8x8 | I40 | horizontal sparse | 8x8 |
+| I17 | hollow bubbles | 8x8 | I41 | horizontal sparse, thick | 8x8 |
+| I18 | solid bubbles | 8x8 | I42 | grid dense | 2x2 |
+| I19 | pyramids | 8x8 | I43 | grid | 4x4 |
+| I20 | turned pyramids | 8x8 | I44 | grid thick | 4x4 |
+| I21 | plus | 8x8 | I45 | grid sparse | 8x8 |
+| I22 | minus | 8x8 | I46 | grid sparse, thick | 8x8 |
+| I23 | 22.5 degree down | 8x8 | | | |
+
+Size is width x height in CSS px. "left-hatched" lines run from top-left to bottom-right on screen, as in KLayout.
+
+## Cross-workstream requests
+
+- `src/lib/viewer/initializeViewerRenderer.ts` (W8): additive only, the new style methods join `WebGLOnlyMethods` so W10 can call them through `ViewerRenderer`.
+- `src/components/ui/Minimap.svelte` (W3, landed): a style subscription so the thumbnail redraws on fill mode and style changes.
+- `src/components/ui/HelpModal.svelte`: the `O` key text, since its meaning changes (three modes).
+- `src/dev/glHarness.ts` (W2, landed): additive harness hooks for pattern tests.
+- `ViewerCanvas.svelte` (W7 may edit): not touched. Its shortcut description string "Toggle fill/outline mode" should read "Cycle fill style (solid, pattern, outline)" at integration.
