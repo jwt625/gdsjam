@@ -24,6 +24,8 @@ interface Props {
 	capabilityLabel?: string | null;
 	capabilityTip?: string;
 	onExit?: (() => void) | null;
+	/** Narrow pane: no design title or group labels (the side-panel tab names the design). */
+	compact?: boolean;
 }
 
 const {
@@ -38,6 +40,7 @@ const {
 	capabilityLabel = null,
 	capabilityTip = "",
 	onExit = null,
+	compact = false,
 }: Props = $props();
 
 const MODES: [LvsMode, string, string][] = [
@@ -54,14 +57,14 @@ const TOGGLES: [keyof LvsToggles, string, string][] = [
 </script>
 
 <div class="lvs-toolbar" data-testid="lvs-toolbar">
-	<span class="title" title={designName}>{designName}</span>
-	<span class="lbl">Mode</span>
+	{#if !compact}<span class="title" title={designName}>{designName}</span>{/if}
+	{#if !compact}<span class="lbl">Mode</span>{/if}
 	<span class="grp">
 		{#each MODES as [m, label, tip]}
 			<button class:on={mode === m} title={tip} onclick={() => onMode(m)}>{label}</button>
 		{/each}
 	</span>
-	<span class="lbl">Show</span>
+	{#if !compact}<span class="lbl">Show</span>{/if}
 	<span class="grp">
 		{#each TOGGLES as [k, label, tip]}
 			<button class:on={toggles[k]} title={tip} onclick={() => onToggle(k)}>{label}</button>

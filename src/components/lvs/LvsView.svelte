@@ -13,6 +13,7 @@ import { describeCapabilities } from "../../lib/lvs/rendererProbe";
 import { buildReport } from "../../lib/lvs/report";
 import {
 	breadcrumb,
+	flyToPaths,
 	highlightSets,
 	type LvsMode,
 	type LvsSel,
@@ -90,6 +91,9 @@ let layoutHit = $state<{ path: string; res: ReturnType<LvsIndex["resolvePath"]> 
 let links = $state<{ d: string; color: string; a: [number, number]; b: [number, number] }[]>([]);
 
 let root: HTMLDivElement;
+let rootWidth = $state(0);
+/** Below this width the tree stacks above the schematic instead of beside it. */
+const NARROW_PX = 600;
 
 let layoutHost: HTMLDivElement | undefined = $state();
 let schematic: SchematicPane | undefined = $state();
@@ -118,7 +122,7 @@ function setPin(
 	if (!next || !toggles.fly) return;
 	const ids = members(index, next).map((c) => c.id);
 	if (source !== "layout") {
-		const paths = selectionPaths(index, next);
+		const paths = flyToPaths(index, next);
 		if (paths.length) probe?.flyTo(paths);
 	}
 	if (source !== "schematic") schematic?.zoomTo(next, ids);
@@ -387,10 +391,12 @@ function trackMouse(ev: MouseEvent): void {
 onMount(() => {
 	if (layoutHost) onLayoutHost?.(layoutHost);
 	window.addEventListener("resize", scheduleLinks);
+	// layout hover tooltips follow the cursor over the viewer too, outside this element
+	window.addEventListener("mousemove", trackMouse, { passive: true });
 	if (pin && toggles.fly) {
 		const p0 = pin;
 		requestAnimationFrame(() => {
-			const paths = selectionPaths(index, p0);
+			const paths = flyToPaths(index, p0);
 			if (paths.length) probe?.flyTo(paths);
 			if (!init.svb)
 				schematic?.zoomTo(
@@ -414,7 +420,10 @@ onDestroy(() => {
 			`${location.pathname}${qs ? `?${qs}` : ""}${location.hash}`,
 		);
 	}
-	if (typeof window !== "undefined") window.removeEventListener("resize", scheduleLinks);
+	if (typeof window !== "undefined") {
+		window.removeEventListener("resize", scheduleLinks);
+		window.removeEventListener("mousemove", trackMouse);
+	}
 	probe?.clear();
 	probe?.setSpotlight?.(false);
 	probe?.setOutlines?.(null);
@@ -425,11 +434,12 @@ onDestroy(() => {
 <div
 	class="lvs-view"
 	class:docked
+	class:narrow={rootWidth > 0 && rootWidth < NARROW_PX}
 	bind:this={root}
+	bind:clientWidth={rootWidth}
 	onkeydown={onKey}
 	onkeyup={onKeyUp}
 	onpointerdown={focusInside}
-	onmousemove={trackMouse}
 	role="application"
 	tabindex="-1"
 	aria-label="Layout and schematic correspondence"
@@ -450,6 +460,7 @@ onDestroy(() => {
 		capabilityLabel={probe ? capability.label : null}
 		capabilityTip={capability.tip}
 		{onExit}
+		compact={docked}
 	/>
 	<div class="main">
 		<div class="left">
@@ -554,6 +565,14 @@ onDestroy(() => {
 	}
 	.docked .main {
 		grid-template-columns: minmax(0, 1fr);
+	}
+	.narrow .left {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 40fr) minmax(0, 60fr);
+	}
+	.narrow .side {
+		border-right: 0;
+		border-bottom: 1px solid var(--lvs-line);
 	}
 	.left {
 		min-width: 0;

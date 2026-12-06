@@ -148,6 +148,15 @@ test("Infinera example: LVS tab, split view, tree to layout and layout to tree",
 	);
 	await shot(page, testInfo, "02-split");
 
+	// The layer panel covers most of the narrow viewer; L (a viewer key the LVS pane does not
+	// own) still reaches the viewer while focus is in the pane.
+	await page.getByTestId("lvs-tree").getByRole("searchbox").focus();
+	await page.getByTestId("lvs-tree").getByRole("tree").focus();
+	if (!isTouch(testInfo)) {
+		await page.keyboard.press("l");
+		await expect(page.getByText("Layers (")).toBeHidden();
+	}
+
 	// 4. Select TX TE1 in the tree: the layout highlights it and flies to it.
 	const te1 = manifest.hierarchy.find((h) => h.id === "tx1_te");
 	expect(te1?.layout?.paths?.[0]).toBeTruthy();
@@ -211,23 +220,19 @@ test("Infinera example: LVS tab, split view, tree to layout and layout to tree",
 				}[];
 			};
 		};
-		// a mid-size component of the TE1 block, fully on screen, away from the viewer's corners
+		// the largest TE1 component whose center is visible on the layout canvas (not under a panel)
 		let best: { id: string; path: string; x: number; y: number; area: number } | null = null;
 		for (const c of idx.manifest.components) {
 			if (c.subsystem !== "tx1_te" || c.layout.match === "none" || !c.layout.paths[0]) continue;
 			const r = h.probe.getClientRect(c.layout.paths[0]);
-			if (!r || r.width < 24 || r.height < 24) continue;
-			if (r.x < view.left + 60 || r.y < view.top + 60) continue;
-			if (r.x + r.width > view.right - 260 || r.y + r.height > view.bottom - 60) continue;
+			if (!r || r.width < 10 || r.height < 10) continue;
+			const x = r.x + r.width / 2;
+			const y = r.y + r.height / 2;
+			if (x < view.left + 4 || x > view.right - 4 || y < view.top + 4 || y > view.bottom - 4)
+				continue;
+			if (document.elementFromPoint(x, y) !== canvas) continue;
 			const area = r.width * r.height;
-			if (!best || area < best.area)
-				best = {
-					id: c.id,
-					path: c.layout.paths[0],
-					x: r.x + r.width / 2,
-					y: r.y + r.height / 2,
-					area,
-				};
+			if (!best || area > best.area) best = { id: c.id, path: c.layout.paths[0], x, y, area };
 		}
 		return best;
 	});

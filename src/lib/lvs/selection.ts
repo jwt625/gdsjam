@@ -167,6 +167,16 @@ export function selectionPaths(index: LvsIndex, sel: LvsSel | null): string[] {
 	return [...out];
 }
 
+/**
+ * Layout paths to fly to for a selection: a hierarchy node's own block when present (members
+ * outside the block, such as long routes or die-edge ports, are highlighted but not framed),
+ * else the selection paths.
+ */
+export function flyToPaths(index: LvsIndex, sel: LvsSel | null): string[] {
+	const block = hierBlockPaths(index, sel);
+	return block ? [...block] : selectionPaths(index, sel);
+}
+
 export interface LvsCrumb {
 	label: string;
 	sel: LvsSel;

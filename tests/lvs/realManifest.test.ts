@@ -6,10 +6,14 @@ import { buildIndex } from "../../src/lib/lvs/lvsIndex";
 import { buildReport } from "../../src/lib/lvs/report";
 import { buildTree, treeByKey } from "../../src/lib/lvs/tree";
 
-// The real manifest is never committed; it is copied into the git-ignored tests/lvs/cache/ for local runs.
-const REAL = resolve(process.cwd(), "tests/lvs/cache/infinera_pic.lvs.json");
+// The real manifest is never committed. Local runs read it from the git-ignored DevLog-008 cache
+// (artifacts/devlog-008/cache/), else from the older copy in tests/lvs/cache/.
+const REAL = [
+	resolve(process.cwd(), "artifacts/devlog-008/cache/infinera_pic.lvs.json"),
+	resolve(process.cwd(), "tests/lvs/cache/infinera_pic.lvs.json"),
+].find((p) => existsSync(p)) as string;
 
-describe.skipIf(!existsSync(REAL))("real Infinera manifest (local cache)", () => {
+describe.skipIf(!REAL)("real Infinera manifest (local cache)", () => {
 	it("loads, sanitizes and indexes without errors", () => {
 		const t0 = performance.now();
 		const loaded = parseManifestText(readFileSync(REAL, "utf8"));

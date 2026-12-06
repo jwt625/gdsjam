@@ -202,9 +202,12 @@ abstract class OverlayProbe implements LayoutProbe {
 			left: "0px",
 			top: "0px",
 			pointerEvents: "none",
-			zIndex: "1",
 		});
-		host.overlayParent.appendChild(overlay);
+		// Directly above the layout canvas and below the Canvas2D overlays (grid, scale bar,
+		// measurements) and the viewer panels: positioned siblings stack in DOM order.
+		if (host.canvas.parentElement === host.overlayParent)
+			host.overlayParent.insertBefore(overlay, host.canvas.nextSibling);
+		else host.overlayParent.appendChild(overlay);
 		this.overlay = overlay;
 		this.ctx = overlay.getContext("2d");
 		const c = host.canvas;

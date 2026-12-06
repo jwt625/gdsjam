@@ -11,6 +11,7 @@ import {
 import { buildReport } from "../../src/lib/lvs/report";
 import {
 	breadcrumb,
+	flyToPaths,
 	highlightSets,
 	LvsSelectionModel,
 	members,
@@ -320,6 +321,9 @@ describe("hierarchy layout blocks (additive extension)", () => {
 		expect(sets.flatMap((s) => s.paths).sort()).toEqual(["/tx/mpd@4", "/tx/mzm", "/tx/port_te"]);
 		expect(sets.every((s) => s.color === "#e040fb")).toBe(true);
 		expect(pathsOutsideBlock(i2, { type: "comp", key: "mzm" })).toEqual([]);
+		// fly-to frames the block only; outside members stay highlighted
+		expect(flyToPaths(i2, sel)).toEqual(["/tx/mzm"]);
+		expect(flyToPaths(i2, { type: "comp", key: "mzm_arm_a" })).toEqual(["/tx/mzm/arm_a"]);
 	});
 	it("maps unclaimed picks inside the block to the subsystem", () => {
 		expect(index.resolvePath("/tx/laser/unclaimed@9")?.componentIds).toEqual([]);
