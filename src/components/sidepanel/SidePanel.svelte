@@ -22,6 +22,8 @@ let dragWidth = $state<number | null>(null);
 let dragStart: { x: number; width: number } | null = null;
 
 const collapsed = $derived($sidePanel.collapsed || !$activeSidePanelTab);
+// The active tab sizes itself (LVS view): no panel width, no panel resize handle.
+const ownsWidth = $derived(!collapsed && !!$activeSidePanelTab?.ownsWidth);
 // Re-clamp when the window size changes (the maximum is a share of the window).
 const width = $derived.by(() => {
 	void windowWidth;
@@ -82,7 +84,8 @@ function handleHandleKeydown(event: KeyboardEvent) {
 
 	<section
 		class="content"
-		style="width: {width}px"
+		class:owns-width={ownsWidth}
+		style:width={ownsWidth ? null : `${width}px`}
 		hidden={collapsed}
 		aria-label={$activeSidePanelTab?.title}
 		data-testid="side-panel-content"
@@ -109,6 +112,7 @@ function handleHandleKeydown(event: KeyboardEvent) {
 				</div>
 			{/each}
 		</div>
+		{#if !ownsWidth}
 		<!-- A focusable separator is an interactive splitter in ARIA; the checker does not know that. -->
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 		<div
@@ -128,6 +132,7 @@ function handleHandleKeydown(event: KeyboardEvent) {
 			ondblclick={() => sidePanel.setWidth(SIDE_PANEL_DEFAULT_WIDTH)}
 			onkeydown={handleHandleKeydown}
 		></div>
+		{/if}
 	</section>
 </aside>
 
@@ -248,6 +253,16 @@ function handleHandleKeydown(event: KeyboardEvent) {
 
 	.tab-body[hidden] {
 		display: none;
+	}
+
+	/* A tab that owns its width is in flow, so the panel takes its width. */
+	.owns-width .content-body {
+		display: flex;
+	}
+
+	.owns-width .tab-body {
+		position: relative;
+		inset: auto;
 	}
 
 	.resize-handle {

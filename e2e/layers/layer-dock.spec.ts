@@ -388,7 +388,6 @@ test("Infinera: picking after docking, LVS split view next to the docked column"
 
 	// LVS split view: [LVS pane][viewer][layer column], each edge meeting the next.
 	await page.getByTestId("side-panel-tab-lvs").click();
-	await page.getByTestId("lvs-open-view").click();
 	const dock = page.getByTestId("lvs-dock");
 	await expect(dock).toBeVisible();
 	const splitSizes = () =>

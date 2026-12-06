@@ -92,6 +92,7 @@ pnpm test:e2e
 | Parameter | Effect |
 |---|---|
 | `?url=<GDS_URL>` | Load a remote GDSII file (the host must allow cross-origin fetches) |
+| `?example=<id>` | Open a built-in example (for example `infinera-pic`) with its layer properties and LVS manifest; with `lvsmode`, `lvssel`, `lvssvb` the LVS view opens at that selection (the address bar keeps these while the view is open) |
 | `?lvs=<URL>` | Load an LVS manifest (`.lvs.json`) for the layout and enable the LVS view |
 | `?lyp=<URL>` | Apply a KLayout layer properties file (`.lyp`) to the first layout loaded |
 | `?embed=true` | Embed mode: viewer only (see below) |

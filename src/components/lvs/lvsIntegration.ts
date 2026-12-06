@@ -1,13 +1,25 @@
 /**
- * App wiring for the LVS view (DevLog-008-05, Wave 2): the session singleton, the renderer handle,
- * the "LVS" side-panel tab, the Files-tab handler for `.lvs.json` and drag-drop onto the viewer.
+ * App wiring for the LVS view (DevLog-008-05, Wave 2; merged tab and deep links DevLog-008-19):
+ * the session singleton, the renderer handle, the "LVS" side-panel tab (registered while a
+ * manifest is loading, loaded or failed), the Files-tab handler for `.lvs.json`, drag-drop onto
+ * the viewer, the layout source in the URL and the start-up restore of a linked LVS selection.
  */
 
-import { get, writable } from "svelte/store";
-import { EXAMPLES } from "../../lib/examples/examples";
-import { exampleLoadingId } from "../../lib/examples/openInViewer";
+import { derived, get, type Readable, writable } from "svelte/store";
+import { EXAMPLES, getExampleById } from "../../lib/examples/examples";
+import { exampleLoadingId, openExampleInViewer } from "../../lib/examples/openInViewer";
 import { isLvsFileName, lvsParamFromSearch } from "../../lib/lvs/activation";
+import {
+	hasLvsViewParams,
+	type LayoutSource,
+	legacyLinkExample,
+	searchForLayoutSource,
+	startupLayout,
+} from "../../lib/lvs/deepLink";
+import { loadManifestFromUrl } from "../../lib/lvs/loader";
+import { buildIndex } from "../../lib/lvs/lvsIndex";
 import type { C3RendererLike } from "../../lib/lvs/rendererProbe";
+import { selExists } from "../../lib/lvs/selection";
 import { LvsSession } from "../../lib/lvs/session";
 import { gdsStore } from "../../stores/gdsStore";
 import { registerFileHandler, registerSidePanelTab, sidePanel } from "../sidepanel";
@@ -19,6 +31,9 @@ const LVS_ICON = "M3 6h6v4H3zM15 14h6v4h-6zM9 8h3v8h3M3 18h6M6 10v8";
 
 /** The live viewer renderer (set by App when the viewer is ready; null otherwise). */
 export const lvsRenderer = writable<C3RendererLike | null>(null);
+
+/** The loaded layout came from an example or a URL, so a link can reproduce it. */
+const layoutLinkable = writable(false);
 
 let session: LvsSession | null = null;
 
@@ -41,11 +56,59 @@ export function lvsSession(): LvsSession {
 	return session;
 }
 
+let urlSync: Readable<boolean> | null = null;
+/**
+ * True when the LVS view may write its state to the URL: the layout came from an example or a
+ * URL and the manifest is not a local file (a link could not reproduce either).
+ */
+export function lvsUrlSyncAllowed(): Readable<boolean> {
+	urlSync ??= derived(
+		[layoutLinkable, lvsSession()],
+		([$linkable, $s]) => $linkable && $s.source?.kind !== "file",
+	);
+	return urlSync;
+}
+
 /** Apply a manifest file to the current layout and show the LVS tab. */
 export async function applyLvsFile(file: Blob, name: string): Promise<boolean> {
 	const ok = await lvsSession().loadFromFile(file, name);
 	if (ok) sidePanel.open(LVS_TAB_ID);
 	return ok;
+}
+
+let urlLoad: { url: string; fileName: string } | null = null;
+/** App: the layout about to be parsed came from `?url=` (called after the fetch). */
+export function markUrlLayoutLoad(url: string, fileName: string): void {
+	urlLoad = { url, fileName };
+}
+
+/**
+ * Start-up `?example=<id>`, or an old LVS link without a source: when exactly one example has an
+ * LVS manifest and the linked selection exists in it, open that example (the manifest fetched for
+ * the check is reused). `room` and `url` take precedence (handled by App).
+ */
+export async function openStartupLayout(search: string): Promise<void> {
+	const start = startupLayout(search);
+	if (start.kind === "example") {
+		const example = getExampleById(start.id);
+		if (!example) {
+			gdsStore.setError(`The link names an unknown example "${start.id}"`);
+			return;
+		}
+		await openExampleInViewer(example);
+		return;
+	}
+	if (start.kind !== "legacy") return;
+	const example = legacyLinkExample(EXAMPLES);
+	if (!example?.lvsUrl) return;
+	try {
+		const loaded = await loadManifestFromUrl(example.lvsUrl);
+		if (!selExists(buildIndex(loaded.manifest), start.sel)) return;
+		lvsSession().preload(example.lvsUrl, loaded);
+		await openExampleInViewer(example);
+	} catch (error) {
+		console.warn("[lvs] old LVS link: manifest check failed", error);
+	}
 }
 
 function lvsFileFrom(dt: DataTransfer | null): File | null {
@@ -59,20 +122,114 @@ function overViewer(target: EventTarget | null): boolean {
 	return !!el?.closest(".viewer-wrapper, [data-testid='lvs-dock']");
 }
 
+function isEmbedded(): boolean {
+	if (new URLSearchParams(location.search).get("embed") === "true") return true;
+	try {
+		return window.self !== window.top;
+	} catch {
+		return true;
+	}
+}
+
+function replaceSearch(search: string): void {
+	history.replaceState(
+		history.state,
+		"",
+		`${location.pathname}${search ? `?${search}` : ""}${location.hash}`,
+	);
+}
+
+/** Keeps `layoutLinkable` and the layout source in the URL (not in embed mode or a session). */
+function trackLayoutSource(): () => void {
+	const embedded = isEmbedded();
+	let doc: unknown = null;
+	return gdsStore.subscribe((s) => {
+		if (s.document === doc) return;
+		doc = s.document;
+		if (!s.document) return;
+		const exampleId = get(exampleLoadingId);
+		const viaUrl = urlLoad && urlLoad.fileName === s.fileName ? urlLoad.url : null;
+		urlLoad = null;
+		const source: LayoutSource = exampleId
+			? { kind: "example", id: exampleId }
+			: viaUrl
+				? { kind: "url", url: viaUrl }
+				: { kind: "local" };
+		layoutLinkable.set(source.kind !== "local");
+		if (embedded || new URLSearchParams(location.search).has("room")) return;
+		const next = searchForLayoutSource(location.search, source);
+		if (next !== null) replaceSearch(next);
+	});
+}
+
+/**
+ * A start-up URL with LVS view parameters (and no session) opens the LVS tab once the first
+ * layout's manifest is ready, its top cell matches and the layout is rendered. The view then
+ * reads the mode, selection and schematic view from the URL and flies the layout to the selection.
+ */
+function restoreLinkedView(): () => void {
+	const search = location.search;
+	if (!hasLvsViewParams(search) || new URLSearchParams(search).has("room")) return () => {};
+	let firstDoc: unknown = null;
+	let done = false;
+	let unsub: (() => void) | null = null;
+	const stop = () => {
+		done = true;
+		// may run inside the first (synchronous) callback, before `unsub` is assigned
+		queueMicrotask(() => unsub?.());
+	};
+	unsub = derived([lvsSession(), lvsRenderer, gdsStore], (x) => x).subscribe(
+		([s, renderer, gds]) => {
+			if (done) return;
+			if (gds.document) {
+				firstDoc ??= gds.document;
+				// another layout replaced the linked one
+				if (gds.document !== firstDoc) return stop();
+			}
+			const top = s.topCell?.state;
+			if (s.status === "error" || top === "mismatch" || top === "missing") return stop();
+			if (s.status !== "ready" || top !== "match" || !renderer) return;
+			if (gds.isLoading || gds.isRendering) return;
+			stop();
+			// embed mode without the side panel has nowhere to show the view
+			if (document.querySelector("[data-testid='side-panel']")) sidePanel.open(LVS_TAB_ID);
+		},
+	);
+	return () => {
+		done = true;
+		unsub?.();
+	};
+}
+
 let installed = 0;
 let teardown: (() => void) | null = null;
 
-/** Register the tab, the file handler and drag-drop. Reference-counted; returns an uninstall function. */
+/**
+ * Register the tab (while a manifest is present), the file handler, drag-drop, the URL source
+ * tracking and the linked-view restore. Reference-counted; returns an uninstall function.
+ */
 export function installLvsIntegration(): () => void {
 	installed++;
 	if (installed === 1) {
-		lvsSession();
-		const offTab = registerSidePanelTab({
-			id: LVS_TAB_ID,
-			title: "LVS",
-			icon: LVS_ICON,
-			order: 40,
-			component: LvsPanelTab,
+		const lvs = lvsSession();
+		const offRestore = restoreLinkedView();
+		const offSource = trackLayoutSource();
+		let offTab: (() => void) | null = null;
+		const offSession = lvs.subscribe((s) => {
+			const want = s.status !== "idle";
+			if (want && !offTab)
+				offTab = registerSidePanelTab({
+					id: LVS_TAB_ID,
+					title: "LVS",
+					icon: LVS_ICON,
+					order: 40,
+					component: LvsPanelTab,
+					ownsWidth: true,
+				});
+			else if (!want && offTab) {
+				offTab();
+				offTab = null;
+			}
 		});
 		const offHandler = registerFileHandler({
 			id: "lvs-manifest",
@@ -99,7 +256,10 @@ export function installLvsIntegration(): () => void {
 		window.addEventListener("dragover", onDragOver, true);
 		window.addEventListener("drop", onDrop, true);
 		teardown = () => {
-			offTab();
+			offRestore();
+			offSource();
+			offSession();
+			offTab?.();
 			offHandler();
 			window.removeEventListener("dragover", onDragOver, true);
 			window.removeEventListener("drop", onDrop, true);

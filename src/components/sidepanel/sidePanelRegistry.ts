@@ -24,6 +24,11 @@ export interface SidePanelTab {
 	order?: number;
 	/** Svelte component rendered as the tab body. */
 	component: Component<SidePanelTabProps>;
+	/**
+	 * The tab sizes itself and draws its own resize splitter (the LVS view). While it is shown the
+	 * panel content takes the tab body's width and drops the panel's resize handle.
+	 */
+	ownsWidth?: boolean;
 }
 
 export interface SidePanelState {

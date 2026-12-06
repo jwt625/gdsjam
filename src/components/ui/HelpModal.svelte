@@ -165,15 +165,16 @@ $effect(() => {
 					{@render sectionHeader("lvs", "LVS View (Schematic and Layout)")}
 					{#if expanded["lvs"]}
 						<ul>
-							<li>Examples with a schematic (SCH) load it with the layout; the LVS tab shows its status and "Open LVS view"</li>
-							<li>Apply a .lvs.json manifest from the LVS tab, the Files tab, by dropping it on the viewer, or with <code>?lvs=</code></li>
+							<li>Examples with a schematic (SCH) load it with the layout; the LVS tab in the rail is the LVS view (one click)</li>
+							<li>Apply a .lvs.json manifest with the upload icon in the LVS toolbar, the Files tab, by dropping it on the viewer, or with <code>?lvs=</code></li>
+							<li>Hover the "matched" count for the correspondence counts and the info icon for the source and credits</li>
 							<li>The view opens beside the layout: Hierarchy or Report (correspondence of schematic components and layout instances) on the left, the schematic and an info card in the middle</li>
 							<li>In the LVS view, drag the divider between the Hierarchy/Report column and the schematic to resize it.</li>
-							<li>Drag the splitter between the LVS view and the layout to change their widths</li>
+							<li>Drag the splitter between the LVS view and the layout to change their widths (double-click resets)</li>
 							<li>Hover to highlight, click to pin; clicking an instance in the layout selects its component</li>
 							<li><strong>Mode:</strong> Component, Category, Subsystem (<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> while the view has focus)</li>
 							<li><strong>Show:</strong> Outlines (<kbd>O</kbd>), Spotlight, Fly; Fit (<kbd>F</kbd>); <kbd>Esc</kbd> clears the pinned selection</li>
-							<li>Exit closes the view and returns the full width to the layout</li>
+							<li>Another rail tab or collapsing the panel closes the view; the layout keeps its view</li>
 						</ul>
 					{/if}
 				</section>
@@ -238,6 +239,7 @@ $effect(() => {
 						<ul>
 							<li><code>?url=&lt;link&gt;</code> opens a layout from a URL</li>
 							<li><code>?room=&lt;id&gt;</code> joins a session (the shared session link)</li>
+							<li><code>?example=&lt;id&gt;</code> opens a built-in example; with the LVS view open the address bar links to its selection</li>
 							<li><code>?lyp=&lt;link&gt;</code> applies a layer properties file to the first layout</li>
 							<li><code>?lvs=&lt;link&gt;</code> applies an LVS manifest to the first layout</li>
 							<li><code>?embed=true</code> viewer only, for iframes (add <code>&amp;sidepanel=1</code> to keep the side panel)</li>

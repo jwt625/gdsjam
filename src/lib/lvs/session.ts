@@ -93,6 +93,8 @@ export class LvsSession implements Readable<LvsSessionState> {
 	protected layoutState: LayoutStateLike | null = null;
 	private token = 0;
 	private inflight: AbortController | null = null;
+	/** Manifests fetched ahead of their layout (old deep links check the selection first). */
+	private readonly preloaded = new Map<string, LoadedManifest>();
 	private readonly unsubs: (() => void)[] = [];
 
 	constructor(deps: LvsSessionDeps) {
@@ -120,7 +122,15 @@ export class LvsSession implements Readable<LvsSessionState> {
 		this.inflight = null;
 	}
 
-	/** Open the split view (only with a ready manifest whose top cell matches). */
+	/** Hand over a manifest already fetched from `url`; the next `loadFromUrl(url)` uses it once. */
+	preload(url: string, loaded: LoadedManifest): void {
+		this.preloaded.set(url, loaded);
+	}
+
+	/**
+	 * Mark the LVS view as shown (the LVS tab mounts it). Only with a ready manifest whose top
+	 * cell matches. `viewOpen` lets layout picking give the LVS view precedence.
+	 */
 	openView(): boolean {
 		const s = this.snapshot();
 		if (s.status !== "ready" || s.topCell?.state !== "match") return false;
@@ -135,6 +145,11 @@ export class LvsSession implements Readable<LvsSessionState> {
 	/** Load a manifest from a URL and attach it to the current layout. */
 	async loadFromUrl(url: string, source?: Partial<LvsSource>): Promise<boolean> {
 		const src: LvsSource = { kind: "url", label: url, url, ...source };
+		const pre = this.preloaded.get(url);
+		if (pre) {
+			this.preloaded.delete(url);
+			return this.load(src, async () => pre);
+		}
 		return this.load(src, (signal) =>
 			loadManifestFromUrl(url, {
 				signal,
