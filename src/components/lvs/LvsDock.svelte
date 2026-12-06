@@ -8,6 +8,7 @@
 import { onDestroy, onMount } from "svelte";
 import { get } from "svelte/store";
 import { DOCK_RAIL_WIDTH } from "../../lib/layers/layerPanelDock";
+import { clampLvsPaneWidth, LVS_PANE_MIN } from "../../lib/lvs/dockWidth";
 import type { LvsIndex } from "../../lib/lvs/lvsIndex";
 import { type C3LayoutProbe, createRendererProbe } from "../../lib/lvs/rendererProbe";
 import type { LvsSource } from "../../lib/lvs/session";
@@ -28,8 +29,6 @@ interface Props {
 const { index, issues, source = null, onApplyManifest = null }: Props = $props();
 
 const WIDTH_KEY = "gdsjam_lvs_dock_width";
-const MIN_WIDTH = 320;
-const MIN_VIEWER = 240;
 
 const session = lvsSession();
 const urlSync = lvsUrlSyncAllowed();
@@ -47,13 +46,13 @@ function areaLeft(): number {
 
 /** Half of the area right of the rail. */
 function defaultWidth(): number {
-	return Math.max(MIN_WIDTH, Math.round((window.innerWidth - areaLeft()) / 2));
+	return Math.max(LVS_PANE_MIN, Math.round((window.innerWidth - areaLeft()) / 2));
 }
 
 function storedWidth(): number | null {
 	try {
 		const stored = Number(localStorage.getItem(WIDTH_KEY));
-		if (Number.isFinite(stored) && stored >= MIN_WIDTH) return stored;
+		if (Number.isFinite(stored) && stored >= LVS_PANE_MIN) return stored;
 	} catch {
 		// storage unavailable
 	}
@@ -89,11 +88,9 @@ function trailing(): number {
 	return Math.max(0, aside.getBoundingClientRect().right - dock.getBoundingClientRect().right);
 }
 
+/** Shown width: 320 px floor and a 240 px viewer; on a phone-width window the viewer keeps 120 px. */
 function clampWidth(px: number, reserve = railReserve): number {
-	const max = Math.floor(
-		Math.max(MIN_WIDTH, window.innerWidth - areaLeft() - trailing() - MIN_VIEWER - reserve),
-	);
-	return Math.round(Math.min(max, Math.max(MIN_WIDTH, px)));
+	return clampLvsPaneWidth(px, window.innerWidth - areaLeft() - trailing() - reserve);
 }
 
 // Probe over the live renderer; rebuilt when the renderer, geometry or top cell changes.
