@@ -188,7 +188,10 @@ $effect(() => {
 });
 
 function itemFromEvent(ev: Event): LvsSchematicItem | null {
-	const t = ev.target as Element | null;
+	return itemFromElement(ev.target as Element | null);
+}
+
+function itemFromElement(t: Element | null): LvsSchematicItem | null {
 	const g = t?.closest?.("[data-i]") as SVGGElement | null;
 	if (!g) return null;
 	return index.manifest.schematic?.items[Number(g.dataset.i)] ?? null;
@@ -214,12 +217,60 @@ function onLeave(): void {
 	}
 }
 
+// Pointer gestures: one pointer pans (a press without movement is a click or tap), two pointers
+// pinch-zoom around their midpoint. Mouse, pen and touch share the same path.
 let drag: { x: number; y: number; vb: VB; moved: boolean } | null = null;
-function onDown(ev: MouseEvent): void {
-	if (ev.button !== 0) return;
-	drag = { x: ev.clientX, y: ev.clientY, vb: vb.slice() as VB, moved: false };
+let pinch: { d0: number; world: [number, number]; vb: VB } | null = null;
+const pointers = new Map<number, { x: number; y: number }>();
+
+function twoPointers(): [{ x: number; y: number }, { x: number; y: number }] | null {
+	const it = [...pointers.values()];
+	return it.length >= 2
+		? [it[0] as { x: number; y: number }, it[1] as { x: number; y: number }]
+		: null;
 }
-function onWinMove(ev: MouseEvent): void {
+function startPinch(): void {
+	const pp = twoPointers();
+	if (!pp) return;
+	const r = rect();
+	const mx = (pp[0].x + pp[1].x) / 2;
+	const my = (pp[0].y + pp[1].y) / 2;
+	pinch = {
+		d0: Math.max(Math.hypot(pp[0].x - pp[1].x, pp[0].y - pp[1].y), 1),
+		world: [vb[0] + ((mx - r.left) * vb[2]) / r.width, vb[1] + ((my - r.top) * vb[3]) / r.height],
+		vb: vb.slice() as VB,
+	};
+	drag = null;
+	panning = true;
+	cancelAnimationFrame(anim);
+}
+function onPointerDown(ev: PointerEvent): void {
+	if (ev.pointerType === "mouse" && ev.button !== 0) return;
+	pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+	try {
+		pane.setPointerCapture(ev.pointerId);
+	} catch {
+		// synthetic events in tests have no active pointer
+	}
+	if (pointers.size === 1)
+		drag = { x: ev.clientX, y: ev.clientY, vb: vb.slice() as VB, moved: false };
+	else if (pointers.size === 2) startPinch();
+}
+function onPointerMove(ev: PointerEvent): void {
+	if (!pointers.has(ev.pointerId)) return;
+	pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+	if (pinch) {
+		const pp = twoPointers();
+		if (!pp) return;
+		const r = rect();
+		const d = Math.max(Math.hypot(pp[0].x - pp[1].x, pp[0].y - pp[1].y), 1);
+		const nw = Math.min(Math.max((pinch.vb[2] * pinch.d0) / d, full[2] / 40), full[2] * 2);
+		const nh = (nw * pinch.vb[3]) / pinch.vb[2];
+		const mx = (pp[0].x + pp[1].x) / 2 - r.left;
+		const my = (pp[0].y + pp[1].y) / 2 - r.top;
+		setVB([pinch.world[0] - (mx * nw) / r.width, pinch.world[1] - (my * nh) / r.height, nw, nh]);
+		return;
+	}
 	if (!drag) return;
 	const dx = ev.clientX - drag.x;
 	const dy = ev.clientY - drag.y;
@@ -233,13 +284,26 @@ function onWinMove(ev: MouseEvent): void {
 		setVB([drag.vb[0] - dx * k, drag.vb[1] - dy * k, drag.vb[2], drag.vb[3]]);
 	}
 }
-function onWinUp(ev: MouseEvent): void {
-	if (!drag) return;
-	const moved = drag.moved;
+function onPointerUp(ev: PointerEvent): void {
+	if (!pointers.delete(ev.pointerId)) return;
+	if (pinch) {
+		if (pointers.size < 2) {
+			pinch = null;
+			// the remaining finger keeps panning without producing a tap
+			const rest = [...pointers.values()][0];
+			drag = rest ? { x: rest.x, y: rest.y, vb: vb.slice() as VB, moved: true } : null;
+			panning = !!rest;
+		}
+		return;
+	}
+	const d = drag;
 	drag = null;
 	panning = false;
-	if (!moved && pane.contains(ev.target as Node)) onClickComp(compOf(itemFromEvent(ev)));
+	if (!d || d.moved || ev.type === "pointercancel") return;
+	const el = document.elementFromPoint(ev.clientX, ev.clientY);
+	if (el && pane.contains(el)) onClickComp(compOf(itemFromElement(el)));
 }
+
 function onWheel(ev: WheelEvent): void {
 	ev.preventDefault();
 	cancelAnimationFrame(anim);
@@ -299,8 +363,12 @@ export function zoomTo(sel: LvsSel, memberIds: string[]): boolean {
 }
 
 /** Client coordinates of a component's schematic anchor, or null when not drawn or off-screen. */
-export function anchorClient(id: string): [number, number] | null {
-	const items = index.itemsByComp.get(id);
+export function anchorClient(
+	id: string,
+	opts: { skipWires?: boolean } = {},
+): [number, number] | null {
+	const all = index.itemsByComp.get(id);
+	const items = opts.skipWires ? all?.filter((it) => it.kind !== "wire") : all;
 	if (!items?.length) return null;
 	const item = items.find((it) => !it.comps.length || it.comps[0] === id) ?? items[0];
 	if (!item) return null;
@@ -322,8 +390,6 @@ export function getViewBox(): VB {
 
 let ro: ResizeObserver | null = null;
 onMount(() => {
-	window.addEventListener("mousemove", onWinMove);
-	window.addEventListener("mouseup", onWinUp);
 	pane.addEventListener("wheel", onWheel, { passive: false });
 	if (typeof ResizeObserver !== "undefined") {
 		ro = new ResizeObserver(() => setVB(vb));
@@ -333,8 +399,6 @@ onMount(() => {
 });
 onDestroy(() => {
 	cancelAnimationFrame(anim);
-	window.removeEventListener("mousemove", onWinMove);
-	window.removeEventListener("mouseup", onWinUp);
 	pane?.removeEventListener("wheel", onWheel);
 	ro?.disconnect();
 });
@@ -345,7 +409,10 @@ onDestroy(() => {
 	class="schematic-pane"
 	class:panning
 	bind:this={pane}
-	onmousedown={onDown}
+	onpointerdown={onPointerDown}
+	onpointermove={onPointerMove}
+	onpointerup={onPointerUp}
+	onpointercancel={onPointerUp}
 	ondblclick={fitAll}
 	role="application"
 	aria-label="Schematic"
@@ -378,6 +445,7 @@ onDestroy(() => {
 		height: 100%;
 		cursor: crosshair;
 		user-select: none;
+		touch-action: none;
 	}
 	.schematic-pane.panning {
 		cursor: grabbing;

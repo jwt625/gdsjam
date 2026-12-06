@@ -20,9 +20,25 @@ interface Props {
 	onMode: (m: LvsMode) => void;
 	onToggle: (k: keyof LvsToggles) => void;
 	onFit: () => void;
+	/** Probe capability badge ("exact highlight", "box highlight"), or null without a layout probe. */
+	capabilityLabel?: string | null;
+	capabilityTip?: string;
+	onExit?: (() => void) | null;
 }
 
-const { mode, toggles, designName, matched, total, onMode, onToggle, onFit }: Props = $props();
+const {
+	mode,
+	toggles,
+	designName,
+	matched,
+	total,
+	onMode,
+	onToggle,
+	onFit,
+	capabilityLabel = null,
+	capabilityTip = "",
+	onExit = null,
+}: Props = $props();
 
 const MODES: [LvsMode, string, string][] = [
 	["component", "Component", "Hover and click select one component (key 1)"],
@@ -52,9 +68,15 @@ const TOGGLES: [keyof LvsToggles, string, string][] = [
 		{/each}
 	</span>
 	<span class="grp"><button title="Fit schematic and layout (F)" onclick={onFit}>Fit</button></span>
+	{#if capabilityLabel}
+		<span class="cap" class:box={capabilityLabel !== "exact highlight"} title={capabilityTip} data-testid="lvs-capability">{capabilityLabel}</span>
+	{/if}
 	<span class="sum" title="Schematic components with at least one claimed layout instance path">
 		{matched}/{total} matched
 	</span>
+	{#if onExit}
+		<span class="grp"><button class="exit" title="Close the LVS view and return to the layout" onclick={onExit} data-testid="lvs-exit">Exit</button></span>
+	{/if}
 </div>
 
 <style>
@@ -101,6 +123,20 @@ const TOGGLES: [keyof LvsToggles, string, string][] = [
 	}
 	button.on {
 		background: #24384a;
+		color: #fff;
+	}
+	.cap {
+		border: 1px solid #35546e;
+		color: #9fd3f0;
+		padding: 1px 5px;
+		font-size: 11px;
+		white-space: nowrap;
+	}
+	.cap.box {
+		border-color: #6e5a35;
+		color: #f0cf9f;
+	}
+	.exit {
 		color: #fff;
 	}
 	.sum {

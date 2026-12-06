@@ -97,7 +97,7 @@ function bar(r: CoverageRow): string {
 					onmouseenter={() => onHover(r.id ? { type: "hier", key: r.id } : null)}
 					onmouseleave={() => onHover(null)}
 				>
-					<td class="nm"><i style:background={r.color}></i>{r.name}</td>
+					<td class="nm" class:parent={r.hasChildren} style:padding-left="{4 + r.depth * 12}px" title={r.hasChildren ? `${r.name}: counts include nested subsystems` : r.name}><i style:background={r.color}></i>{r.name}</td>
 					<td class="barcell"><span class="bar"><span style:width={bar(r)}></span></span></td>
 					<td class="n">{r.matched}/{r.total}</td>
 					{#if report.verified}<td class="n" class:bad={r.missing > 0} title="Matched components with a claimed path missing in the layout">{r.missing || ""}</td>{/if}
@@ -281,7 +281,11 @@ function bar(r: CoverageRow): string {
 	td.nm {
 		overflow: hidden;
 		text-overflow: ellipsis;
+		white-space: nowrap;
 		max-width: 120px;
+	}
+	td.nm.parent {
+		font-weight: 600;
 	}
 	td.barcell {
 		width: 40%;

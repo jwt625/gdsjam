@@ -77,8 +77,13 @@ export interface LvsSchematicGroup {
 	bbox: LvsBBox;
 }
 
+/** Optional schematic item role (C4 amendment); connector lines skip `wire` items. */
+export type LvsItemKind = "device" | "wire" | "label" | "frame";
+export const LVS_ITEM_KINDS: readonly LvsItemKind[] = ["device", "wire", "label", "frame"];
+
 export interface LvsSchematicItem {
 	comps: string[];
+	kind?: LvsItemKind;
 	anchor?: [number, number];
 	draw: string;
 	hit?: string;
@@ -151,10 +156,21 @@ export interface ClientRectLike {
 }
 
 /**
+ * What a probe can do. `exact` means polygon-exact (renderer pick and highlight); `box` means
+ * occurrence bounding boxes only (geometry fallback for renderers without pick/highlight).
+ */
+export interface LayoutProbeCapabilities {
+	highlight: "exact" | "box" | "none";
+	pick: "exact" | "box" | "none";
+}
+
+/**
  * Cross-probe interface between the LVS view and a layout viewer.
- * The real adapter over the WebGL renderer (C3) is a Wave 2 task; the harness uses a mock.
+ * Adapters: `rendererProbe.ts` (C3 renderer or geometry fallback) and the harness mock.
  */
 export interface LayoutProbe {
+	/** Absent means exact highlight and pick (mock and test probes). */
+	readonly capabilities?: LayoutProbeCapabilities;
 	/** Replace all highlight sets. An empty array clears highlights. */
 	highlight(sets: LayoutHighlightSet[]): void;
 	clear(): void;
@@ -172,4 +188,10 @@ export interface LayoutProbe {
 	getClientRect?(path: string): ClientRectLike | null;
 	/** Layout view changed (pan/zoom/resize). Returns an unsubscribe function. */
 	onViewChange?(cb: () => void): () => void;
+	/** Client-space rectangle of the layout view (connector lines end inside it). */
+	getViewClientRect?(): ClientRectLike | null;
+	/** True when the occurrence path exists in the loaded layout (report verification). */
+	pathExists?(path: string): boolean;
+	/** Release listeners and overlays. */
+	destroy?(): void;
 }

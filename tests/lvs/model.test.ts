@@ -4,7 +4,6 @@ import { buildIndex } from "../../src/lib/lvs/lvsIndex";
 import {
 	isPathPrefix,
 	normalizePath,
-	parseSegment,
 	pathAncestors,
 	pathError,
 	pathLevel,
@@ -16,6 +15,7 @@ import {
 	LvsSelectionModel,
 	members,
 	parseSelKey,
+	pathsOutsideBlock,
 	schematicGroupFor,
 	selectionPaths,
 	selForComponent,
@@ -34,17 +34,13 @@ describe("instance paths", () => {
 		expect(pathLevel("/")).toBe(0);
 		expect(pathLevel("/tx/mzm/mmi_in")).toBe(3);
 	});
-	it("parses segments", () => {
-		expect(parseSegment("mmi")).toEqual({ name: "mmi", ordinal: null, element: null });
-		expect(parseSegment("@3")).toEqual({ name: null, ordinal: 3, element: null });
-		expect(parseSegment("dbr@1")).toEqual({ name: "dbr", ordinal: 1, element: null });
-		expect(parseSegment("dots@0[12,3]")).toEqual({ name: "dots", ordinal: 0, element: [12, 3] });
-	});
 	it("validates syntax", () => {
 		expect(pathError("/fill/dots@0[12,3]")).toBeNull();
 		expect(pathError("/a/@2/b")).toBeNull();
 		expect(pathError("a/b")).toMatch(/must start/);
-		expect(pathError("/a/b[1,]")).toMatch(/array suffix/);
+		expect(pathError("/a/b[1,]")).toMatch(/malformed segment "b\[1,\]"/);
+		expect(pathError("/a/x%2Fy@3")).toBeNull();
+		expect(pathError("/a/b@")).toMatch(/malformed segment/);
 	});
 	it("lists ancestors nearest first, array-aware", () => {
 		expect(pathAncestors("/fill/dots@0[12,3]")).toEqual([
@@ -229,6 +225,13 @@ describe("correspondence report", () => {
 		expect(r.layoutOnly.map((l) => l.kind)).toEqual(["routing", "fill", "frame"]);
 		expect(r.connections).toEqual({ total: 12, bothMatched: 9, oneMatched: 3, noneMatched: 0 });
 		expect(r.verified).toBe(false);
+		expect(r.bySubsystem.map((s) => [s.id, s.depth, s.hasChildren])).toEqual([
+			["tx", 0, true],
+			["tx_laser", 1, false],
+			["tx_mod", 1, false],
+			["rx", 0, false],
+			["", 0, false],
+		]);
 		const rx = r.bySubsystem.find((s) => s.id === "rx");
 		expect(rx).toMatchObject({ total: 5, matched: 4 });
 		const tx = r.bySubsystem.find((s) => s.id === "tx");
@@ -301,6 +304,22 @@ describe("hierarchy layout blocks (additive extension)", () => {
 			{ paths: ["/tx"], color: "#e040fb", style: "both" },
 		]);
 		expect(selectionPaths(index, { type: "hier", key: "tx_mod" })).toEqual(["/tx"]);
+	});
+	it("adds member paths outside the block (C4 amendment)", () => {
+		const r2 = miniRaw();
+		(r2.hierarchy as Record<string, unknown>[]).find((h) => h.id === "tx_mod")!.layout = {
+			paths: ["/tx/mzm"],
+			match: "alias",
+		};
+		const i2 = buildIndex(parseManifestText(JSON.stringify(r2)).manifest);
+		const sel = { type: "hier", key: "tx_mod" } as const;
+		// mzm and its parts lie inside /tx/mzm; the monitor PD and the port lie outside
+		expect(pathsOutsideBlock(i2, sel).sort()).toEqual(["/tx/mpd@4", "/tx/port_te"]);
+		expect(selectionPaths(i2, sel).sort()).toEqual(["/tx/mpd@4", "/tx/mzm", "/tx/port_te"]);
+		const sets = highlightSets(i2, sel);
+		expect(sets.flatMap((s) => s.paths).sort()).toEqual(["/tx/mpd@4", "/tx/mzm", "/tx/port_te"]);
+		expect(sets.every((s) => s.color === "#e040fb")).toBe(true);
+		expect(pathsOutsideBlock(i2, { type: "comp", key: "mzm" })).toEqual([]);
 	});
 	it("maps unclaimed picks inside the block to the subsystem", () => {
 		expect(index.resolvePath("/tx/laser/unclaimed@9")?.componentIds).toEqual([]);

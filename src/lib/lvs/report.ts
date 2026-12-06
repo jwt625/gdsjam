@@ -10,7 +10,7 @@
 
 import type { LvsIndex } from "./lvsIndex";
 import { subsystemOf } from "./selection";
-import type { LvsComponent, LvsLayoutOnly, LvsMatchType } from "./types";
+import type { LvsComponent, LvsHierarchyNode, LvsLayoutOnly, LvsMatchType } from "./types";
 
 export interface CoverageRow {
 	id: string;
@@ -20,6 +20,10 @@ export interface CoverageRow {
 	matched: number;
 	/** Matched components with at least one claimed path missing in the layout (only with a checker). */
 	missing: number;
+	/** Nesting depth among subsystem rows (0 for top-level subsystems); 0 for category rows. */
+	depth: number;
+	/** True when nested subsystem rows follow (counts include them). */
+	hasChildren: boolean;
 }
 
 export interface CorrespondenceReport {
@@ -66,18 +70,45 @@ export function buildReport(index: LvsIndex, opts: ReportOptions = {}): Correspo
 			byMatch.none++;
 		}
 	}
-	const row = (id: string, name: string, color: string, list: LvsComponent[]): CoverageRow => ({
+	const row = (
+		id: string,
+		name: string,
+		color: string,
+		list: LvsComponent[],
+		depth = 0,
+		hasChildren = false,
+	): CoverageRow => ({
 		id,
 		name,
 		color,
 		total: list.length,
 		matched: list.filter((c) => index.isMatched(c)).length,
 		missing: list.filter((c) => missingComp.has(c.id)).length,
+		depth,
+		hasChildren,
 	});
-	// Per subsystem: every hierarchy node of kind "subsystem", by descendant components; plus unplaced.
-	const bySubsystem: CoverageRow[] = index.manifest.hierarchy
-		.filter((h) => h.kind === "subsystem")
-		.map((h) => row(h.id, h.name, index.hierColor(h.id), index.compsUnderHier(h.id)));
+	// Per subsystem: hierarchy nodes of kind "subsystem" in tree order (parents before children,
+	// depth = number of subsystem ancestors), by descendant components; plus unplaced.
+	const bySubsystem: CoverageRow[] = [];
+	const subChildren = (id: string) =>
+		(index.hierChildren.get(id) ?? []).filter((h) => h.kind === "subsystem" || h.kind === "die");
+	const walk = (h: LvsHierarchyNode, depth: number) => {
+		const kids = subChildren(h.id);
+		if (h.kind === "subsystem") {
+			bySubsystem.push(
+				row(
+					h.id,
+					h.name,
+					index.hierColor(h.id),
+					index.compsUnderHier(h.id),
+					depth,
+					kids.length > 0,
+				),
+			);
+		}
+		for (const k of kids) walk(k, h.kind === "subsystem" ? depth + 1 : depth);
+	};
+	for (const r of index.hierRoots) walk(r, 0);
 	const unplaced = comps.filter((c) => subsystemOf(index, c.id) === null);
 	if (unplaced.length) bySubsystem.push(row("", "No subsystem", "#8a929e", unplaced));
 	const byCategory: CoverageRow[] = [...index.compsByCategory].map(([id, list]) => {

@@ -1,0 +1,283 @@
+/**
+ * Interactive LVS in the real app (DevLog-008-05, Wave 2): Infinera example from the Examples tab,
+ * LVS tab counts, split view, tree -> layout highlight and fly-to, layout click -> tree selection.
+ *
+ * No network: the Hugging Face GDS and manifest URLs are served from the git-ignored cache
+ * (`artifacts/devlog-008/cache/`, override with GDSJAM_E2E_CACHE). Skipped when the files are absent.
+ * Runs with the default Pixi renderer (box highlight) and with `VITE_RENDERER=webgl` when the
+ * WebGL2 renderer is wired in (exact highlight). Screenshots go to LVS_SCREENSHOT_DIR when set.
+ */
+import { existsSync } from "node:fs";
+import { mkdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Page, TestInfo } from "@playwright/test";
+import type { GDSJamTestApi } from "../../src/lib/testing/e2eTestApi";
+import { expect, test } from "../fixtures";
+
+const cacheDir =
+	process.env.GDSJAM_E2E_CACHE ??
+	fileURLToPath(new URL("../../artifacts/devlog-008/cache/", import.meta.url));
+const gdsPath = path.resolve(cacheDir, "infinera_pic_layout.gds");
+const manifestPath = path.resolve(cacheDir, "infinera_pic.lvs.json");
+const HF = "https://huggingface.co/datasets/jwt625/gdsii/resolve/main";
+const GDS_URL = `${HF}/infinera_pic_layout_20261205.gds`;
+const LVS_URL = `${HF}/infinera_pic_layout_20261205.lvs.json`;
+const rendererKind = process.env.VITE_RENDERER === "webgl" ? "webgl" : "pixi";
+const screenshotDir = process.env.LVS_SCREENSHOT_DIR;
+
+test.skip(
+	!existsSync(gdsPath) || !existsSync(manifestPath),
+	`Infinera GDS or manifest not cached in ${cacheDir}`,
+);
+
+interface ManifestLite {
+	design: { topCell: string };
+	components: {
+		id: string;
+		name: string;
+		short?: string;
+		subsystem: string | null;
+		layout: { paths: string[]; match: string };
+	}[];
+	hierarchy: { id: string; name: string; layout?: { paths: string[] } }[];
+}
+
+interface LvsE2EHandle {
+	probe: {
+		bbox(path: string): { minX: number; minY: number; maxX: number; maxY: number } | null;
+		getClientRect(path: string): { x: number; y: number; width: number; height: number } | null;
+		activeHighlight: readonly { paths: string[]; color: string }[];
+		capabilities: { highlight: string; pick: string };
+	};
+}
+
+async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
+	if (!screenshotDir) return;
+	await mkdir(screenshotDir, { recursive: true });
+	await page.screenshot({
+		path: path.join(screenshotDir, `${rendererKind}-${testInfo.project.name}-${name}.png`),
+	});
+}
+
+function consoleErrors(messages: string[]): string[] {
+	return messages.filter(
+		(line) =>
+			line.startsWith("[error]") && !line.includes("VITE_FILE_SERVER_URL is not configured"),
+	);
+}
+
+const isTouch = (testInfo: TestInfo) => testInfo.project.name.includes("ipad");
+
+test.beforeEach(async ({ page }) => {
+	const gds = await readFile(gdsPath);
+	const lvs = await readFile(manifestPath);
+	const served: Record<string, { body: Buffer; type: string }> = {
+		[GDS_URL]: { body: gds, type: "application/octet-stream" },
+		[LVS_URL]: { body: lvs, type: "application/json" },
+	};
+	await page.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, async (route) => {
+		const hit = served[route.request().url()];
+		if (!hit) return route.abort();
+		return route.fulfill({
+			status: 200,
+			contentType: hit.type,
+			headers: { "access-control-allow-origin": "*", "content-length": String(hit.body.length) },
+			body: hit.body,
+		});
+	});
+	await page.addInitScript(() => {
+		localStorage.setItem("gdsjam_help_modal_seen", "true");
+		localStorage.setItem(
+			"gdsjam_side_panel",
+			JSON.stringify({ collapsed: false, activeTabId: "examples", width: 280 }),
+		);
+		localStorage.removeItem("gdsjam_lvs_dock_width");
+	});
+});
+
+test("Infinera example: LVS tab, split view, tree to layout and layout to tree", async ({
+	page,
+	consoleMessages,
+}, testInfo) => {
+	// The Pixi renderer needs 20-70 s to reach render idle on this layout under the dev server.
+	test.setTimeout(240_000);
+	const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as ManifestLite;
+	const matched = manifest.components.filter(
+		(c) => c.layout.match !== "none" && c.layout.paths.length > 0,
+	).length;
+
+	await page.goto("/");
+	await page.waitForFunction(() => window.__GDSJAM_TEST__?.version === 1);
+
+	// 1. Open the example from the Examples tab.
+	await page.getByTestId("side-panel-example-infinera-pic").click();
+	await page.evaluate(async () => {
+		await (window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 200_000 });
+	});
+
+	// 2. LVS tab: matched counts from the example manifest.
+	await page.getByTestId("side-panel-tab-lvs").click();
+	await expect(page.getByTestId("lvs-matched")).toHaveText(
+		`${matched} / ${manifest.components.length}`,
+		{ timeout: 20_000 },
+	);
+	await shot(page, testInfo, "01-lvs-tab");
+
+	// 3. Open the split view: LVS pane on the left, the viewer on the right.
+	await page.getByTestId("lvs-open-view").click();
+	const dock = page.getByTestId("lvs-dock");
+	await expect(dock).toBeVisible();
+	await expect(page.getByTestId("lvs-capability")).toHaveText(
+		rendererKind === "webgl" ? "exact highlight" : "box highlight",
+	);
+	// the viewer starts at the dock's right edge (the dock includes its splitter)
+	await expect
+		.poll(() =>
+			page.evaluate(() => {
+				const d = document.querySelector("[data-testid='lvs-dock']")?.getBoundingClientRect();
+				const c = document
+					.querySelector("canvas[data-testid='viewer-canvas']")
+					?.getBoundingClientRect();
+				return d && c && c.width > 100 ? Math.abs(c.x - (d.x + d.width)) : 999;
+			}),
+		)
+		.toBeLessThanOrEqual(1);
+	await page.waitForFunction(
+		() => !!(window as unknown as { __GDSJAM_LVS__?: unknown }).__GDSJAM_LVS__,
+	);
+	await shot(page, testInfo, "02-split");
+
+	// 4. Select TX TE1 in the tree: the layout highlights it and flies to it.
+	const te1 = manifest.hierarchy.find((h) => h.id === "tx1_te");
+	expect(te1?.layout?.paths?.[0]).toBeTruthy();
+	const before = await page.evaluate(() =>
+		(window.__GDSJAM_TEST__ as GDSJamTestApi).getWorldViewport(),
+	);
+	await page.getByTestId("lvs-tree").getByRole("searchbox").fill("TE1");
+	const row = page
+		.getByTestId("lvs-tree")
+		.getByRole("treeitem", { name: te1?.name ?? "", exact: false })
+		.first();
+	await row.click();
+	await expect(page.getByTestId("lvs-view")).toHaveAttribute("data-pin", "hier:tx1_te");
+	const blockPath = te1?.layout?.paths[0] as string;
+	await expect
+		.poll(
+			async () =>
+				page.evaluate((p) => {
+					const h = (window as unknown as { __GDSJAM_LVS__: LvsE2EHandle }).__GDSJAM_LVS__;
+					return h.probe.activeHighlight.flatMap((s) => s.paths).includes(p);
+				}, blockPath),
+			{ timeout: 10_000 },
+		)
+		.toBe(true);
+	// fly-to: the view zooms in and centers on the block
+	await expect
+		.poll(
+			async () =>
+				page.evaluate(
+					({ p, w0 }) => {
+						const h = (window as unknown as { __GDSJAM_LVS__: LvsE2EHandle }).__GDSJAM_LVS__;
+						const b = h.probe.bbox(p);
+						const v = (window.__GDSJAM_TEST__ as GDSJamTestApi).getWorldViewport();
+						if (!b) return "no bbox";
+						const cx = (b.minX + b.maxX) / 2;
+						const cy = (b.minY + b.maxY) / 2;
+						const inside = cx > v.minX && cx < v.maxX && cy > v.minY && cy < v.maxY;
+						const zoomed = v.maxX - v.minX < 0.8 * w0;
+						return inside && zoomed ? "ok" : `center inside ${inside}, zoomed ${zoomed}`;
+					},
+					{ p: blockPath, w0: before.maxX - before.minX },
+				),
+			{ timeout: 10_000 },
+		)
+		.toBe("ok");
+	await page.waitForTimeout(600);
+	await shot(page, testInfo, "03-te1-selected");
+
+	// 5. Click a layout location: the tree selects the component found there.
+	const target = await page.evaluate(() => {
+		const h = (window as unknown as { __GDSJAM_LVS__: LvsE2EHandle & { index: unknown } })
+			.__GDSJAM_LVS__;
+		const canvas = document.querySelector("[data-testid='viewer-canvas']") as HTMLCanvasElement;
+		const view = canvas.getBoundingClientRect();
+		const idx = h.index as {
+			manifest: {
+				components: {
+					id: string;
+					subsystem: string | null;
+					layout: { paths: string[]; match: string };
+				}[];
+			};
+		};
+		// a mid-size component of the TE1 block, fully on screen, away from the viewer's corners
+		let best: { id: string; path: string; x: number; y: number; area: number } | null = null;
+		for (const c of idx.manifest.components) {
+			if (c.subsystem !== "tx1_te" || c.layout.match === "none" || !c.layout.paths[0]) continue;
+			const r = h.probe.getClientRect(c.layout.paths[0]);
+			if (!r || r.width < 24 || r.height < 24) continue;
+			if (r.x < view.left + 60 || r.y < view.top + 60) continue;
+			if (r.x + r.width > view.right - 260 || r.y + r.height > view.bottom - 60) continue;
+			const area = r.width * r.height;
+			if (!best || area < best.area)
+				best = {
+					id: c.id,
+					path: c.layout.paths[0],
+					x: r.x + r.width / 2,
+					y: r.y + r.height / 2,
+					area,
+				};
+		}
+		return best;
+	});
+	expect(target, "no TE1 component large enough on screen").not.toBeNull();
+	const t = target as { id: string; path: string; x: number; y: number };
+	if (isTouch(testInfo)) await page.touchscreen.tap(t.x, t.y);
+	else await page.mouse.click(t.x, t.y);
+	await expect(page.getByTestId("lvs-view")).toHaveAttribute("data-pin", /^comp:/, {
+		timeout: 5_000,
+	});
+	const pin = (await page.getByTestId("lvs-view").getAttribute("data-pin"))?.slice(5) ?? "";
+	// the selected component's layout occurrence lies under the clicked point
+	const under = await page.evaluate(
+		({ id, x, y }) => {
+			const h = (window as unknown as { __GDSJAM_LVS__: LvsE2EHandle & { index: unknown } })
+				.__GDSJAM_LVS__;
+			const idx = h.index as { compById: Map<string, { layout: { paths: string[] } }> };
+			const c = idx.compById.get(id);
+			return (
+				c?.layout.paths.some((p) => {
+					const r = h.probe.getClientRect(p);
+					return (
+						!!r && x >= r.x - 3 && x <= r.x + r.width + 3 && y >= r.y - 3 && y <= r.y + r.height + 3
+					);
+				}) ?? false
+			);
+		},
+		{ id: pin, x: t.x, y: t.y },
+	);
+	expect(under, `selected ${pin} does not lie under the click at ${t.path}`).toBe(true);
+	const comp = manifest.components.find((c) => c.id === pin);
+	const selectedRow = page
+		.getByTestId("lvs-tree")
+		.locator("[role='treeitem'][aria-selected='true']");
+	await expect(selectedRow).toHaveCount(1);
+	await expect(selectedRow).toContainText(comp?.short || comp?.name || pin);
+	await expect(page.getByTestId("lvs-info")).toContainText(comp?.name ?? pin);
+	await page.waitForTimeout(400);
+	await shot(page, testInfo, "04-layout-click");
+
+	// 6. Keys inside the pane: 3 switches to subsystem mode without toggling the viewer.
+	await page.getByTestId("lvs-tree").getByRole("tree").focus();
+	await page.keyboard.press("3");
+	await expect(page.getByTestId("lvs-view")).toHaveAttribute("data-mode", "subsystem");
+
+	// 7. Exit restores the normal view and clears the LVS URL state.
+	await page.getByTestId("lvs-exit").click();
+	await expect(dock).toBeHidden();
+	await expect.poll(() => page.evaluate(() => location.search)).not.toContain("lvssel");
+	await shot(page, testInfo, "05-exit");
+
+	expect(consoleErrors(consoleMessages)).toEqual([]);
+});

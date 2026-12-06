@@ -4,6 +4,7 @@
  */
 
 import type { LvsIndex } from "./lvsIndex";
+import { isPathPrefix } from "./paths";
 import type { LayoutHighlightSet, LvsComponent } from "./types";
 
 export type LvsMode = "component" | "category" | "subsystem";
@@ -104,7 +105,16 @@ export function memberColor(index: LvsIndex, sel: LvsSel, c: LvsComponent): stri
 	return index.category(c.category).color;
 }
 
-/** Layout highlight sets for a selection, one per color. Only matched components contribute paths. */
+/** True when `path` is one of `blocks` or lies below one of them (C1 prefix semantics). */
+function insideAny(blocks: readonly string[], path: string): boolean {
+	return blocks.some((b) => isPathPrefix(b, path));
+}
+
+/**
+ * Layout highlight sets for a selection, one per color. Only matched components contribute paths.
+ * A hierarchy node with its own layout block highlights the block plus the member paths that lie
+ * outside it (C4 amendment 2026-12-05).
+ */
 export function highlightSets(
 	index: LvsIndex,
 	sel: LvsSel | null,
@@ -112,17 +122,20 @@ export function highlightSets(
 ): LayoutHighlightSet[] {
 	if (!sel) return [];
 	const block = hierBlockPaths(index, sel);
-	if (block) return [{ paths: block, color: index.hierColor(sel.key), style }];
 	const byColor = new Map<string, Set<string>>();
+	const add = (color: string, path: string) => {
+		let s = byColor.get(color);
+		if (!s) {
+			s = new Set();
+			byColor.set(color, s);
+		}
+		s.add(path);
+	};
+	if (block) for (const p of block) add(index.hierColor(sel.key), p);
 	for (const c of members(index, sel)) {
 		if (!index.isMatched(c)) continue;
 		const col = memberColor(index, sel, c);
-		let s = byColor.get(col);
-		if (!s) {
-			s = new Set();
-			byColor.set(col, s);
-		}
-		for (const p of c.layout.paths) s.add(p);
+		for (const p of c.layout.paths) if (!block || !insideAny(block, p)) add(col, p);
 	}
 	return [...byColor].map(([color, paths]) => ({ paths: [...paths], color, style }));
 }
@@ -134,10 +147,20 @@ export function hierBlockPaths(index: LvsIndex, sel: LvsSel | null): string[] | 
 	return lay && lay.match !== "none" && lay.paths.length ? lay.paths : null;
 }
 
-/** Layout paths of a selection: a hierarchy node's own block when present, else its matched members. */
+/** Member paths of a hierarchy selection that lie outside its own layout block (empty without a block). */
+export function pathsOutsideBlock(index: LvsIndex, sel: LvsSel | null): string[] {
+	const block = hierBlockPaths(index, sel);
+	if (!block) return [];
+	const out = new Set<string>();
+	for (const c of members(index, sel))
+		if (index.isMatched(c)) for (const p of c.layout.paths) if (!insideAny(block, p)) out.add(p);
+	return [...out];
+}
+
+/** Layout paths of a selection: a node's own block plus members outside it, else its matched members. */
 export function selectionPaths(index: LvsIndex, sel: LvsSel | null): string[] {
 	const block = hierBlockPaths(index, sel);
-	if (block) return [...block];
+	if (block) return [...new Set([...block, ...pathsOutsideBlock(index, sel)])];
 	const out = new Set<string>();
 	for (const c of members(index, sel))
 		if (index.isMatched(c)) for (const p of c.layout.paths) out.add(p);

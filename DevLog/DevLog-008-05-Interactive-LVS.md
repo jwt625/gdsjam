@@ -1,7 +1,7 @@
 # DevLog-008-05: Interactive LVS (Correspondence and Cross-Probing)
 
 **Date**: 2026-12-05
-**Status**: Wave 0 core complete; Wave 2 wiring pending
+**Status**: Wave 0 core complete; Wave 2 wiring in progress
 **Branch / worktree**: `feature/devlog-008-lvs` / `gdsjam-lvs`, based on `feature/devlog-007-integration@84f14b5`
 **Master plan**: [DevLog-008-00](DevLog-008-00-Instanced-Renderer-Hierarchy-and-Interactive-LVS-Plan.md) (contracts C1, C3, C4; decisions 6 and 7)
 **Reference interaction**: the blog page `infinera-pic-map` (linked hover/pin, component/category/subsystem modes, foldable tree, info card, spotlight, cross-pane connector lines, URL state)
@@ -124,7 +124,64 @@ The mock probe draws path bboxes (JSON `{path: [x0, y0, x1, y1]}`, Y-up, um) on 
 - [x] Hierarchy `layout` blocks (additive C4 extension accepted by the orchestrator)
 - [x] svelte-check, biome, vitest, build green
 - [x] Handoff notes, schema issues, Wave 2 wiring needs
-- [ ] Wave 2: real renderer adapter, viewer and example-library wiring (see handoff)
+- [ ] Wave 2: real renderer adapter, viewer and example-library wiring (see "Wave 2 plan")
+
+## Wave 2 plan (2026-12-05)
+
+Trunk `feature/devlog-008-integration@5d9af1a` merged into this branch first (clean merge, `432bbf7`).
+
+### Probe adapters (`src/lib/lvs/rendererProbe.ts`)
+
+`createRendererProbe(host)` picks an adapter by duck typing and flags it:
+
+| | C3 renderer (WebGL2, `VITE_RENDERER=webgl`) | Geometry probe (Pixi, default until W8) |
+|---|---|---|
+| `capabilities.highlight` | `exact` (renderer `setHighlight`, polygon-exact) | `box` (occurrence bboxes on an overlay canvas) |
+| `capabilities.pick` | `exact` (`pick(x, y)[0]`, leaf hit) | `box` (bbox containment; smallest containing occurrence wins) |
+| spotlight | `setSpotlight` | overlay dims everything outside the highlight boxes |
+| outlines (all matched components) | overlay bbox rectangles | overlay bbox rectangles |
+| `flyTo` | union of `getOccurrenceBBox` -> `flyTo(bbox, {animate, durationMs 300, padding 0.15})` | union of occurrence bboxes -> `setPublicViewportBounds` (padded, no animation) |
+| `pathExists` | `getOccurrenceBBox(p) !== null` | `resolveInstancePath(geometry, top, p).ok` |
+| `getClientRect` | `getOccurrenceBBox` through the viewport transform | same, from the geometry bbox |
+| view changes | `subscribeViewport` when present, else a rAF poll | rAF poll of `getViewportState` and screen size (the single `setOnViewportChanged` slot belongs to ViewerCanvas) |
+
+- Occurrence bboxes in the geometry probe come from `src/lib/geometry/instancePath.ts` (`resolveInstancePath`, `occurrenceBBox`, `childrenOf`); no path parsing is duplicated. `src/lib/lvs/paths.ts` validates segments through `parseInstancePath`.
+- Picks: a click is a pointerup within 5 CSS px of its pointerdown (primary button or touch); hover is mouse-only and rAF-throttled. Picks are suppressed in comment and measurement modes.
+- The overlay canvas sits inside `.viewer-container` above the layout canvas, `pointer-events: none`, DPR-scaled.
+
+### Activation (`src/lib/lvs/activation.ts`, store `lvsSession`)
+
+- Source example of a loaded layout: the example being loaded (`exampleLoadingId`), else an example whose `url` basename or example-derived file name equals `gdsStore.fileName` (covers `?url=`, collaboration downloads and the Files tab). `?lvs=<url>` overrides the example manifest for the first layout loaded.
+- Each new `gdsStore.document` resets the session and closes the LVS view. Manifest loads that finish after a newer layout are discarded.
+- Top cell: `design.topCell` must equal the selected top cell. A mismatch is shown in the LVS tab and, when a single top cell is selected, in the error toast. The view cannot open while it does not match.
+- `.lvs.json` / `.lvs.json.gz`: Files-tab handler and drag-drop onto the viewer or the LVS pane apply the manifest to the current layout.
+- Errors: `gdsStore.setError` (existing toast) with the located messages from `LvsLoadError`.
+
+### UI
+
+- Side-panel tab "LVS" (order 40): status, counts, manifest source and credit, "Open LVS view", file picker; one-line explanation when no manifest is loaded.
+- Split view: `LvsDock` is a flex sibling to the left of `.viewer-wrapper` in `App.svelte`, so the viewer is never remounted; App's existing ResizeObserver sends `viewer-resize` to the renderer when the splitter moves. Exit button restores the normal view.
+- Keys 1/2/3, Escape, F, O (and tree navigation keys) are handled in the pane and stopped there, so the viewer's window-level shortcuts do not also act on them. The pane takes focus on pointerdown.
+- URL: `lvsmode`, `lvssel`, `lvssvb` are written only while the view is open and removed when it closes; they never enter the collaboration viewport sync.
+- Collaboration: the LVS view is local viewer state (decision recorded below).
+
+### Wave 0 open items
+- Touch pan and pinch-zoom in the schematic (pointer events).
+- Nested subsystem rows in the report (depth from the hierarchy; parents such as TX unit 1 above their children).
+- Connector lines skip `items[].kind === "wire"` items.
+- Subsystem colors and descriptions from the manifest `color`/`desc` (palette only as a fallback).
+- Hierarchy selection with a `layout` block highlights the block paths plus member paths outside the block (C4 amendment).
+
+### Wave 2 TODO
+- [x] Merge trunk
+- [ ] Item kind in types/validation; selection union; report nesting; paths via instancePath
+- [ ] `rendererProbe.ts` (C3 + geometry adapters) and tests
+- [ ] `activation.ts` and tests
+- [ ] LVS tab, dock, file handler, drag-drop, `?lvs=`
+- [ ] LvsView docked mode, key scope, connector lines, schematic touch
+- [ ] App.svelte / ViewerCanvas.svelte minimal edits
+- [ ] Playwright desktop + iPad, Pixi and (if available) WebGL, screenshots reviewed
+- [ ] Gate: vitest, check, biome (<= 76 warnings), build
 
 ## Progress
 

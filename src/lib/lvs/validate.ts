@@ -8,6 +8,7 @@
 
 import { normalizePath, pathError } from "./paths";
 import {
+	LVS_ITEM_KINDS,
 	LVS_SCHEMA,
 	type LvsBBox,
 	type LvsCategory,
@@ -18,6 +19,7 @@ import {
 	type LvsHierarchyKind,
 	type LvsHierarchyNode,
 	type LvsIssue,
+	type LvsItemKind,
 	type LvsLayoutOnly,
 	type LvsLayoutOnlyKind,
 	type LvsLayoutRef,
@@ -494,12 +496,23 @@ function validateSchematic(
 			const a = c.numbers(raw.anchor, 2, `${at}.anchor`);
 			if (a) anchor = [a[0] as number, a[1] as number];
 		}
+		let kind: LvsItemKind | undefined;
+		if (raw.kind !== undefined && raw.kind !== null) {
+			if (typeof raw.kind === "string" && (LVS_ITEM_KINDS as readonly string[]).includes(raw.kind))
+				kind = raw.kind as LvsItemKind;
+			else
+				c.warn(
+					`${at}.kind`,
+					`expected one of ${LVS_ITEM_KINDS.join("|")}, got ${JSON.stringify(raw.kind)}; ignored`,
+				);
+		}
 		const draw = c.str(raw, "draw", at, true, MAX_FRAGMENT_LENGTH);
 		const hit = c.str(raw, "hit", at, false, MAX_FRAGMENT_LENGTH);
 		const highlight = c.str(raw, "highlight", at, false, MAX_FRAGMENT_LENGTH);
 		if (draw === undefined) return;
 		items.push({
 			comps: known,
+			...(kind ? { kind } : {}),
 			draw,
 			...(anchor ? { anchor } : {}),
 			...(hit ? { hit } : {}),

@@ -6,9 +6,9 @@
  * array element suffix `[<col>,<row>]`. Level = number of segments; the top cell is `/` (level 0).
  */
 
+import { parseInstancePath } from "../geometry/instancePath";
+
 const ARRAY_SUFFIX = /\[(\d+),(\d+)\]$/;
-const ORDINAL_ONLY = /^@\d+$/;
-const NAME_ORDINAL = /^(.+)@(\d+)$/;
 
 export const ROOT_PATH = "/";
 
@@ -27,54 +27,20 @@ export function pathLevel(path: string): number {
 }
 
 /**
- * Syntax check of a single segment. Returns an error message or null.
- * Names are opaque: any characters except `/`, whitespace-only names and a dangling `[` are allowed.
+ * Syntax check of a full path. Returns an error message or null.
+ * Segment syntax (names, `@ordinal`, `[col,row]`, percent-escapes) is the geometry module's
+ * `parseInstancePath`; this only adds located messages.
  */
-export function segmentError(seg: string): string | null {
-	if (seg.length === 0) return "empty segment";
-	let body = seg;
-	const arr = ARRAY_SUFFIX.exec(body);
-	if (arr) body = body.slice(0, arr.index);
-	if (body.length === 0) return "array suffix without an instance";
-	if (body.includes("[") || body.includes("]")) return `malformed array suffix in "${seg}"`;
-	if (body.trim().length === 0) return "blank instance name";
-	if (body.startsWith("@") && !ORDINAL_ONLY.test(body)) return `malformed ordinal in "${seg}"`;
-	if (body.endsWith("@")) return `missing ordinal after "@" in "${seg}"`;
-	return null;
-}
-
-/** Syntax check of a full path. Returns an error message or null. */
 export function pathError(path: string): string | null {
 	if (typeof path !== "string") return "path is not a string";
 	if (!path.startsWith("/")) return `path must start with "/": "${path}"`;
 	if (path.length > 1 && path.endsWith("/")) return `trailing "/" in "${path}"`;
 	if (path.includes("//")) return `empty segment in "${path}"`;
-	for (const seg of pathSegments(path)) {
-		const err = segmentError(seg);
-		if (err) return `${err} (path "${path}")`;
-	}
-	return null;
-}
-
-export interface ParsedSegment {
-	name: string | null;
-	ordinal: number | null;
-	element: [number, number] | null;
-}
-
-export function parseSegment(seg: string): ParsedSegment {
-	let body = seg;
-	let element: [number, number] | null = null;
-	const arr = ARRAY_SUFFIX.exec(body);
-	if (arr) {
-		element = [Number(arr[1]), Number(arr[2])];
-		body = body.slice(0, arr.index);
-	}
-	if (ORDINAL_ONLY.test(body)) return { name: null, ordinal: Number(body.slice(1)), element };
-	const m = NAME_ORDINAL.exec(body);
-	if (m?.[1] !== undefined && m[2] !== undefined)
-		return { name: m[1], ordinal: Number(m[2]), element };
-	return { name: body, ordinal: null, element };
+	if (parseInstancePath(path) !== null) return null;
+	for (const seg of pathSegments(path))
+		if (parseInstancePath(`/${seg}`) === null)
+			return `malformed segment "${seg}" (expected name, name@ordinal or @ordinal, optionally [col,row]) in "${path}"`;
+	return `malformed path "${path}"`;
 }
 
 /**

@@ -1,11 +1,15 @@
 <script lang="ts">
 /**
- * LVS view: left half shows the hierarchy tree (or the correspondence report), the breadcrumb,
- * the schematic and the info card; right half hosts the layout viewer. Hover and click
- * cross-probe in both directions through a LayoutProbe.
+ * LVS view: the hierarchy tree (or the correspondence report), the breadcrumb, the schematic and
+ * the info card, cross-probed with a layout viewer through a LayoutProbe.
+ * - Standalone (harness): left half is the LVS content, right half hosts the layout (`layout` slot).
+ * - Docked (app): only the LVS content; the app's viewer sits next to it (LvsDock).
+ * Keys 1/2/3, Escape, F, O and tree navigation keys are handled here and stopped, so the viewer's
+ * window-level shortcuts do not act on them while focus is inside the view.
  */
 import { onDestroy, onMount, type Snippet, untrack } from "svelte";
 import type { LvsIndex } from "../../lib/lvs/lvsIndex";
+import { describeCapabilities } from "../../lib/lvs/rendererProbe";
 import { buildReport } from "../../lib/lvs/report";
 import {
 	breadcrumb,
@@ -19,10 +23,11 @@ import {
 	selectionPaths,
 	selForComponent,
 	selForPath,
+	selKey,
 	subsystemOf,
 } from "../../lib/lvs/selection";
 import type { LayoutProbe, LvsIssue } from "../../lib/lvs/types";
-import { decodeUrlState, encodeUrlState, type LvsUrlState } from "../../lib/lvs/urlState";
+import { decodeUrlState, encodeUrlState, type LvsUrlState, URL_KEYS } from "../../lib/lvs/urlState";
 import LvsBreadcrumb from "./LvsBreadcrumb.svelte";
 import LvsInfoCard from "./LvsInfoCard.svelte";
 import LvsReport from "./LvsReport.svelte";
@@ -45,6 +50,10 @@ interface Props {
 	/** Read and write `lvsmode`, `lvssel`, `lvssvb` in the page URL. */
 	syncUrl?: boolean;
 	initialState?: LvsUrlState;
+	/** Docked next to the app's viewer: no right half, no internal splitter. */
+	docked?: boolean;
+	/** Shows an exit button in the toolbar. */
+	onExit?: (() => void) | null;
 }
 
 const {
@@ -56,6 +65,8 @@ const {
 	pathExists = null,
 	syncUrl = false,
 	initialState,
+	docked = false,
+	onExit = null,
 }: Props = $props();
 
 type VB = [number, number, number, number];
@@ -80,7 +91,7 @@ let links = $state<{ d: string; color: string; a: [number, number]; b: [number, 
 
 let root: HTMLDivElement;
 
-let layoutHost: HTMLDivElement;
+let layoutHost: HTMLDivElement | undefined = $state();
 let schematic: SchematicPane | undefined = $state();
 
 const active = $derived(hover ?? pin);
@@ -93,6 +104,7 @@ const lit = $derived.by(() => {
 const sets = $derived(highlightSets(index, active));
 const crumbs = $derived(breadcrumb(index, pin));
 const report = $derived(buildReport(index, pathExists ? { pathExists } : {}));
+const capability = $derived(describeCapabilities(probe?.capabilities));
 
 // ---------- selection ----------
 function setPin(
@@ -228,22 +240,27 @@ function computeLinks(): void {
 		if (links.length) links = [];
 		return;
 	}
-	const rr = root.getBoundingClientRect();
-	const lr = layoutHost.getBoundingClientRect();
+	const view = probe.getViewClientRect?.() ?? null;
+	const lr = view
+		? { left: view.x, top: view.y, right: view.x + view.width, bottom: view.y + view.height }
+		: layoutHost?.getBoundingClientRect();
+	if (!lr) {
+		if (links.length) links = [];
+		return;
+	}
 	const out: typeof links = [];
 	for (const c of mem) {
 		if (out.length >= 48) break;
 		if (!index.isMatched(c)) continue;
-		const a = schematic.anchorClient(c.id);
+		// connector lines start at device symbols, never at waveguide or wire items
+		const a = schematic.anchorClient(c.id, { skipWires: true });
 		if (!a) continue;
 		const r = probe.getClientRect(c.layout.paths[0] as string);
 		if (!r) continue;
 		const b: [number, number] = [r.x + r.width / 2, r.y + r.height / 2];
 		if (b[0] < lr.left || b[0] > lr.right || b[1] < lr.top || b[1] > lr.bottom) continue;
-		const x1 = a[0] - rr.left;
-		const y1 = a[1] - rr.top;
-		const x2 = b[0] - rr.left;
-		const y2 = b[1] - rr.top;
+		const [x1, y1] = a;
+		const [x2, y2] = b;
 		const mx = (x1 + x2) / 2;
 		out.push({
 			d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`,
@@ -293,18 +310,55 @@ function setMode(m: LvsMode): void {
 	mode = m;
 	hover = null;
 }
+/** Keys the view owns while focus is inside it (stopped before the viewer's window handlers). */
+const OWN_KEYS = new Set(["1", "2", "3", "Escape", "f", "F", "o", "O"]);
+/** Navigation keys used by the tree and lists; the viewer would also pan or zoom on them. */
+const NAV_KEYS = new Set([
+	"ArrowUp",
+	"ArrowDown",
+	"ArrowLeft",
+	"ArrowRight",
+	"Home",
+	"End",
+	"PageUp",
+	"PageDown",
+	"Enter",
+	" ",
+]);
+function isTyping(t: EventTarget | null): boolean {
+	const el = t as HTMLElement | null;
+	return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+}
 function onKey(ev: KeyboardEvent): void {
-	const t = ev.target as HTMLElement;
-	if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || ev.metaKey || ev.ctrlKey || ev.altKey)
+	if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+	if (isTyping(ev.target)) {
+		// typing in the search box must not trigger viewer shortcuts either
+		if (ev.key !== "Escape") ev.stopPropagation();
 		return;
+	}
+	if (NAV_KEYS.has(ev.key)) {
+		ev.stopPropagation();
+		return;
+	}
+	if (!OWN_KEYS.has(ev.key)) return;
+	ev.stopPropagation();
+	ev.preventDefault();
 	if (ev.key === "1") setMode("component");
 	else if (ev.key === "2") setMode("category");
 	else if (ev.key === "3") setMode("subsystem");
 	else if (ev.key === "Escape") setPin(null, "other");
 	else if (ev.key === "f" || ev.key === "F") fit();
 	else if (ev.key === "o" || ev.key === "O") onToggle("outlines");
-	else return;
-	ev.preventDefault();
+}
+function onKeyUp(ev: KeyboardEvent): void {
+	if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+	if (OWN_KEYS.has(ev.key) || NAV_KEYS.has(ev.key) || isTyping(ev.target)) ev.stopPropagation();
+}
+/** Keyboard focus follows the pointer into the view so its keys work after a schematic click. */
+function focusInside(ev: PointerEvent): void {
+	if (!root || root.contains(document.activeElement)) return;
+	if ((ev.target as HTMLElement | null)?.closest?.("button, input, a, [tabindex]")) return;
+	root.focus({ preventScroll: true });
 }
 
 // ---------- splitter ----------
@@ -331,7 +385,7 @@ function trackMouse(ev: MouseEvent): void {
 }
 
 onMount(() => {
-	onLayoutHost?.(layoutHost);
+	if (layoutHost) onLayoutHost?.(layoutHost);
 	window.addEventListener("resize", scheduleLinks);
 	if (pin && toggles.fly) {
 		const p0 = pin;
@@ -349,6 +403,17 @@ onMount(() => {
 onDestroy(() => {
 	cancelAnimationFrame(linkRaf);
 	clearTimeout(urlTimer);
+	if (syncUrl && typeof location !== "undefined") {
+		// LVS URL state belongs to the open view only
+		const q = new URLSearchParams(location.search);
+		for (const k of Object.values(URL_KEYS)) q.delete(k);
+		const qs = q.toString();
+		history.replaceState(
+			history.state,
+			"",
+			`${location.pathname}${qs ? `?${qs}` : ""}${location.hash}`,
+		);
+	}
 	if (typeof window !== "undefined") window.removeEventListener("resize", scheduleLinks);
 	probe?.clear();
 	probe?.setSpotlight?.(false);
@@ -359,13 +424,19 @@ onDestroy(() => {
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions (keyboard shortcuts and mouse tracking for the whole view) -->
 <div
 	class="lvs-view"
+	class:docked
 	bind:this={root}
 	onkeydown={onKey}
+	onkeyup={onKeyUp}
+	onpointerdown={focusInside}
 	onmousemove={trackMouse}
 	role="application"
+	tabindex="-1"
 	aria-label="Layout and schematic correspondence"
 	data-testid="lvs-view"
-	style:--left="{leftFrac * 100}%"
+	data-pin={selKey(pin)}
+	data-mode={mode}
+	style:--left="{docked ? 100 : leftFrac * 100}%"
 >
 	<LvsToolbar
 		{mode}
@@ -376,6 +447,9 @@ onDestroy(() => {
 		onMode={setMode}
 		{onToggle}
 		onFit={fit}
+		capabilityLabel={probe ? capability.label : null}
+		capabilityTip={capability.tip}
+		{onExit}
 	/>
 	<div class="main">
 		<div class="left">
@@ -411,6 +485,7 @@ onDestroy(() => {
 				</div>
 			</div>
 		</div>
+		{#if !docked}
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a focusable separator is a resize widget) -->
 		<div
 			class="splitter"
@@ -430,6 +505,7 @@ onDestroy(() => {
 		<div class="right" bind:this={layoutHost} data-testid="lvs-layout-host">
 			{#if layout}{@render layout()}{/if}
 		</div>
+		{/if}
 	</div>
 	{#if links.length}
 		<svg class="conn" aria-hidden="true">
@@ -467,11 +543,17 @@ onDestroy(() => {
 	.lvs-view :global(*) {
 		border-radius: 0;
 	}
+	.lvs-view:focus {
+		outline: none;
+	}
 	.main {
 		flex: 1;
 		min-height: 0;
 		display: grid;
 		grid-template-columns: var(--left) 5px 1fr;
+	}
+	.docked .main {
+		grid-template-columns: minmax(0, 1fr);
 	}
 	.left {
 		min-width: 0;
@@ -545,7 +627,7 @@ onDestroy(() => {
 		background: #08090b;
 	}
 	.conn {
-		position: absolute;
+		position: fixed;
 		inset: 0;
 		width: 100%;
 		height: 100%;
