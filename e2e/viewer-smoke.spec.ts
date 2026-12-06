@@ -36,6 +36,7 @@ test("loads a deterministic ArrayBuffer fixture and exposes render state", async
 		const diagnostics = await api.waitForRenderIdle();
 		return {
 			diagnostics,
+			rendererKind: api.getRendererKind(),
 			overview: api.getCompleteOverviewTelemetry(),
 			digest: await api.getSemanticDigest(),
 			viewport: api.getWorldViewport(),
@@ -43,15 +44,20 @@ test("loads a deterministic ArrayBuffer fixture and exposes render state", async
 	}, fixture);
 
 	expect(result.diagnostics.status).toBe("complete");
-	const expectedPhysicalEdge = 256 * (await page.evaluate(() => window.devicePixelRatio));
-	expect(result.overview).toMatchObject({
-		status: "ready",
-		complete: true,
-		physicalWidth: expectedPhysicalEdge,
-		polygonOccurrences: 2,
-		layerCount: 2,
-	});
-	expect(result.overview?.byteLength).toBeGreaterThan(0);
+	// The complete-overview prototype is a PixiRenderer layer; the WebGL2 renderer has none.
+	if (result.rendererKind === "pixi") {
+		const expectedPhysicalEdge = 256 * (await page.evaluate(() => window.devicePixelRatio));
+		expect(result.overview).toMatchObject({
+			status: "ready",
+			complete: true,
+			physicalWidth: expectedPhysicalEdge,
+			polygonOccurrences: 2,
+			layerCount: 2,
+		});
+		expect(result.overview?.byteLength).toBeGreaterThan(0);
+	} else {
+		expect(result.overview).toBeNull();
+	}
 	expect(result.digest.snapshot).toMatchObject({
 		fileName: "non_default_dbu.gds",
 		topCells: ["TOP_NON_DEFAULT_DBU"],
@@ -104,12 +110,22 @@ test("shows a warning when bounded hierarchy rendering omits geometry", async ({
 	consoleMessages,
 }) => {
 	const fixture = Array.from(await readFile(partialFixturePath));
-	const diagnostics = await page.evaluate(async (bytes) => {
+	const { diagnostics, rendererKind } = await page.evaluate(async (bytes) => {
 		const api = window.__GDSJAM_TEST__ as GDSJamTestApi;
 		await api.loadFixture(Uint8Array.from(bytes).buffer, "deep_hierarchy.gds");
-		return api.waitForRenderIdle();
+		return { diagnostics: await api.waitForRenderIdle(), rendererKind: api.getRendererKind() };
 	}, fixture);
 
+	if (rendererKind === "webgl") {
+		// DevLog-008 C3: the WebGL2 renderer has no hierarchy depth limit, so nothing is omitted.
+		expect(diagnostics.status).toBe("complete");
+		expect(diagnostics.issues).not.toContainEqual(
+			expect.objectContaining({ code: "hierarchy-depth" }),
+		);
+		await expect(page.getByTestId("render-diagnostics-warning")).toHaveCount(0);
+		expect(consoleMessages.filter((line) => line.startsWith("[error]"))).toEqual([]);
+		return;
+	}
 	expect(diagnostics.status).toBe("partial-depth");
 	expect(diagnostics.issues).toContainEqual(expect.objectContaining({ code: "hierarchy-depth" }));
 	await expect(page.getByTestId("render-diagnostics-warning")).toContainText(

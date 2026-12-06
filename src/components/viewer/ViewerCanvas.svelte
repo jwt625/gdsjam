@@ -99,6 +99,8 @@ let cursorWorldPos: { worldX: number; worldY: number } | null = $state(null);
 
 // Minimap state
 let viewportBounds = $state<BoundingBox | null>(null);
+// Bumped after each completed document render (WebGL2 minimap thumbnail source).
+let renderedSceneVersion = $state(0);
 let participantViewports = $state<ParticipantViewport[]>([]);
 
 // Viewport sync state
@@ -523,6 +525,7 @@ onMount(() => {
 			if (result.initialDocumentRendered) {
 				// After render completes, fitToView has run - get correct viewport bounds
 				viewportBounds = renderer.getPublicViewportBounds();
+				renderedSceneVersion++;
 			}
 		})();
 	}
@@ -756,6 +759,7 @@ $effect(() => {
 				);
 				// Update viewport bounds after render completes (for minimap)
 				viewportBounds = renderer?.getPublicViewportBounds() ?? null;
+				renderedSceneVersion++;
 			} catch (error) {
 				const message = error instanceof Error ? error.message : String(error);
 				console.error("[ViewerCanvas] Render failed:", error);
@@ -822,6 +826,8 @@ function toggleMinimap() {
 		{viewportBounds}
 		{participantViewports}
 		onNavigate={handleMinimapNavigate}
+		viewerRenderer={renderer}
+		sceneVersion={renderedSceneVersion}
 	/>
 	<MobileControls
 		{renderer}

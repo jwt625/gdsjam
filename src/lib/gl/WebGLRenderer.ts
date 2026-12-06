@@ -92,6 +92,8 @@ export interface OverlayHost {
 		viewport: ViewportState,
 	): void;
 	onFrame?(fps: number): void;
+	/** Document units changed (every document or source load). */
+	onUnitsChanged?(units: { database: number; user: number }): void;
 	destroy?(): void;
 }
 
@@ -105,6 +107,11 @@ export interface WebGLRendererOptions {
 	/** Attach mouse/touch/keyboard controllers (default true). */
 	enableInput?: boolean;
 	overlayHost?: OverlayHost;
+	/**
+	 * Clear to (0, 0, 0, 0) instead of the opaque background: the app's
+	 * OverlayLayer underlay canvas paints background and grid beneath (default false).
+	 */
+	transparentBackground?: boolean;
 }
 
 const CONTEXT_CELL = (name: string) => name.includes("CONTEXT_INFO") || name.startsWith("$$$");
@@ -190,7 +197,11 @@ export class WebGLRenderer {
 		this.options = options;
 		this.proxyPx = options.proxyPx ?? DEFAULT_PROXY_PX;
 		this.maxFrameItems = options.maxFrameItems ?? DEFAULT_MAX_FRAME_ITEMS;
-		this.style = { ...DEFAULT_STYLE, outlineWidthCss: options.outlineWidthCss ?? 1 };
+		this.style = {
+			...DEFAULT_STYLE,
+			outlineWidthCss: options.outlineWidthCss ?? 1,
+			backgroundAlpha: options.transparentBackground ? 0 : 1,
+		};
 		this.overlayHost = options.overlayHost ?? null;
 		this.layerVisibilityChangeHandler = (event: Event) => {
 			const detail = (event as CustomEvent).detail as { visibility?: Record<string, boolean> };
@@ -204,7 +215,7 @@ export class WebGLRenderer {
 		this.canvas = canvas;
 		const gl = canvas.getContext("webgl2", {
 			antialias: this.options.antialias ?? true,
-			alpha: false,
+			alpha: this.options.transparentBackground ?? false,
 			premultipliedAlpha: true,
 			depth: false,
 			stencil: false,
@@ -260,6 +271,7 @@ export class WebGLRenderer {
 	setOverlayHost(host: OverlayHost | null): void {
 		this.overlayHost = host;
 		host?.setGridVisible?.(this.gridVisible);
+		host?.onUnitsChanged?.({ ...this.documentUnits });
 		this.notifyOverlay();
 	}
 
@@ -312,6 +324,7 @@ export class WebGLRenderer {
 			? { topCellNames: [...renderScope.topCellNames], bounds: { ...renderScope.bounds } }
 			: { topCellNames: [...document.topCells], bounds: { ...document.boundingBox } };
 		this.documentUnits = { ...document.units };
+		this.overlayHost?.onUnitsChanged?.({ ...this.documentUnits });
 		onProgress?.(0, "Preparing to render...");
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		try {
@@ -376,7 +389,10 @@ export class WebGLRenderer {
 			this.highlightSets = [];
 		}
 		const scene = this.scene as PreparedScene;
-		if (!this.currentDocument) this.documentUnits = { ...source.units };
+		if (!this.currentDocument) {
+			this.documentUnits = { ...source.units };
+			this.overlayHost?.onUnitsChanged?.({ ...this.documentUnits });
+		}
 		const names = topCellNames ?? source.topCellIds.map((id) => source.cellNames[id] as string);
 		const idByName = new Map(source.cellNames.map((name, id) => [name, id]));
 		this.roots = names
@@ -1047,7 +1063,8 @@ export class WebGLRenderer {
 				devicePixelCss: 1,
 			},
 		);
-		const style = { ...this.style, ...options.style };
+		// Readbacks are opaque even when the on-screen canvas is transparent.
+		const style = { ...this.style, backgroundAlpha: 1, ...options.style };
 		const pixels = backend.renderToPixels(width, height, options.samples ?? 0, (target) => {
 			backend.draw(target, frame, camera, style, this.visibleMask);
 		});

@@ -10,7 +10,11 @@ import { layerKeyOf, type RenderBatch, type RenderCell } from "./renderSource";
 import { type Camera, FrameBuilder, INSTANCE_STRIDE, PROXY_STRIDE } from "./traversal";
 
 export interface MinimapSource {
-	/** Draw the render scope into `ctx` mapping `worldBBox` onto width x height CSS px. */
+	/**
+	 * Draw the render scope into `ctx`, fitting `worldBBox` (uniform scale,
+	 * centered) into width x height pixels of the context's backing store (not
+	 * CSS px). `ctx` must have the identity transform; `drawInto` does not clear.
+	 */
 	drawInto(
 		ctx: CanvasRenderingContext2D,
 		worldBBox: BoundingBox,

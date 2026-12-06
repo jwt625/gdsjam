@@ -1,6 +1,7 @@
 import { get } from "svelte/store";
 import { gdsStore } from "../../stores/gdsStore";
 import type { GDSDocument } from "../../types/gds";
+import { FPS_UPDATE_INTERVAL } from "../config";
 import type { RenderDiagnostics } from "../diagnostics/renderDiagnostics";
 import { renderSourceFromGDSDocument } from "../gl/fromGDSDocument";
 import { renderSourceFromLayoutGeometry } from "../gl/fromLayoutGeometry";
@@ -103,7 +104,13 @@ export function renderSourceForDocument(document: GDSDocument): RenderSource {
 async function createRenderer(kind: RendererKind): Promise<ViewerRenderer> {
 	if (kind === "webgl") {
 		const { WebGLRenderer } = await import("../gl/WebGLRenderer");
-		return asViewerRenderer(new WebGLRenderer({ sourceProvider: renderSourceForDocument }));
+		return asViewerRenderer(
+			new WebGLRenderer({
+				sourceProvider: renderSourceForDocument,
+				// The OverlayLayer underlay paints the background and grid beneath the GL canvas.
+				transparentBackground: true,
+			}),
+		);
 	}
 	const { PixiRenderer } = await import("../renderer/PixiRenderer");
 	return asViewerRenderer(new PixiRenderer());
@@ -115,8 +122,16 @@ async function createRenderer(kind: RendererKind): Promise<ViewerRenderer> {
 export async function initializeViewerRenderer(
 	options: ViewerRendererBootstrapOptions,
 ): Promise<ViewerRendererBootstrapResult> {
-	const renderer = await createRenderer(selectedRendererKind());
+	const kind = selectedRendererKind();
+	const renderer = await createRenderer(kind);
 	await renderer.init(options.canvas);
+	if (kind === "webgl") {
+		// Same Canvas2D overlays as PixiRenderer (grid, scale bar, coordinates, FPS, measurements).
+		const { OverlayLayer } = await import("../overlays2d/OverlayLayer");
+		renderer.setOverlayHost?.(
+			new OverlayLayer(options.canvas, { fpsUpdateIntervalMs: FPS_UPDATE_INTERVAL }),
+		);
+	}
 	renderer.setOnViewportChanged(options.onViewportChanged);
 
 	let initialDocumentRendered = false;

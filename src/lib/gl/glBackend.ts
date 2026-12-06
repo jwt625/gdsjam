@@ -33,6 +33,8 @@ export interface DrawStyle {
 	outlineWidthCss: number;
 	proxyAlpha: number;
 	background: [number, number, number];
+	/** Clear alpha: 1 = opaque background; 0 = transparent (an overlay underlay paints it). */
+	backgroundAlpha: number;
 }
 
 export interface HighlightDraw {
@@ -100,6 +102,7 @@ export const DEFAULT_STYLE: DrawStyle = {
 	outlineWidthCss: 1,
 	proxyAlpha: 0.7,
 	background: [0x1a / 255, 0x1a / 255, 0x1a / 255],
+	backgroundAlpha: 1,
 };
 
 function compile(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
@@ -486,7 +489,8 @@ export class GLBackend {
 		gl.enable(gl.BLEND);
 		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 		const [br, bg, bb] = style.background;
-		gl.clearColor(br, bg, bb, 1);
+		const ba = style.backgroundAlpha;
+		gl.clearColor(br * ba, bg * ba, bb * ba, ba);
 		gl.clear(gl.COLOR_BUFFER_BIT);
 
 		const scene = this.scene;
