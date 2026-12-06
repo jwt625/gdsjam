@@ -33,7 +33,7 @@ export interface PickingTestApi {
 	pickClient(x: number, y: number): unknown;
 	/** Highlight sets currently pushed to the renderer (or drawn as boxes). */
 	highlightSets(): { paths: string[]; color: string; rootCellName?: string }[];
-	overlayStats(): { boxes: number; polygons: number };
+	overlayStats(): { polygons: number };
 	setPickLevel(level: PickLevel): void;
 	clear(): void;
 }
@@ -90,7 +90,7 @@ export function installPickingTestApi(
 			});
 		},
 		overlayStats() {
-			return { ...(getOverlay()?.lastDrawn ?? { boxes: 0, polygons: 0 }) };
+			return { ...(getOverlay()?.lastDrawn ?? { polygons: 0 }) };
 		},
 		setPickLevel(level) {
 			pickingSelection.setPickLevel(level);

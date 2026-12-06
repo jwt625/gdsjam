@@ -7,8 +7,7 @@
 import { onDestroy } from "svelte";
 import { get } from "svelte/store";
 import type { LvsIndex } from "../../lib/lvs/lvsIndex";
-import type { C3LayoutProbe } from "../../lib/lvs/rendererProbe";
-import { createRendererProbe, type GeometryLayoutProbe } from "../../lib/lvs/rendererProbe";
+import { type C3LayoutProbe, createRendererProbe } from "../../lib/lvs/rendererProbe";
 import type { LvsIssue } from "../../lib/lvs/types";
 import { gdsStore } from "../../stores/gdsStore";
 import { measurementStore } from "../../stores/measurementStore";
@@ -40,7 +39,7 @@ function initialWidth(): number {
 
 let width = $state(initialWidth());
 let dock = $state<HTMLDivElement>();
-let probe = $state<C3LayoutProbe | GeometryLayoutProbe | null>(null);
+let probe = $state<C3LayoutProbe | null>(null);
 
 const geometry = $derived($gdsStore.geometry);
 const topCellName = $derived.by(() => {
@@ -57,7 +56,8 @@ function clampWidth(px: number): number {
 // Probe over the live renderer; rebuilt when the renderer, geometry or top cell changes.
 $effect(() => {
 	const renderer = $lvsRenderer;
-	const geom = geometry;
+	// A new layout rebuilds the probe (its occurrence-bbox cache belongs to one layout).
+	void geometry;
 	const top = topCellName;
 	if (!renderer) return;
 	const container = document.querySelector<HTMLElement>("[data-testid='viewer']");
@@ -67,11 +67,11 @@ $effect(() => {
 		renderer,
 		canvas,
 		overlayParent: container,
-		geometry: geom,
 		topCellName: top,
 		isPickSuppressed: () =>
 			container.classList.contains("comment-mode") || get(measurementStore).measurementModeActive,
 	});
+	if (!p) return;
 	probe = p;
 	// E2E-only handle; the guard is a build-time constant, so production builds drop it.
 	if (import.meta.env.VITE_E2E === "true")

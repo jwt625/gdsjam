@@ -1,8 +1,8 @@
 /**
- * Box-mode picking on the geometry store (DevLog-008-06), for renderers without
- * C3 `pick` (Pixi). An occurrence is hit when its world bounding box contains
- * the point (within a tolerance). This is not polygon-exact and is labelled as
- * such in the UI: every hit has `kind: "occurrence"`.
+ * Occurrence picking by bounding box on the geometry store (DevLog-008-06). An
+ * occurrence is hit when its world bounding box contains the point (within a
+ * tolerance); every hit has `kind: "occurrence"`. The pick engine uses it to
+ * rank the renderer's exact hits (auto level: smallest named occurrence first).
  *
  * AREF elements are found by solving the lattice for the point, so arrays are
  * never enumerated; a solution range larger than MAX_ARRAY_CANDIDATES is

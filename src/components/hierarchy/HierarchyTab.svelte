@@ -20,7 +20,6 @@ const model = $derived(ctx.model);
 const pick = $derived($pickingSelection);
 const primary = $derived(primaryEntry(pick));
 const maxDepth = $derived(model ? model.maxDepth() : 0);
-const boxMode = $derived(ctx.capability === "box");
 
 let expanded = $state(new Set<string>());
 let treeVersion = $state(0);
@@ -319,7 +318,7 @@ function nodeTitle(node: TreeNode): string {
 					{#each Array.from({ length: maxDepth + 1 }, (_, i) => i) as level}
 						<option value={String(level)}>Level {level}{level === 0 ? " (top)" : ""}</option>
 					{/each}
-					<option value="polygon" disabled={boxMode}>Polygon</option>
+					<option value="polygon">Polygon</option>
 				</select>
 			</label>
 			<button
@@ -353,9 +352,6 @@ function nodeTitle(node: TreeNode): string {
 			>
 				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d={ICONS.close} stroke-linecap="square" /></svg>
 			</button>
-			{#if boxMode}
-				<span class="mode-tag" title="This renderer has no polygon picking: occurrences are picked and highlighted by their bounding boxes. The WebGL2 renderer picks exact polygons.">box</span>
-			{/if}
 		</div>
 
 		<nav class="breadcrumb" aria-label="Selected path" data-testid="hierarchy-breadcrumb">
@@ -645,16 +641,6 @@ function nodeTitle(node: TreeNode): string {
 	.tool:disabled {
 		opacity: 0.4;
 		cursor: default;
-	}
-
-	.mode-tag {
-		padding: 0 4px;
-		font-size: 10px;
-		line-height: 16px;
-		color: #9cc8ff;
-		background: rgba(74, 158, 255, 0.12);
-		border: 1px solid rgba(74, 158, 255, 0.4);
-		cursor: help;
 	}
 
 	.breadcrumb {
