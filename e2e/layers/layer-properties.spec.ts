@@ -194,12 +194,41 @@ test("Infinera example applies its layer properties: names, groups, hidden layer
 	await expect(page.locator(".error-toast")).toHaveCount(0);
 	await shotPanel(page, testInfo, "infinera");
 
+	// the renderer really hides them (the file can arrive before the renderer exists)
+	if (rendererKind === "webgl") {
+		const drawn = () =>
+			page.evaluate(async () => {
+				const api = window.__GDSJAM_TEST__ as GDSJamTestApi;
+				await api.waitForRenderIdle({ timeoutMs: 60_000 });
+				await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+				return Number(api.getRendererMetrics()?.visiblePolygons ?? 0);
+			});
+		const withHidden = await drawn();
+		await panel.getByRole("button", { name: "Show All" }).click();
+		await expect.poll(drawn, { timeout: 60_000 }).toBeGreaterThan(withHidden);
+		// hide the six again by hand: back to the file state
+		for (const k of hidden) await page.getByTestId(`layer-row-${k}`).click();
+		await expect.poll(drawn, { timeout: 60_000 }).toBe(withHidden);
+	}
+
 	// a toggle still goes out on the visibility event
 	await wg.click();
 	await expect(wg.locator("input[type=checkbox]")).not.toBeChecked();
 	expect((await lastVisibilityEvent(page))?.["1:0"]).toBe(false);
 	await wg.click();
 	expect((await lastVisibilityEvent(page))?.["1:0"]).toBe(true);
+
+	// per-layer pattern picker (only with the pattern registry and a pattern-capable renderer)
+	const swatch = page.getByTestId("layer-pattern-1-0");
+	if ((await swatch.count()) > 0) {
+		await expect(page.getByTestId("layer-fill-pattern")).toHaveAttribute("aria-checked", "true");
+		await swatch.click();
+		await expect(page.getByTestId("layer-pattern-picker")).toBeVisible();
+		await page.getByTestId("pattern-choice-I12").click();
+		await expect(page.getByTestId("layer-pattern-picker")).toHaveCount(0);
+		await expect(wg).toHaveAttribute("title", /\(I12\)/);
+		await expect(wg.locator("input[type=checkbox]")).toBeChecked();
+	}
 
 	// search by name and by number
 	await page.getByTestId("layer-search").fill("heater");

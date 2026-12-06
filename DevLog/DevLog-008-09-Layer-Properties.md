@@ -1,7 +1,7 @@
 # DevLog-008-09: Layer Properties (KLayout `.lyp`), Layer Style Model and Layer Panel
 
 **Date**: 2026-12-05
-**Status**: In progress
+**Status**: Complete on the branch (pushed, not merged); verified alone and with W9 `5db851f` merged locally
 **Branch / worktree**: `feature/devlog-008-layerprops` / `gdsjam-layerprops`, from trunk `96e1b47`
 **Master plan**: [DevLog-008-00](DevLog-008-00-Instanced-Renderer-Hierarchy-and-Interactive-LVS-Plan.md), contract C5 (binding)
 **Depends on**: W9 (`feature/devlog-008-patterns`, DevLog-008-08): pattern registry `src/lib/layers/patterns.ts` and the renderer style API. Used behind capability checks.
@@ -23,7 +23,7 @@ Wentao: "Enable loading layer properties file so layers could show display names
 - `src/lib/examples/**`: `lypUrl` on `Example`, Infinera entry.
 - Tests: `tests/layers/lyp*`, `e2e/layers/**`.
 
-ViewerCanvas: one line (pass `renderer` to `LayerPanel`). Everything else lives in owned files.
+ViewerCanvas: one line (pass `renderer` to `LayerPanel`). Edits outside the owned files (all small, listed under Cross-workstream requests): Files tab filter (`fileTree.ts`, `FilesTab.svelte` tooltip) so `.lyp` files are listed, and two e2e specs that load the Infinera example (`e2e/sidepanel/side-panel.spec.ts`, `e2e/lvs/lvs-view.spec.ts`) now serve the `.lyp` URL.
 
 ## Design
 
@@ -105,18 +105,18 @@ LypEntry { index, line, source: { raw, layer|null(*), datatype|null(*), cellView
 ## TODO
 
 - [x] Read C5, LayerSync, layer panel, examples, LVS activation; generate a KLayout-saved fixture
-- [ ] Parser + fixtures + tests
-- [ ] Resolution + tests
-- [ ] Store model + tests
-- [ ] Visibility path + style adapter
-- [ ] Session, integration (example, `?lyp=`, Files tab, drag-drop) + tests
-- [ ] Layer panel UI
-- [ ] Example `lypUrl` (Infinera)
-- [ ] Playwright spec (`e2e/layers/`), port 48201, no network
-- [ ] Screenshots reviewed
-- [ ] Gate: vitest, check, biome (76 baseline), build, Playwright full suite webgl + pixi
-- [ ] Test with W9 merged locally (not committed)
-- [ ] Handoff
+- [x] Parser + fixtures + tests
+- [x] Resolution + tests
+- [x] Store model + tests
+- [x] Visibility path + style adapter
+- [x] Session, integration (example, `?lyp=`, Files tab, drag-drop) + tests
+- [x] Layer panel UI
+- [x] Example `lypUrl` (Infinera)
+- [x] Playwright spec (`e2e/layers/`), port 48201, no network
+- [x] Screenshots reviewed
+- [x] Gate: vitest, check, biome (76 baseline), build, Playwright full suite webgl + pixi
+- [x] Test with W9 merged locally (not committed)
+- [x] Handoff
 
 ## Progress
 
@@ -124,16 +124,53 @@ LypEntry { index, line, source: { raw, layer|null(*), datatype|null(*), cellView
 - Worktree set up (`pnpm install`, cache symlink). W9 has no commits yet; adapter coded against C5 names with capability checks.
 - KLayout fixture generated with klayout 0.30.5: confirms `C<n>` = order `n+1`, rows top-first, `@1` = first layout, empty tags = auto.
 
+### 2026-12-05 21:40 to 23:00
+- 21:40 Parser, resolution, store, session, integration, panel, example entry written. W9 published its API (DevLog-008-08); adapter matches it (`setLayerStyles(record)`, `setFillMode`, `getFillMode`, `subscribeStyle`; registry `getPattern`, `registerCustomPattern`, `listBuiltins`, `autoPatternsForKeys`, `renderPatternPreview`).
+- 22:05 W11 file arrived (26 entries, 4 groups, 6 hidden). Copied to `tests/fixtures/devlog-008/infinera_pic.lyp` (committed fixture) and symlinked into the shared git-ignored cache for e2e.
+- 22:20 Vitest 45 layer tests green. Found and fixed: text-only layers (90/0 NET_LABEL) are in the document but not in the parser statistics, so the panel now lists document layers too (polygon count 0); Chromium's verbose `parsererror` text shortened to "line N: ... (column M: reason)".
+- 22:35 Committed `5425cfc`; merged trunk `a8ac04d`.
+- 22:45 With W9 merged in a scratch worktree (not committed): the canvas still drew the six hidden layers. Cause: a fast `.lyp` load finishes before the viewer's renderer exists, so the renderer never received the `layer-visibility-changed` event and drew everything. Fix: when the panel binds a renderer, and after each render, the current visibility is re-sent to it locally (no broadcast). New e2e check: WebGL drawn-polygon count rises on Show All and returns when the six are hidden again; it fails without the fix (5930 = 5930) and passes with it. After the fix the gdsjam render matches W11's KLayout render (dark field, hatched metals, blue waveguides).
+- 22:50 Two Infinera-example specs owned by others aborted the new `.lyp` request and got an error toast; they now serve the committed file.
+- 23:10 Pixi full run: `overlays.spec.ts` "follow the viewport" failed once (coordinate readout still 0.00 after the mouse move). Measured under equal load with `--repeat-each=30`, desktop, Pixi: trunk `a8ac04d` 8/30 failed, this branch 10/30 failed; at 15 runs trunk 0/15, branch 1/15. Pre-existing load-dependent flake, not from this work. The visibility re-send is now limited to states with hidden layers (renderers start all-visible), so a plain layout load sends no extra event.
+
 ## Decisions
 
 - Names, colors, patterns, fill mode: local only (C5). Visibility from a file: shared visibility path (broadcast when the host broadcasts).
 - Wildcard names apply only when the wildcard covers exactly one loaded layer.
-- Group invisibility hides members (KLayout behaviour).
+- Group invisibility hides members (KLayout behaviour); unset member colors and pattern inherit from the group.
+- Applying a file: layers it does not cover return to their auto style but keep their current visibility.
+- Reset: auto styles, no names, every layer visible, solid fill, cancels an in-flight load.
+- A file switches to `pattern` mode only when the registry and a pattern-capable renderer are present; otherwise the mode stays and the Pattern button is disabled with a tooltip.
+- Fill mode is pushed to the renderer only when the store's mode changes, so the legacy `O` toggle is not undone by unrelated style pushes; W9's `subscribeStyle` (and a keyup listener for `O` on renderers without it) brings renderer-side changes back to the store.
+- Search matches display name, group name, or a `L/D` / `L:D` prefix; 300 ms debounce, Enter applies at once, Escape clears.
+- Size cap 2 MiB (file and `content-length`), at most 20,000 entries, custom patterns at most 32 x 32.
 
 ## Cross-workstream requests
 
-- (none yet)
+- `src/components/sidepanel/files/fileTree.ts` (W4, landed): `.lyp` added to `SUPPORTED_FILE_PATTERN` and a `lyp` file kind; `FilesTab.svelte` folder-button tooltip mentions `.lyp`. Done on this branch (3 + 1 lines); the row icon falls back to the layout icon.
+- `e2e/sidepanel/side-panel.spec.ts` (W4) and `e2e/lvs/lvs-view.spec.ts` (W6): serve `infinera_pic_layout_20261205.lyp` from the committed fixture. Done on this branch.
+- `src/components/viewer/ViewerCanvas.svelte` (W8): `<LayerPanel ... {renderer} />`. Its `O` shortcut description should read "Cycle fill style (solid, pattern, outline)" once W9 lands (W9 notes the same).
+- W9: `e2e/gl/patterns.spec.ts` uses a synthetic scene id `layers-8` that `tsc -p tsconfig.e2e.json` rejects on `5db851f` (seen while testing the merge). Not a W10 file; reported only.
 
 ## Handoff notes
 
-- (pending)
+### What exists
+- Parser `src/lib/layers/lyp.ts` (`parseLyp`, `parseLypSource`, `parseLypColor`, `describeXmlError`, `isLypFileName`, `lypParamFromSearch`), resolver `lypApply.ts` (`resolveLyp`), session `lypSession.ts` (`LypSession`), app wiring `lypIntegration.ts` (`installLypIntegration`, `applyLypFile`, `resetLayerProperties`, `bindStyleRenderer`, `applyParsedLayerProperties`), visibility path `layerVisibility.ts` (`applyLayerVisibility`), renderer/registry adapter `styleAdapter.ts`.
+- `layerStore`: `styles`, `fillMode`, `properties`, `styleVersion`; `setVisibilityMap`, `setLayerPattern`, `setFillMode`, `applyLayerProperties`, `resetStyles`, `isInitializedFor`; selector `layerStyleOf`. Existing fields and methods unchanged in behaviour (`setLayerColor` now also updates the style).
+- LayerPanel installs the integration at module load (the module is imported at app start through ViewerCanvas), so `?lyp=` is read before the first layout.
+- Fixtures: `tests/layers/lyp-fixtures/` (KLayout-saved file and its generator, wildcards, malformed fields, tabs, broken XML); `tests/fixtures/devlog-008/infinera_pic.lyp` (W11 file, sha256 `865d9795...3994`).
+
+### Supported `.lyp` subset
+- Root `layer-properties` (or the first tab of `layer-properties-tabs`); `properties` with nested `group-members` at any depth; `custom-dither-pattern` (`pattern/line`, `order`, `name`).
+- Fields: `source`, `name`, `fill-color`, `frame-color`, `dither-pattern` (`I<n>`, `C<n>`), `visible`, `valid`, `transparent`, `width`. Ignored and counted: brightness, line style, marked, xfill, animation, expanded. Anything else counted as unknown.
+- Sources: `L/D`, `*/D`, `L/*`, `*/*`, `@1` / `@*` / none, a leading layer name. Not matched (listed with a reason): name-only, ranges, `@2+`, transformations, hierarchy levels, cell filters.
+
+### Without W9
+- Names, groups, visibility, search, load/reset work; panel and minimap colors follow the file (`colors` map); canvas colors stay automatic (the renderer has no style API); Pattern is disabled.
+
+### Open issues
+- Panel colors and the canvas: without W9 the canvas keeps parser colors, so the panel swatches differ from the canvas until W9 lands.
+- Fill-mode sync on renderers without `subscribeStyle` relies on a keyup listener for `O`; the mobile fill button (Pixi path) is not observed.
+- The panel lists text-only layers with a count of 0 (they have no polygons to draw).
+- `e2e/overlays/overlays.spec.ts` coordinate check is flaky under load in Pixi mode on trunk as well (see 23:10).
+- The LVS e2e spec needs `infinera_pic.lvs.json` in the cache; the shared cache does not hold it, so it was run with `GDSJAM_E2E_CACHE` pointing at a scratch folder (symlinks to the cached GDS, the layout project's manifest and `.lyp`).

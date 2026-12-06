@@ -118,6 +118,7 @@ describe("layer properties applied to a loaded layout", () => {
 	it("sets names, hides default-hidden layers through the visibility event and broadcast", () => {
 		expect(keys.length).toBeGreaterThanOrEqual(2);
 		const [named, hidden] = keys as [string, string];
+		setPatternRegistryForTest(null); // as before the pattern registry existed
 		gdsStore.setDocument(doc, "non_default_dbu.gds");
 		const events: Record<string, boolean>[] = [];
 		const onVis = (e: Event) => events.push((e as CustomEvent).detail.visibility);

@@ -11,7 +11,7 @@ import { type AppliedLayerProperties, layerStore } from "../../stores/layerStore
 import type { GDSDocument } from "../../types/gds";
 import { EXAMPLES } from "../examples/examples";
 import { exampleLoadingId } from "../examples/openInViewer";
-import { applyLayerVisibility } from "./layerVisibility";
+import { applyLayerVisibility, currentVisibility } from "./layerVisibility";
 import { isLypFileName, type LypDocument, lypParamFromSearch } from "./lyp";
 import { resolveLyp } from "./lypApply";
 import { LypSession, type LypSourceInfo } from "./lypSession";
@@ -129,10 +129,23 @@ export function bindStyleRenderer(renderer: StyleRendererLike | null): () => voi
 			pushFillMode(renderer, s.fillMode);
 		}
 	};
+	// Visibility set before this renderer existed (a fast `.lyp` load while the viewer was still
+	// starting) never reached it; hand the current state over, locally only (no broadcast).
+	// Renderers start with every layer visible, so only a state with hidden layers is re-sent.
+	const republishVisibility = () => {
+		if (!get(gdsStore).document) return;
+		const visibility = currentVisibility();
+		if (Object.values(visibility).every(Boolean)) return;
+		window.dispatchEvent(new CustomEvent("layer-visibility-changed", { detail: { visibility } }));
+	};
 	const offStore = layerStore.subscribe(() => push());
+	republishVisibility();
 	let wasRendering = get(gdsStore).isRendering;
 	const offRender = gdsStore.subscribe((g) => {
-		if (wasRendering && !g.isRendering) push(true);
+		if (wasRendering && !g.isRendering) {
+			push(true);
+			republishVisibility();
+		}
 		wasRendering = g.isRendering;
 	});
 	const offRenderer = renderer.subscribeStyle?.(() => {
