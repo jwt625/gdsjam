@@ -272,6 +272,7 @@ An agent that needs a change in a file it does not own records the request in it
 - W6 schema questions resolved as amendments to C1 and C4 (root `/`, percent-escaping, bbox order, mirror nodes allowed, optional hierarchy color/desc, item kind, block-plus-outside-members highlight).
 - W1 decision: `$$$CONTEXT_INFO$$$` (KLayout/kfactory metadata) is never a top cell unless it is the only candidate. This fixes Infinera opening as a multi-top design. Document bounds now cover the design only.
 - W1: polygon ids are deterministic (`c<cellId>:p<ordinal>`), no longer UUIDs.
+- User decision: the LVS view shows no dashed cross-pane connector lines between schematic and layout. Highlighting alone is enough. The connector code and the "Links" toggle are removed, and the C4 `items[].kind` field is kept but no longer needed for connectors.
 - W2 deviations accepted:
   - Proxies are convex quads, not boxes (skewed lattices).
   - Outline width 1 CSS px vs Pixi 2 px (configurable).
