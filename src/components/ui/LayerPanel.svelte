@@ -1,20 +1,42 @@
+<script module lang="ts">
+import { installLypIntegration } from "../../lib/layers/lypIntegration";
+
+// Layer properties load paths (?lyp=, Files tab, drag-drop) are active from app start-up.
+installLypIntegration();
+</script>
+
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
+import { applyLayerVisibility } from "../../lib/layers/layerVisibility";
+import {
+	applyLypFile,
+	bindStyleRenderer,
+	resetLayerProperties,
+	syncFillModeFromRenderer,
+} from "../../lib/layers/lypIntegration";
+import {
+	autoPatterns,
+	patternRegistry,
+	patternsSupported,
+	type StyleRendererLike,
+} from "../../lib/layers/styleAdapter";
 import { collaborationStore } from "../../stores/collaborationStore";
-import { gdsStore } from "../../stores/gdsStore";
-import { layerStore } from "../../stores/layerStore";
+import { type FillMode, type LayerStyle, layerStore } from "../../stores/layerStore";
 import { getPanelZIndex, panelZIndexStore } from "../../stores/panelZIndexStore";
 import type { FileStatistics } from "../../types/gds";
 
 interface Props {
 	statistics: FileStatistics | null;
 	visible?: boolean;
+	/** Viewer renderer; style calls are used only when it has them. */
+	renderer?: StyleRendererLike | null;
 }
 
-const { statistics, visible = true }: Props = $props();
+const { statistics, visible = true, renderer = null }: Props = $props();
 
 const zIndex = getPanelZIndex("layers");
 const STORAGE_KEY = "layer-panel-state";
+const PANEL_WIDTH = 300;
 
 // Panel state
 let isCollapsed = $state(false);
@@ -52,7 +74,7 @@ function saveState() {
 
 function initDefaultPosition() {
 	if (panelPosition.x === -1 || panelPosition.y === -1) {
-		panelPosition = { x: window.innerWidth - 290, y: 150 };
+		panelPosition = { x: window.innerWidth - (PANEL_WIDTH + 10), y: 150 };
 	}
 }
 
@@ -61,9 +83,6 @@ function constrainPosition() {
 	const viewportWidth = window.innerWidth;
 	const viewportHeight = window.innerHeight;
 
-	// Panel width is 280px (from CSS)
-	const panelWidth = 280;
-
 	// Constrain position
 	let newX = panelPosition.x;
 	let newY = panelPosition.y;
@@ -71,8 +90,8 @@ function constrainPosition() {
 	// Ensure at least part of the panel is visible
 	const minVisiblePx = 50;
 
-	if (newX + panelWidth < minVisiblePx) {
-		newX = minVisiblePx - panelWidth;
+	if (newX + PANEL_WIDTH < minVisiblePx) {
+		newX = minVisiblePx - PANEL_WIDTH;
 	}
 	if (newX > viewportWidth - minVisiblePx) {
 		newX = viewportWidth - minVisiblePx;
@@ -156,68 +175,183 @@ function handleTouchEnd(e: TouchEvent) {
 	handlePointerEnd(e.changedTouches[0]!.clientX, e.changedTouches[0]!.clientY);
 }
 
+// The O key and the mobile fill button toggle the renderer directly; follow them.
+function handleKeyUp(e: KeyboardEvent) {
+	if (e.code === "KeyO") syncFillModeFromRenderer();
+}
+
 onMount(() => {
 	loadState();
 	initDefaultPosition();
 	window.addEventListener("resize", handleWindowResize);
+	window.addEventListener("keyup", handleKeyUp);
 });
 
 onDestroy(() => {
 	window.removeEventListener("resize", handleWindowResize);
+	window.removeEventListener("keyup", handleKeyUp);
+	clearTimeout(searchTimer);
 });
+
+$effect(() => bindStyleRenderer(renderer));
 
 const storeState = $derived($layerStore);
 const layerVisibility = $derived(storeState.visibility);
+const styles = $derived(storeState.styles);
+const properties = $derived(storeState.properties);
+const fillMode = $derived(storeState.fillMode);
 const isInSession = $derived($collaborationStore.isInSession);
 const isHost = $derived($collaborationStore.isHost);
 const isLayerBroadcasting = $derived($collaborationStore.isLayerBroadcasting);
 const isLayerFollowing = $derived($collaborationStore.isLayerFollowing);
+const registry = patternRegistry();
+const canPattern = $derived(patternsSupported(renderer));
 
 // Compute if all layers are visible (for consolidated button)
 const allLayersVisible = $derived(() => {
-	if (!statistics) return true;
-	for (const key of statistics.layerStats.keys()) {
-		if (!(layerVisibility[key] ?? true)) return false;
+	for (const row of allRows) {
+		if (!(layerVisibility[row.key] ?? true)) return false;
 	}
 	return true;
 });
 
-function toggleLayer(key: string) {
-	// Update gdsStore first (source of truth for document state)
-	gdsStore.toggleLayerVisibility(key);
+// ---------------------------------------------------------------- search
 
-	// Then update layerStore (UI state) to match
-	layerStore.toggleLayer(key);
-
-	// Get the updated visibility from gdsStore (source of truth)
-	const updatedVisibility = getVisibilityFromGdsStore();
-	onLayerVisibilityChange(updatedVisibility);
+let searchInput = $state("");
+let searchQuery = $state("");
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+function onSearchInput(value: string) {
+	searchInput = value;
+	clearTimeout(searchTimer);
+	searchTimer = setTimeout(() => {
+		searchQuery = value.trim().toLowerCase();
+	}, 300);
 }
-
-function getVisibilityFromGdsStore(): { [key: string]: boolean } {
-	const visibility: { [key: string]: boolean } = {};
-	const doc = $gdsStore.document;
-	if (doc) {
-		for (const [key, layer] of doc.layers) {
-			visibility[key] = layer.visible;
-		}
+function onSearchKey(e: KeyboardEvent) {
+	e.stopPropagation();
+	if (e.key === "Enter") {
+		clearTimeout(searchTimer);
+		searchQuery = searchInput.trim().toLowerCase();
+	} else if (e.key === "Escape") {
+		clearTimeout(searchTimer);
+		searchInput = "";
+		searchQuery = "";
 	}
-	return visibility;
 }
 
-function onLayerVisibilityChange(visibility: { [key: string]: boolean }) {
-	// Notify renderer to update visibility
-	window.dispatchEvent(
-		new CustomEvent("layer-visibility-changed", {
-			detail: { visibility },
-		}),
+interface Row {
+	key: string;
+	layer: number;
+	datatype: number;
+	polygonCount: number;
+	style: LayerStyle | undefined;
+}
+
+function matches(row: Row, q: string): boolean {
+	if (!q) return true;
+	const ld = `${row.layer}/${row.datatype}`;
+	const lc = `${row.layer}:${row.datatype}`;
+	return (
+		ld.startsWith(q) ||
+		lc.startsWith(q) ||
+		(row.style?.name?.toLowerCase().includes(q) ?? false) ||
+		(row.style?.group?.toLowerCase().includes(q) ?? false)
 	);
+}
 
-	// Broadcast to Y.js if host and broadcasting layers
-	if (isInSession && isHost && isLayerBroadcasting) {
-		const sessionManager = collaborationStore.getSessionManager();
-		sessionManager?.broadcastLayerVisibility(visibility);
+// ---------------------------------------------------------------- sections
+
+interface Section {
+	id: string;
+	title: string | null;
+	rows: Row[];
+}
+
+const allRows = $derived.by((): Row[] => {
+	if (!statistics) return [];
+	const rows: Row[] = Array.from(statistics.layerStats.entries()).map(([key, st]) => ({
+		key,
+		layer: st.layer,
+		datatype: st.datatype,
+		polygonCount: st.polygonCount,
+		style: styles[key],
+	}));
+	// layers without polygons (text only) are in the document but not in the statistics
+	for (const key of Object.keys(styles)) {
+		if (statistics.layerStats.has(key)) continue;
+		const [layer, datatype] = key.split(":").map(Number);
+		if (!Number.isFinite(layer) || !Number.isFinite(datatype)) continue;
+		rows.push({ key, layer: layer as number, datatype: datatype as number, polygonCount: 0, style: styles[key] });
 	}
+	return rows;
+});
+
+const byLayerNumber = (a: Row, b: Row) => a.layer - b.layer || a.datatype - b.datatype;
+
+const sections = $derived.by((): Section[] => {
+	const rows = allRows.filter((r) => matches(r, searchQuery));
+	if (!properties) return [{ id: "all", title: null, rows: [...rows].sort(byLayerNumber) }];
+	const fromFile = rows
+		.filter((r) => r.style?.fromFile)
+		.sort((a, b) => (a.style?.fileOrder ?? 0) - (b.style?.fileOrder ?? 0));
+	const out: Section[] = [];
+	const byGroup = new Map<string, Section>();
+	for (const r of fromFile) {
+		const g = r.style?.group ?? "";
+		let sec = byGroup.get(g);
+		if (!sec) {
+			sec = { id: `group:${g}`, title: g || null, rows: [] };
+			byGroup.set(g, sec);
+			out.push(sec);
+		}
+		sec.rows.push(r);
+	}
+	const other = rows.filter((r) => !r.style?.fromFile).sort(byLayerNumber);
+	if (other.length > 0) out.push({ id: "other", title: "Other layers", rows: other });
+	return out;
+});
+
+const unusedEntries = $derived.by(() => {
+	if (!properties) return [];
+	const q = searchQuery;
+	return properties.unused.filter(
+		(u) =>
+			!q ||
+			u.source.toLowerCase().startsWith(q) ||
+			(u.name?.toLowerCase().includes(q) ?? false),
+	);
+});
+
+let collapsedSections = $state<Set<string>>(new Set());
+function toggleSection(id: string) {
+	const next = new Set(collapsedSections);
+	if (next.has(id)) next.delete(id);
+	else next.add(id);
+	collapsedSections = next;
+}
+
+function sectionAllVisible(sec: Section): boolean {
+	return sec.rows.every((r) => layerVisibility[r.key] ?? true);
+}
+
+function toggleSectionVisibility(sec: Section) {
+	const target = !sectionAllVisible(sec);
+	const changes: { [key: string]: boolean } = {};
+	for (const r of sec.rows) changes[r.key] = target;
+	applyLayerVisibility(changes);
+}
+
+// ---------------------------------------------------------------- visibility
+
+function toggleLayer(key: string) {
+	applyLayerVisibility({ [key]: !(layerVisibility[key] ?? true) });
+}
+
+function toggleAll() {
+	const showAll = !allLayersVisible();
+	const changes: { [key: string]: boolean } = {};
+	for (const row of allRows) changes[row.key] = showAll;
+	applyLayerVisibility(changes);
 }
 
 function handleBroadcastToggle() {
@@ -228,33 +362,146 @@ function handleFollowToggle() {
 	collaborationStore.toggleLayerFollowing();
 }
 
-function getLayerColor(layer: number, datatype: number): string {
-	// Use same color mapping as GDSParser for consistency
-	const hue = (layer * 137 + datatype * 53) % 360;
-	const saturation = 70;
-	const lightness = 60;
+// ---------------------------------------------------------------- styles and patterns
 
-	// Convert HSL to hex (same as GDSParser)
-	const h = hue / 360;
-	const s = saturation / 100;
-	const l = lightness / 100;
+const autoPatternMap = $derived(autoPatterns(Object.keys(styles)));
 
-	const hue2rgb = (p: number, q: number, t: number) => {
-		if (t < 0) t += 1;
-		if (t > 1) t -= 1;
-		if (t < 1 / 6) return p + (q - p) * 6 * t;
-		if (t < 1 / 2) return q;
-		if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
-		return p;
+function hex(n: number): string {
+	return `#${(n & 0xffffff).toString(16).padStart(6, "0")}`;
+}
+
+function patternOf(key: string, style: LayerStyle | undefined): string | null {
+	return style?.pattern ?? autoPatternMap.get(key) ?? null;
+}
+
+function patternName(id: string | null): string {
+	if (!id) return "none";
+	const p = registry?.getPattern(id);
+	return p ? `${p.name} (${id})` : id;
+}
+
+function rowTitle(row: Row): string {
+	const s = row.style;
+	const lines: string[] = [];
+	if (s?.name) lines.push(s.name);
+	lines.push(`Layer ${row.layer}/${row.datatype}`);
+	if (s?.group) lines.push(`Group: ${s.group}`);
+	if (s) {
+		lines.push(
+			s.frameColor !== s.fillColor
+				? `Fill ${hex(s.fillColor)}, frame ${hex(s.frameColor)}`
+				: `Color ${hex(s.fillColor)}`,
+		);
+		if (registry)
+			lines.push(`Pattern: ${patternName(patternOf(row.key, s))}${s.pattern ? "" : ", automatic"}`);
+		if (s.frameWidthPx) lines.push(`Frame width: ${s.frameWidthPx} px`);
+		if (s.fromFile && s.fileSource) lines.push(`From layer properties entry ${s.fileSource}`);
+	}
+	lines.push(`${row.polygonCount.toLocaleString()} polygons`);
+	lines.push("Click to show or hide");
+	return lines.join("\n");
+}
+
+let pickerKey = $state<string | null>(null);
+
+function openPicker(e: MouseEvent, key: string) {
+	e.stopPropagation();
+	pickerKey = pickerKey === key ? null : key;
+}
+
+function choosePattern(key: string, id: string | null) {
+	layerStore.setLayerPattern(key, id);
+	if (id && fillMode !== "pattern" && canPattern) layerStore.setFillMode("pattern");
+	pickerKey = null;
+}
+
+const pickerPatterns = $derived.by(() => {
+	if (!registry) return [];
+	const builtins = registry.listBuiltins().map((p) => ({ id: p.id, name: p.name }));
+	const customs = (properties?.customPatterns ?? []).map((p) => ({
+		id: p.id,
+		name: p.name ?? p.id,
+	}));
+	return [...builtins, ...customs];
+});
+
+/** Draw a pattern preview into a canvas (registry `renderPatternPreview`). */
+function patternPreview(
+	canvas: HTMLCanvasElement,
+	params: { id: string | null; color: string; frame: string; size: number },
+) {
+	const draw = (p: typeof params) => {
+		const dpr = window.devicePixelRatio || 1;
+		canvas.width = Math.round(p.size * dpr);
+		canvas.height = Math.round(p.size * dpr);
+		const ctx = canvas.getContext("2d");
+		if (!ctx || !registry || !p.id) return;
+		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		ctx.imageSmoothingEnabled = false;
+		try {
+			registry.renderPatternPreview(ctx, p.id, p.size, {
+				color: p.color,
+				background: "#111",
+				frameColor: p.frame,
+			});
+		} catch (error) {
+			console.warn("[layers] pattern preview failed:", error);
+		}
 	};
+	draw(params);
+	return { update: draw };
+}
 
-	const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-	const p = 2 * l - q;
-	const r = Math.round(hue2rgb(p, q, h + 1 / 3) * 255);
-	const g = Math.round(hue2rgb(p, q, h) * 255);
-	const b = Math.round(hue2rgb(p, q, h - 1 / 3) * 255);
+// ---------------------------------------------------------------- fill mode, load, reset
 
-	return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
+const FILL_MODES: { id: FillMode; label: string; title: string }[] = [
+	{ id: "solid", label: "Solid", title: "Filled polygons (O cycles the fill style)" },
+	{ id: "pattern", label: "Pattern", title: "Each layer's fill pattern with its frame" },
+	{ id: "outline", label: "Outline", title: "Polygon outlines only" },
+];
+
+function setFillMode(mode: FillMode) {
+	if (mode === "pattern" && !canPattern) return;
+	layerStore.setFillMode(mode);
+}
+
+let fileInput: HTMLInputElement | undefined = $state();
+
+async function onFilePicked(e: Event) {
+	const input = e.currentTarget as HTMLInputElement;
+	const file = input.files?.[0];
+	input.value = "";
+	if (file) await applyLypFile(file, file.name);
+}
+
+function summaryTitle(): string {
+	if (!properties) return "";
+	const lines = [
+		`Layer properties: ${properties.label}`,
+		`${properties.entryCount} entries, ${properties.matchedLayerCount} layers styled`,
+	];
+	if (properties.unused.length > 0) lines.push(`${properties.unused.length} entries not in this layout`);
+	if (properties.overlapCount > 0)
+		lines.push(`${properties.overlapCount} entries overlap an earlier entry (the first one is used)`);
+	if (properties.unknownFieldCount > 0)
+		lines.push(`${properties.unknownFieldCount} unknown fields ignored`);
+	for (const w of properties.warnings.slice(0, 12))
+		lines.push(`${w.line !== null ? `line ${w.line}: ` : ""}${w.message}`);
+	if (properties.warnings.length > 12) lines.push(`... ${properties.warnings.length - 12} more warnings`);
+	lines.push(`Applied ${properties.appliedAt}`);
+	return lines.join("\n");
+}
+
+function focusSibling(current: HTMLElement, delta: number) {
+	const panel = current.closest(".layer-list");
+	if (!panel) return;
+	const items = Array.from(panel.querySelectorAll<HTMLElement>(".layer-item"));
+	const i = items.indexOf(current);
+	items[i + delta]?.focus();
+}
+
+function testIdKey(key: string): string {
+	return key.replace(":", "-");
 }
 </script>
 
@@ -264,8 +511,9 @@ function getLayerColor(layer: number, datatype: number): string {
 		class="layer-panel"
 		class:collapsed={isCollapsed}
 		class:dragging={isDragging}
-		style="left: {panelPosition.x}px; top: {panelPosition.y}px; z-index: {$zIndex};"
+		style="left: {panelPosition.x}px; top: {panelPosition.y}px; z-index: {$zIndex}; width: {PANEL_WIDTH}px;"
 		onmousedown={() => panelZIndexStore.bringToFront("layers")}
+		data-testid="layer-panel"
 	>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
@@ -276,7 +524,7 @@ function getLayerColor(layer: number, datatype: number): string {
 			tabindex="0"
 			aria-expanded={!isCollapsed}
 		>
-			<h3>Layers ({statistics.layerStats.size})</h3>
+			<h3>Layers ({allRows.length})</h3>
 			<svg class="chevron-icon" class:rotated={isCollapsed} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 				<polyline points="6 9 12 15 18 9"></polyline>
 			</svg>
@@ -299,38 +547,172 @@ function getLayerColor(layer: number, datatype: number): string {
 				</div>
 			{/if}
 
-			<div class="bulk-actions">
-				<button
-					onclick={() => {
-						const showAll = !allLayersVisible();
-						gdsStore.setAllLayersVisibility(showAll);
-						if (showAll) layerStore.showAll(); else layerStore.hideAll();
-						onLayerVisibilityChange(getVisibilityFromGdsStore());
-					}}
-				>
-					{allLayersVisible() ? "Hide All" : "Show All"}
-				</button>
+			<div class="toolbar">
+				<input
+					class="search"
+					type="search"
+					placeholder="Search name or layer"
+					title="Filter by display name, group or layer number (1/0 or 1:0)"
+					value={searchInput}
+					oninput={(e) => onSearchInput(e.currentTarget.value)}
+					onkeydown={onSearchKey}
+					data-testid="layer-search"
+				/>
+				<div class="row-buttons">
+					<button onclick={toggleAll} title="Show or hide every layer">
+						{allLayersVisible() ? "Hide All" : "Show All"}
+					</button>
+					<div class="fill-modes" role="radiogroup" aria-label="Fill style" data-testid="layer-fill-mode">
+						{#each FILL_MODES as m (m.id)}
+							<button
+								class="fill-mode"
+								class:active={fillMode === m.id}
+								role="radio"
+								aria-checked={fillMode === m.id}
+								disabled={m.id === "pattern" && !canPattern}
+								title={m.id === "pattern" && !canPattern ? "Fill patterns need the WebGL2 renderer with pattern support" : m.title}
+								onclick={() => setFillMode(m.id)}
+								data-testid="layer-fill-{m.id}"
+							>{m.label}</button>
+						{/each}
+					</div>
+				</div>
+				<div class="row-buttons">
+					<button
+						onclick={() => fileInput?.click()}
+						title="Apply a KLayout layer properties file (.lyp): display names, colors, fill patterns, hidden layers"
+						data-testid="layer-load-lyp"
+					>Load layer properties...</button>
+					<button
+						onclick={resetLayerProperties}
+						title="Back to automatic colors and patterns, no names, all layers shown, solid fill"
+						data-testid="layer-reset"
+					>Reset</button>
+					<input
+						bind:this={fileInput}
+						type="file"
+						accept=".lyp"
+						class="hidden-input"
+						onchange={onFilePicked}
+						data-testid="layer-lyp-input"
+					/>
+				</div>
 			</div>
 
+			{#if properties}
+				<div class="summary" title={summaryTitle()} data-testid="layer-properties-summary">
+					<span class="summary-label">{properties.label}</span>
+					<span class="summary-counts">
+						{properties.matchedLayerCount} styled{#if properties.unused.length > 0} · {properties.unused.length} not in layout{/if}{#if properties.warnings.length > 0} · {properties.warnings.length} warnings{/if}
+					</span>
+				</div>
+			{/if}
+
 			<div class="layer-list">
-				{#each Array.from(statistics.layerStats.entries()).sort((a, b) => a[1].layer - b[1].layer) as [key, layerStat]}
-					<div
-						class="layer-item"
-						role="button"
-						tabindex="0"
-						onclick={() => toggleLayer(key)}
-						onkeydown={(e) => {
-							if (e.key === " " || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); toggleLayer(key); }
-							else if (e.key === "ArrowDown") { e.preventDefault(); e.stopPropagation(); (e.currentTarget.nextElementSibling as HTMLElement)?.focus(); }
-							else if (e.key === "ArrowUp") { e.preventDefault(); e.stopPropagation(); (e.currentTarget.previousElementSibling as HTMLElement)?.focus(); }
-						}}
-					>
-						<input type="checkbox" checked={layerVisibility[key] ?? true} tabindex="-1" onclick={(e) => e.stopPropagation()} onchange={() => toggleLayer(key)} />
-						<div class="layer-color" style="background-color: {getLayerColor(layerStat.layer, layerStat.datatype)}"></div>
-						<span class="layer-name">{layerStat.layer}:{layerStat.datatype}</span>
-						<span class="layer-count">{layerStat.polygonCount.toLocaleString()}</span>
-					</div>
+				{#each sections as sec (sec.id)}
+					{#if sec.title !== null}
+						{@const collapsed = collapsedSections.has(sec.id)}
+						<div class="section-header" data-testid="layer-section" data-section={sec.title}>
+							<input
+								type="checkbox"
+								checked={sectionAllVisible(sec)}
+								indeterminate={!sectionAllVisible(sec) && sec.rows.some((r) => layerVisibility[r.key] ?? true)}
+								title="Show or hide every layer in {sec.title}"
+								onchange={() => toggleSectionVisibility(sec)}
+							/>
+							<button class="section-title" onclick={() => toggleSection(sec.id)} title="{sec.title}: {sec.rows.length} layers (click to fold)">
+								<span class="fold">{collapsed ? "+" : "-"}</span>
+								<span class="section-name">{sec.title}</span>
+								<span class="section-count">{sec.rows.length}</span>
+							</button>
+						</div>
+					{/if}
+					{#if !collapsedSections.has(sec.id)}
+						{#each sec.rows as row (row.key)}
+							{@const style = row.style}
+							{@const pat = patternOf(row.key, style)}
+							<div
+								class="layer-item"
+								class:hidden-layer={!(layerVisibility[row.key] ?? true)}
+								role="button"
+								tabindex="0"
+								title={rowTitle(row)}
+								onclick={() => toggleLayer(row.key)}
+								onkeydown={(e) => {
+									if (e.key === " " || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); toggleLayer(row.key); }
+									else if (e.key === "ArrowDown") { e.preventDefault(); e.stopPropagation(); focusSibling(e.currentTarget, 1); }
+									else if (e.key === "ArrowUp") { e.preventDefault(); e.stopPropagation(); focusSibling(e.currentTarget, -1); }
+								}}
+								data-testid="layer-row-{testIdKey(row.key)}"
+								data-layer-key={row.key}
+							>
+								<input type="checkbox" checked={layerVisibility[row.key] ?? true} tabindex="-1" onclick={(e) => e.stopPropagation()} onchange={() => toggleLayer(row.key)} />
+								{#if registry && canPattern}
+									<button
+										class="swatch-button"
+										title="Fill pattern: {patternName(pat)}{style?.pattern ? '' : ', automatic'} (click to change)"
+										onclick={(e) => openPicker(e, row.key)}
+										data-testid="layer-pattern-{testIdKey(row.key)}"
+									>
+										{#if fillMode === "pattern" && pat}
+											<canvas
+												class="layer-color"
+												use:patternPreview={{ id: pat, color: hex(style?.fillColor ?? 0x888888), frame: hex(style?.frameColor ?? 0x888888), size: 14 }}
+											></canvas>
+										{:else}
+											<span class="layer-color" style="background-color: {hex(style?.fillColor ?? 0x888888)}; border-color: {hex(style?.frameColor ?? 0x666666)}"></span>
+										{/if}
+									</button>
+								{:else}
+									<span class="layer-color" style="background-color: {hex(style?.fillColor ?? 0x888888)}"></span>
+								{/if}
+								<span class="layer-label">
+									{#if style?.name}
+										<span class="layer-name" data-testid="layer-name">{style.name}</span>
+										<span class="layer-ld">{row.layer}/{row.datatype}</span>
+									{:else}
+										<span class="layer-name" data-testid="layer-name">{row.layer}/{row.datatype}</span>
+									{/if}
+								</span>
+								<span class="layer-count">{row.polygonCount.toLocaleString()}</span>
+							</div>
+							{#if pickerKey === row.key && registry}
+								<!-- svelte-ignore a11y_click_events_have_key_events -->
+								<div class="pattern-picker" onclick={(e) => e.stopPropagation()} data-testid="layer-pattern-picker">
+									<button class="pattern-choice auto" class:active={!style?.pattern} title="Automatic pattern" onclick={() => choosePattern(row.key, null)}>Auto</button>
+									{#each pickerPatterns as p (p.id)}
+										<button
+											class="pattern-choice"
+											class:active={style?.pattern === p.id}
+											title="{p.name} ({p.id})"
+											onclick={() => choosePattern(row.key, p.id)}
+											data-testid="pattern-choice-{p.id}"
+										>
+											<canvas use:patternPreview={{ id: p.id, color: hex(style?.fillColor ?? 0x888888), frame: hex(style?.frameColor ?? 0x888888), size: 18 }}></canvas>
+										</button>
+									{/each}
+								</div>
+							{/if}
+						{/each}
+					{/if}
 				{/each}
+
+				{#if unusedEntries.length > 0}
+					<div class="section-header unused-header" title="Entries in the layer properties file with no matching layer in this layout">
+						<span class="section-name">Not in layout</span>
+						<span class="section-count">{unusedEntries.length}</span>
+					</div>
+					{#each unusedEntries as u (u.index)}
+						<div
+							class="unused-item"
+							title="{u.name ?? u.source}\nSource {u.source}{u.group ? `\nGroup: ${u.group}` : ''}{u.line !== null ? `\nLine ${u.line}` : ''}\n{u.reason}"
+							data-testid="layer-unused-row"
+						>
+							<span class="layer-name">{u.name ?? u.source}</span>
+							<span class="layer-ld">{u.source}</span>
+						</div>
+					{/each}
+				{/if}
 			</div>
 		{/if}
 	</div>
@@ -339,7 +721,6 @@ function getLayerColor(layer: number, datatype: number): string {
 <style>
 	.layer-panel {
 		position: fixed;
-		width: 280px;
 		max-height: 80vh;
 		background: rgba(0, 0, 0, 0.9);
 		color: #ccc;
@@ -402,51 +783,182 @@ function getLayerColor(layer: number, datatype: number): string {
 	.toggle-label { font-size: 11px; color: #aaa; }
 	.sync-toggle:hover .toggle-label { color: #ddd; }
 
-	.bulk-actions { padding: 8px 12px; border-bottom: 1px solid #333; }
+	.toolbar {
+		padding: 6px 8px;
+		border-bottom: 1px solid #333;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
 
-	.bulk-actions button {
+	.search {
 		width: 100%;
-		padding: 4px 8px;
+		box-sizing: border-box;
+		padding: 3px 6px;
+		background: #1a1a1a;
+		color: #ddd;
+		border: 1px solid #444;
+		border-radius: 0;
+		font-family: monospace;
+		font-size: 11px;
+		user-select: text;
+	}
+	.search:focus { outline: none; border-color: #4a9eff; }
+
+	.row-buttons { display: flex; gap: 4px; }
+
+	.toolbar button {
+		padding: 3px 6px;
 		background: #333;
 		color: #ccc;
 		border: 1px solid #555;
 		border-radius: 0;
 		cursor: pointer;
 		font-size: 11px;
+		font-family: monospace;
+		white-space: nowrap;
 	}
+	.row-buttons > button { flex: 1; }
+	.toolbar button:hover:not(:disabled) { background: #444; border-color: #666; }
+	.toolbar button:disabled { opacity: 0.4; cursor: default; }
 
-	.bulk-actions button:hover { background: #444; border-color: #666; }
+	.fill-modes { display: flex; flex: 2; }
+	.fill-modes .fill-mode { flex: 1; padding: 3px 2px; }
+	.fill-modes .fill-mode + .fill-mode { border-left: none; }
+	.fill-modes .fill-mode.active { background: #24476e; border-color: #4a9eff; color: #fff; }
+
+	.hidden-input { display: none; }
+
+	.summary {
+		padding: 4px 10px;
+		border-bottom: 1px solid #333;
+		display: flex;
+		justify-content: space-between;
+		gap: 8px;
+		font-size: 11px;
+		color: #888;
+		cursor: help;
+	}
+	.summary-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #aaa; }
+	.summary-counts { white-space: nowrap; }
 
 	.layer-list {
 		overflow-y: auto;
 		-webkit-overflow-scrolling: touch;
 		overscroll-behavior: contain;
-		padding: 8px;
+		padding: 4px 8px 8px;
 		flex: 1;
 	}
+
+	.section-header {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		margin-top: 6px;
+		padding: 3px 4px;
+		border-bottom: 1px solid #333;
+		color: #ddd;
+	}
+
+	.section-title {
+		flex: 1;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		background: none;
+		border: none;
+		border-radius: 0;
+		padding: 0;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+		text-align: left;
+		min-width: 0;
+	}
+	.fold { width: 10px; color: #888; }
+	.section-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: bold; }
+	.section-count { color: #777; font-size: 11px; }
+	.unused-header { color: #888; }
 
 	.layer-item {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		padding: 4px;
-		margin: 2px 0;
+		gap: 6px;
+		padding: 3px 4px;
+		margin: 1px 0;
 		border-radius: 0;
 		cursor: pointer;
 	}
 
 	.layer-item:hover { background: rgba(255, 255, 255, 0.05); }
+	.layer-item:focus-visible { outline: 1px solid #4a9eff; outline-offset: -1px; }
+	.layer-item.hidden-layer .layer-name { color: #666; }
+
+	.swatch-button {
+		padding: 0;
+		margin: 0;
+		background: none;
+		border: none;
+		border-radius: 0;
+		cursor: pointer;
+		display: flex;
+		flex-shrink: 0;
+	}
 
 	.layer-color {
-		width: 16px;
-		height: 16px;
+		display: block;
+		width: 14px;
+		height: 14px;
+		box-sizing: border-box;
 		border-radius: 0;
 		border: 1px solid #666;
 		flex-shrink: 0;
 	}
 
-	.layer-name { flex: 1; color: #aaa; }
-	.layer-count { color: #0f0; font-size: 11px; }
-	input[type="checkbox"] { cursor: pointer; }
-</style>
+	.layer-label {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		align-items: baseline;
+		gap: 6px;
+	}
+	.layer-name { color: #ccc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+	.layer-ld { color: #777; font-size: 10px; white-space: nowrap; flex-shrink: 0; }
+	.layer-count { color: #0f0; font-size: 11px; flex-shrink: 0; }
+	input[type="checkbox"] { cursor: pointer; margin: 0; }
 
+	.pattern-picker {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, 22px);
+		gap: 2px;
+		padding: 4px;
+		margin: 2px 0 4px 20px;
+		background: #151515;
+		border: 1px solid #444;
+	}
+	.pattern-choice {
+		width: 22px;
+		height: 22px;
+		padding: 1px;
+		background: #222;
+		border: 1px solid #333;
+		border-radius: 0;
+		cursor: pointer;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.pattern-choice canvas { width: 18px; height: 18px; display: block; }
+	.pattern-choice.active { border-color: #4a9eff; }
+	.pattern-choice.auto { grid-column: span 2; width: auto; color: #aaa; font-size: 10px; font-family: monospace; }
+
+	.unused-item {
+		display: flex;
+		align-items: baseline;
+		gap: 6px;
+		padding: 2px 4px 2px 24px;
+		color: #666;
+		cursor: help;
+	}
+	.unused-item .layer-name { color: #666; flex: 1; }
+</style>

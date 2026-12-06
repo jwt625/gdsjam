@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-properties>
+ <properties>
+  <fill-color>red</fill-color>
+  <frame-color>#12345</frame-color>
+  <dither-pattern>stripes</dither-pattern>
+  <visible>maybe</visible>
+  <width>-3</width>
+  <colour>#ffffff</colour>
+  <name>Bad fields</name>
+  <source>1/0@1</source>
+ </properties>
+ <properties>
+  <dither-pattern>C7</dither-pattern>
+  <frobnicate/>
+  <name>Missing custom pattern</name>
+  <source>2/0@1</source>
+ </properties>
+ <custom-dither-pattern>
+  <pattern>
+   <line>*.x</line>
+  </pattern>
+  <order>1</order>
+  <name>bad characters</name>
+ </custom-dither-pattern>
+ <custom-dither-pattern>
+  <pattern>
+   <line>**</line>
+   <line>*</line>
+  </pattern>
+  <order>2</order>
+ </custom-dither-pattern>
+</layer-properties>

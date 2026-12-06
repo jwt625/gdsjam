@@ -167,7 +167,7 @@ function fileTitle(file: FileTreeFile): string {
 			type="button"
 			class="tool-button"
 			onclick={handleOpenFolder}
-			title="Open a local folder and list its .gds, .gds.gz, .dxf and .lvs.json files"
+			title="Open a local folder and list its .gds, .gds.gz, .dxf, .lvs.json and .lyp files"
 			data-testid="side-panel-open-folder"
 		>
 			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">

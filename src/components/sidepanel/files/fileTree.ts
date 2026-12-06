@@ -4,12 +4,12 @@
  */
 
 /** Files shown in the tree. */
-export const SUPPORTED_FILE_PATTERN = /\.(gds|gdsii|gds\.gz|gdsii\.gz|dxf|lvs\.json)$/i;
+export const SUPPORTED_FILE_PATTERN = /\.(gds|gdsii|gds\.gz|gdsii\.gz|dxf|lvs\.json|lyp)$/i;
 
 /** Directories never listed. */
 const SKIPPED_DIRECTORY_NAMES = new Set(["node_modules", "__pycache__"]);
 
-export type FileKind = "gds" | "gds-gz" | "dxf" | "lvs";
+export type FileKind = "gds" | "gds-gz" | "dxf" | "lvs" | "lyp";
 
 export interface FileTreeFile {
 	kind: "file";
@@ -44,6 +44,7 @@ export function isSkippedDirectoryName(name: string): boolean {
 export function fileKindOf(name: string): FileKind {
 	const lower = name.toLowerCase();
 	if (lower.endsWith(".lvs.json")) return "lvs";
+	if (lower.endsWith(".lyp")) return "lyp";
 	if (lower.endsWith(".dxf")) return "dxf";
 	if (lower.endsWith(".gz")) return "gds-gz";
 	return "gds";

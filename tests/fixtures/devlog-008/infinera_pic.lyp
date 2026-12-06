@@ -1,0 +1,317 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-properties>
+ <properties>
+  <expanded>true</expanded>
+  <valid>true</valid>
+  <visible>true</visible>
+  <name>Optical</name>
+  <source>*/*@*</source>
+  <group-members>
+   <frame-color>#6d6554</frame-color>
+   <fill-color>#6d6554</fill-color>
+   <dither-pattern>I0</dither-pattern>
+   <valid>true</valid>
+   <visible>true</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>WG - waveguide core</name>
+   <source>1/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#5a5db1</frame-color>
+   <fill-color>#5a5db1</fill-color>
+   <dither-pattern>I5</dither-pattern>
+   <valid>true</valid>
+   <visible>true</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>DEEP_ETCH - deep-etch trench beside waveguides</name>
+   <source>3/6@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#a04d3e</frame-color>
+   <fill-color>#a04d3e</fill-color>
+   <dither-pattern>I9</dither-pattern>
+   <valid>true</valid>
+   <visible>true</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>SLAB90 - partial-etch slab (modulator lanes)</name>
+   <source>3/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#486e62</frame-color>
+   <fill-color>#486e62</fill-color>
+   <dither-pattern>I40</dither-pattern>
+   <valid>true</valid>
+   <visible>true</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>SSC - spot-size converter and facet band</name>
+   <source>86/0@1</source>
+  </group-members>
+ </properties>
+ <properties>
+  <expanded>true</expanded>
+  <valid>true</valid>
+  <visible>true</visible>
+  <name>Active and doping</name>
+  <source>*/*@*</source>
+  <group-members>
+   <frame-color>#6a767a</frame-color>
+   <fill-color>#6a767a</fill-color>
+   <dither-pattern>I25</dither-pattern>
+   <valid>true</valid>
+   <visible>true</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>IIIV - InP coupon (laser gain, SOA, LO gain, wavelength locker)</name>
+   <source>80/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#996e66</frame-color>
+   <fill-color>#996e66</fill-color>
+   <dither-pattern>I14</dither-pattern>
+   <valid>true</valid>
+   <visible>true</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>PD_ABS - photodetector absorber mesa</name>
+   <source>81/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#be6012</frame-color>
+   <fill-color>#be6012</fill-color>
+   <dither-pattern>I2</dither-pattern>
+   <valid>true</valid>
+   <visible>true</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>N - n doping (modulator and tuner sections)</name>
+   <source>20/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#be6012</frame-color>
+   <fill-color>#be6012</fill-color>
+   <dither-pattern>I3</dither-pattern>
+   <valid>true</valid>
+   <visible>true</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>P - p doping (modulator and tuner sections)</name>
+   <source>21/0@1</source>
+  </group-members>
+ </properties>
+ <properties>
+  <expanded>true</expanded>
+  <valid>true</valid>
+  <visible>true</visible>
+  <name>Metal and via</name>
+  <source>*/*@*</source>
+  <group-members>
+   <frame-color>#55687a</frame-color>
+   <fill-color>#55687a</fill-color>
+   <dither-pattern>I43</dither-pattern>
+   <valid>true</valid>
+   <visible>true</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>HEATER - resistive heater</name>
+   <source>47/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#d0dda8</frame-color>
+   <fill-color>#d0dda8</fill-color>
+   <dither-pattern>I12</dither-pattern>
+   <valid>true</valid>
+   <visible>true</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>VIAC - contact, device to M1</name>
+   <source>40/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#967846</frame-color>
+   <fill-color>#967846</fill-color>
+   <dither-pattern>I8</dither-pattern>
+   <valid>true</valid>
+   <visible>true</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>M1 - first metal (device electrodes)</name>
+   <source>41/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#d0dda8</frame-color>
+   <fill-color>#d0dda8</fill-color>
+   <dither-pattern>I13</dither-pattern>
+   <valid>true</valid>
+   <visible>true</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>VIA1 - via, heater or M1 to M2</name>
+   <source>44/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#f3ad77</frame-color>
+   <fill-color>#f3ad77</fill-color>
+   <dither-pattern>I4</dither-pattern>
+   <valid>true</valid>
+   <visible>true</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>M2 - second metal (interconnect traces)</name>
+   <source>45/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#d0dda8</frame-color>
+   <fill-color>#d0dda8</fill-color>
+   <dither-pattern>I27</dither-pattern>
+   <valid>true</valid>
+   <visible>true</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>VIA2 - via, M2 to M3</name>
+   <source>43/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#b58734</frame-color>
+   <fill-color>#b58734</fill-color>
+   <dither-pattern>I23</dither-pattern>
+   <valid>true</valid>
+   <visible>true</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>M3 - top gold metal (pads, RF lines, gold fields)</name>
+   <source>49/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#ffefa6</frame-color>
+   <fill-color>#ffefa6</fill-color>
+   <dither-pattern>I1</dither-pattern>
+   <valid>true</valid>
+   <visible>true</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>PADOPEN - pad passivation opening</name>
+   <source>46/0@1</source>
+  </group-members>
+ </properties>
+ <properties>
+  <expanded>true</expanded>
+  <valid>true</valid>
+  <visible>true</visible>
+  <name>Die and markers</name>
+  <source>*/*@*</source>
+  <group-members>
+   <frame-color>#817f59</frame-color>
+   <fill-color>#817f59</fill-color>
+   <dither-pattern>I1</dither-pattern>
+   <valid>true</valid>
+   <visible>true</visible>
+   <transparent>false</transparent>
+   <width>2</width>
+   <name>DIE - die outline</name>
+   <source>64/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#76633f</frame-color>
+   <fill-color>#76633f</fill-color>
+   <dither-pattern>I33</dither-pattern>
+   <valid>true</valid>
+   <visible>true</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>ISO_TRENCH - isolation trench rings</name>
+   <source>82/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#855e28</frame-color>
+   <fill-color>#855e28</fill-color>
+   <dither-pattern>I0</dither-pattern>
+   <valid>true</valid>
+   <visible>true</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>TEXT - labels and die id</name>
+   <source>66/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#a2cca5</frame-color>
+   <fill-color>#a2cca5</fill-color>
+   <dither-pattern>I37</dither-pattern>
+   <valid>true</valid>
+   <visible>true</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>TEST_STRIP - resistor test strip (identity assumed)</name>
+   <source>89/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#5b648c</frame-color>
+   <fill-color>#5b648c</fill-color>
+   <dither-pattern>I0</dither-pattern>
+   <valid>true</valid>
+   <visible>false</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>DUMMY_FILL - dummy fill dots</name>
+   <source>83/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#c8c8c8</frame-color>
+   <fill-color>#c8c8c8</fill-color>
+   <dither-pattern>I1</dither-pattern>
+   <valid>true</valid>
+   <visible>false</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>FILL_EXCL - fill keep-out</name>
+   <source>84/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#b4a4a8</frame-color>
+   <fill-color>#b4a4a8</fill-color>
+   <dither-pattern>I45</dither-pattern>
+   <valid>true</valid>
+   <visible>false</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>WINDOW - die margin and bare-field windows (identity assumed)</name>
+   <source>85/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#3f63b0</frame-color>
+   <fill-color>#3f63b0</fill-color>
+   <dither-pattern>I35</dither-pattern>
+   <valid>true</valid>
+   <visible>false</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>MARK_BAND - band behind right-edge mark columns (identity assumed)</name>
+   <source>87/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#616a73</frame-color>
+   <fill-color>#616a73</fill-color>
+   <dither-pattern>I36</dither-pattern>
+   <valid>true</valid>
+   <visible>false</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>TEST_WINDOW - test-structure windows (identity assumed)</name>
+   <source>88/0@1</source>
+  </group-members>
+  <group-members>
+   <frame-color>#ffffff</frame-color>
+   <fill-color>#ffffff</fill-color>
+   <dither-pattern>I1</dither-pattern>
+   <valid>true</valid>
+   <visible>false</visible>
+   <transparent>false</transparent>
+   <width>1</width>
+   <name>NET_LABEL - net name texts</name>
+   <source>90/0@1</source>
+  </group-members>
+ </properties>
+</layer-properties>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-properties-tabs>
+ <layer-properties>
+  <properties>
+   <name>Tab one layer</name>
+   <source>1/0@1</source>
+  </properties>
+  <name>First</name>
+ </layer-properties>
+ <layer-properties>
+  <properties>
+   <name>Tab two layer</name>
+   <source>2/0@1</source>
+  </properties>
+  <name>Second</name>
+ </layer-properties>
+</layer-properties-tabs>
