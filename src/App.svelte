@@ -569,9 +569,9 @@ onDestroy(() => {
 		{#if !$gdsStore.document && !$gdsStore.isLoading}
 			{#if embedMode}
 				<div class="upload-overlay">
-					<div class="text-gray-200 max-w-2xl">
-						<h2 class="text-xl font-semibold mb-2">GDSJam Embed</h2>
-						<p class="text-sm text-gray-400">
+					<div class="embed-empty">
+						<h2 class="embed-empty-title">GDSJam Embed</h2>
+						<p class="footer-text">
 							No file loaded. Provide a URL with <code>?embed=true&amp;url=...</code> or send a
 							postMessage <code>loadFile</code> command from the parent page.
 						</p>
@@ -620,10 +620,10 @@ onDestroy(() => {
 	{#if !fullscreenMode}
 		{#if !embedMode}
 			<div class="controls-info">
-				<p class="text-sm text-gray-400 keyboard-shortcuts">
+				<p class="footer-text keyboard-shortcuts">
 					Controls: Ctrl/Cmd+O to open file | Mouse wheel to zoom | Middle mouse or Space+Drag to pan | Arrow keys to move | Enter to zoom in | Shift+Enter to zoom out | F to fit view (hold for fullscreen) | Esc to exit fullscreen | G to toggle grid | O to toggle fill/outline | P to toggle info panel | L to toggle layer panel | M to toggle minimap | C to add comment (double-tap for comment panel, hold to toggle visibility) | H for help | Touch: One finger to pan, two fingers to zoom
 				</p>
-				<p class="text-sm text-gray-400 footer-note">
+				<p class="footer-text footer-note">
 					When not using sessions, this webapp is client-side only - your GDS file is not uploaded anywhere. Created by <a href="https://outside5sigma.com/" target="_blank" rel="noopener noreferrer" class="creator-link">Wentao Jiang</a>. Read or Contribute to source code on <a href="https://github.com/jwt625/gdsjam" target="_blank" rel="noopener noreferrer" class="creator-link">GitHub</a>.
 					{#if BUILD_INFO.releaseUrl}
 						<a href={BUILD_INFO.releaseUrl} target="_blank" rel="noopener noreferrer" class="creator-link">GDSJam {BUILD_INFO.version}</a>
@@ -649,6 +649,27 @@ onDestroy(() => {
 		flex: 1;
 		overflow: hidden;
 		position: relative;
+	}
+
+	/* Formerly Tailwind text-sm text-gray-400 (v4 values) */
+	.footer-text {
+		font-size: 0.875rem;
+		line-height: calc(1.25 / 0.875);
+		color: oklch(70.7% 0.022 261.325);
+	}
+
+	/* Formerly Tailwind text-gray-200 max-w-2xl */
+	.embed-empty {
+		max-width: 42rem;
+		color: oklch(92.8% 0.006 264.531);
+	}
+
+	/* Formerly Tailwind text-xl font-semibold mb-2 */
+	.embed-empty-title {
+		font-size: 1.25rem;
+		line-height: calc(1.75 / 1.25);
+		font-weight: 600;
+		margin-bottom: 0.5rem;
 	}
 
 	.upload-overlay {
