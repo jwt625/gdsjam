@@ -190,6 +190,7 @@ Worktrees live next to the main checkout in `PlayGround/20251117_GDSJam/gdsjam-<
 | W16 | False partial-render notice for degenerate polygons; e2e timeouts sized for WebGL2 | `feature/devlog-008-diagnostics` / `gdsjam-diagnostics` (port 48261) | DevLog-008-14 | none | 4 |
 | W17 | Minimap dockable to the bottom right (corner, or bottom of the docked layer column) | `feature/devlog-008-minimap-dock` / `gdsjam-minimap-dock` (port 48271) | DevLog-008-15 | W14 | 4 |
 | W18 | Movable three-dot menu button (drag within the viewer, persisted) | `feature/devlog-008-fab-drag` / `gdsjam-fab-drag` (port 48281) | DevLog-008-16 | W17 store at integration | 4 |
+| W19 | Page freeze after clicking some hierarchy rows (e.g. terminator), possibly delayed: reproduce, profile, root-cause fix | `feature/devlog-008-freeze` / `gdsjam-freeze` (port 48291) | DevLog-008-17 | none | 4 |
 
 ### Waves
 
@@ -424,3 +425,4 @@ An agent that needs a change in a file it does not own records the request in it
   - The layout pane width with the LVS view open and the layer panel docked (about 580 px at 1440) is fine (closed).
   - The "Layout is partially rendered" notice on Infinera is a bug, not a W8 deferral: trigger is `binaryReader.finishShapeElement` dropping a BOUNDARY with fewer than 3 unique points and reporting it as malformed, which `buildRenderDiagnostics` turns into `partial-malformed`. A zero-area polygon draws nothing, so nothing is missing. W16 fixes it (informational count, no banner) and removes the Pixi-era budget/depth statuses.
   - Fix the e2e timeouts (W16), make the minimap dockable to the bottom right (W17), make the menu button draggable (W18). Release only on the user's go-ahead.
+- 2026-12-05, user report: clicking some hierarchy elements (e.g. the terminator) freezes the page, sometimes after a delay. W19 debugs it; the user asked for it as the next bugfix and deployment (deploy authorized for this fix). W18 (movable menu button) merged on the trunk `af52c88`. Added to W17 scope: the docked layer column gets the same resize splitter as the other docked panes, and the corner-docked minimap a resize grip (user: UI elements must be consistent).
