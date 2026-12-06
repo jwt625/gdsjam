@@ -58,7 +58,7 @@ describe("C1 paths", () => {
 		const source = b.build();
 		const scene = prepareScene(source);
 		expect(cellSegments(scene, top)).toEqual(["a", "dup@1", "@2", "dup@3", "arr"]);
-		expect(parsePath("/arr[2,1]")).toEqual([{ base: "arr", element: [2, 1] }]);
+		expect(parsePath("/arr[2,1]")).toEqual([{ name: "arr", col: 2, row: 1 }]);
 		expect(parsePath("")).toEqual([]);
 		const element = resolvePath(scene, top, "/arr[2,1]");
 		expect(element?.level).toBe(1);

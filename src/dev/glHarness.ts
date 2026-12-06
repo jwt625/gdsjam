@@ -249,9 +249,13 @@ async function measure(frames: number, step: (index: number) => void): Promise<F
 }
 
 /**
- * Exact test (BigInt) whether pixel i's center lies on an edge of any oracle
- * polygon; uses the reference rasterizer's sample positions.
+ * Vulkan's minimum sub-pixel precision is 4 bits (1/16 px); SwiftShader uses
+ * it, Metal/D3D use 8. A pixel center closer than this to a polygon edge can
+ * legitimately rasterize either way, so it is a boundary tie, not a gap.
  */
+const SUBPIXEL_TIE_PX = 1 / 16;
+
+/** Pixel i's center lies within SUBPIXEL_TIE_PX of an edge of an oracle polygon. */
 function centerOnEdge(
 	polygons: readonly { points: readonly { x: number; y: number }[] }[],
 	crop: BoundingBox,
@@ -261,24 +265,22 @@ function centerOnEdge(
 ): boolean {
 	const column = i % width;
 	const row = Math.floor(i / width);
-	const xd = BigInt(2 * width);
-	const yd = BigInt(2 * height);
-	const px = BigInt(crop.minX) * xd + BigInt(2 * column + 1) * BigInt(crop.maxX - crop.minX);
-	const py = BigInt(crop.maxY) * yd - BigInt(2 * row + 1) * BigInt(crop.maxY - crop.minY);
+	const pixel = (crop.maxX - crop.minX) / width;
+	const px = crop.minX + (column + 0.5) * pixel;
+	const py = crop.maxY - (row + 0.5) * ((crop.maxY - crop.minY) / height);
+	const tolerance = SUBPIXEL_TIE_PX * pixel;
 	for (const polygon of polygons) {
 		const n = polygon.points.length;
 		for (let k = 0; k < n; k++) {
 			const a = polygon.points[k] as { x: number; y: number };
 			const b = polygon.points[(k + 1) % n] as { x: number; y: number };
-			const ax = BigInt(a.x) * xd;
-			const ay = BigInt(a.y) * yd;
-			const bx = BigInt(b.x) * xd;
-			const by = BigInt(b.y) * yd;
-			if (px < (ax < bx ? ax : bx) || px > (ax < bx ? bx : ax)) continue;
-			if (py < (ay < by ? ay : by) || py > (ay < by ? by : ay)) continue;
-			// Cross product in scaled coordinates (x scaled by xd, y by yd).
-			const cross = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
-			if (cross === 0n) return true;
+			const dx = b.x - a.x;
+			const dy = b.y - a.y;
+			const len2 = dx * dx + dy * dy;
+			const t = len2 > 0 ? Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / len2)) : 0;
+			const ex = a.x + t * dx - px;
+			const ey = a.y + t * dy - py;
+			if (ex * ex + ey * ey <= tolerance * tolerance) return true;
 		}
 	}
 	return false;
@@ -384,6 +386,8 @@ const api = {
 		);
 	},
 	noGapCheck,
+	readback: (crop: BoundingBox, width: number, height: number, samples = 0) =>
+		Array.from(renderer.readbackRegion(crop, width, height, { samples })),
 	measure: async (mode: "static" | "pan" | "zoom", frames = 60) => {
 		const w = renderer.getScreenDimensions();
 		if (mode === "static") return measure(frames, () => renderer.requestRender());

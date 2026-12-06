@@ -10,34 +10,44 @@
  *   addresses the whole array.
  * - Names are percent-encoded in segments: `%` `/` `[` `]` `@` become `%25`
  *   `%2F` `%5B` `%5D` `%40` (C1 amendment 2026-12-05); nothing else is
- *   escaped. Segments are kept encoded internally, so lookup needs no decode.
- *   Must match W1's `src/lib/geometry/instancePath.ts` (replace this module
- *   with it at the Wave 1 merge).
+ *   escaped.
+ * - Encoding, decoding and parsing are W1's `src/lib/geometry/instancePath.ts`
+ *   functions; segment formatting and reference lookup apply W1's rules to a
+ *   RenderSource (which may be synthetic), and tests/gl cross-checks the
+ *   strings against W1's `formatSegment` on the Infinera store.
  */
 
+import {
+	decodeInstanceName,
+	encodeInstanceName,
+	type ParsedSegment,
+	parseInstancePath,
+} from "../geometry/instancePath";
 import type { PreparedScene } from "./prepareScene";
 import { REF_KIND_AREF, type RenderCell, type RenderReferences } from "./renderSource";
 import { composeChildFrame, FRAME_STRIDE, transformBBox } from "./traversal";
 
-/** C1 percent-encoding of an instance name for use in a segment. */
-export function encodeInstanceName(name: string): string {
-	return name.replace(
-		/[%/[\]@]/g,
-		(c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`,
-	);
-}
-
-/** Inverse of `encodeInstanceName`: decodes exactly the five C1 escapes. */
-export function decodeInstanceName(text: string): string {
-	return text.replace(/%(25|2F|5B|5D|40)/gi, (_, hex: string) =>
-		String.fromCharCode(Number.parseInt(hex, 16)),
-	);
-}
+export { decodeInstanceName, encodeInstanceName };
 
 const segmentCache = new WeakMap<PreparedScene, Map<number, string[]>>();
-const lookupCache = new WeakMap<PreparedScene, Map<number, Map<string, number>>>();
 
-/** Segment strings (without array suffix) of every reference of a cell. */
+/** Usable instance name of reference r (W1 `referenceName` rule: empty = unnamed). */
+function referenceName(
+	scene: PreparedScene,
+	refs: RenderReferences,
+	r: number,
+): string | undefined {
+	const index = refs.nameIndex[r] as number;
+	if (index < 0) return undefined;
+	const name = scene.source.strings[index] as string;
+	return name === "" ? undefined : name;
+}
+
+/**
+ * Segment strings (without array suffix) of every reference of a cell. Same
+ * rule as W1's `formatSegment` (duplicates counted by string-table index),
+ * cross-checked against it on the Infinera store in tests/gl.
+ */
 export function cellSegments(scene: PreparedScene, cellId: number): string[] {
 	let byCell = segmentCache.get(scene);
 	if (!byCell) {
@@ -47,77 +57,59 @@ export function cellSegments(scene: PreparedScene, cellId: number): string[] {
 	const cached = byCell.get(cellId);
 	if (cached) return cached;
 	const refs = (scene.source.cells[cellId] as RenderCell).refs;
-	const strings = scene.source.strings;
-	const nameCount = new Map<string, number>();
+	const counts = new Map<number, number>();
 	for (let r = 0; r < refs.count; r++) {
-		const nameIndex = refs.nameIndex[r] as number;
-		const name = nameIndex < 0 ? "" : (strings[nameIndex] as string);
-		if (name === "") continue;
-		nameCount.set(name, (nameCount.get(name) ?? 0) + 1);
+		const index = refs.nameIndex[r] as number;
+		if (index >= 0) counts.set(index, (counts.get(index) ?? 0) + 1);
 	}
 	const segments: string[] = [];
 	for (let r = 0; r < refs.count; r++) {
-		const nameIndex = refs.nameIndex[r] as number;
 		const ordinal = refs.ordinal[r] as number;
-		const name = nameIndex < 0 ? "" : (strings[nameIndex] as string);
-		if (name === "") {
+		const name = referenceName(scene, refs, r);
+		if (name === undefined) {
 			segments.push(`@${ordinal}`);
 			continue;
 		}
 		const encoded = encodeInstanceName(name);
-		segments.push((nameCount.get(name) ?? 0) > 1 ? `${encoded}@${ordinal}` : encoded);
+		segments.push(
+			(counts.get(refs.nameIndex[r] as number) ?? 0) === 1 ? encoded : `${encoded}@${ordinal}`,
+		);
 	}
 	byCell.set(cellId, segments);
 	return segments;
 }
 
-export function referenceIndexForSegment(
+/** Reference index for a parsed C1 segment (W1 `findReference` semantics); -1 when absent or ambiguous. */
+export function referenceIndexForParsed(
 	scene: PreparedScene,
 	cellId: number,
-	segment: string,
+	segment: ParsedSegment,
 ): number {
-	let byCell = lookupCache.get(scene);
-	if (!byCell) {
-		byCell = new Map();
-		lookupCache.set(scene, byCell);
-	}
-	let lookup = byCell.get(cellId);
-	if (!lookup) {
-		lookup = new Map();
-		const segments = cellSegments(scene, cellId);
-		for (let r = 0; r < segments.length; r++) lookup.set(segments[r] as string, r);
-		// Also accept the explicit ordinal forms for named references.
-		const refs = (scene.source.cells[cellId] as RenderCell).refs;
-		for (let r = 0; r < refs.count; r++) {
-			const ordinalKey = `@${refs.ordinal[r] as number}`;
-			if (!lookup.has(ordinalKey)) lookup.set(ordinalKey, r);
+	const refs = (scene.source.cells[cellId] as RenderCell).refs;
+	if (segment.ordinal !== undefined) {
+		let index = -1;
+		if (segment.ordinal < refs.count && refs.ordinal[segment.ordinal] === segment.ordinal) {
+			index = segment.ordinal;
+		} else {
+			for (let r = 0; r < refs.count; r++) if (refs.ordinal[r] === segment.ordinal) index = r;
 		}
-		byCell.set(cellId, lookup);
+		if (index < 0) return -1;
+		if (segment.name !== undefined && referenceName(scene, refs, index) !== segment.name) return -1;
+		return index;
 	}
-	return lookup.get(segment) ?? -1;
+	let found = -1;
+	for (let r = 0; r < refs.count; r++) {
+		if (referenceName(scene, refs, r) === segment.name) {
+			if (found >= 0) return -1;
+			found = r;
+		}
+	}
+	return found;
 }
 
-export interface ParsedSegment {
-	/** Segment without the array suffix, still percent-encoded. */
-	base: string;
-	element?: [number, number];
-}
-
-const SUFFIX = /^(.*)\[(\d+),(\d+)\]$/;
-
-export function parsePath(path: string): ParsedSegment[] {
-	// No trimming: spaces are legal in instance names (same as W1's parser).
-	const trimmed = path;
-	if (trimmed === "" || trimmed === "/") return [];
-	const body = trimmed.startsWith("/") ? trimmed.slice(1) : trimmed;
-	return body.split("/").map((segment) => {
-		const match = SUFFIX.exec(segment);
-		if (!match) return { base: segment };
-		return {
-			base: match[1] as string,
-			element: [Number(match[2]), Number(match[3])] as [number, number],
-		};
-	});
+/** Parse a C1 path with W1's parser; null when malformed. "" and "/" are the root. */
+export function parsePath(path: string): ParsedSegment[] | null {
+	return parseInstancePath(path);
 }
 
 export function formatSegment(
@@ -151,18 +143,23 @@ export function resolvePath(
 	path: string,
 ): ResolvedOccurrence | null {
 	const segments = parsePath(path);
+	if (!segments) return null;
 	let cellId = rootCellId;
 	let frame = identityFrame();
 	for (let s = 0; s < segments.length; s++) {
 		const segment = segments[s] as ParsedSegment;
-		const r = referenceIndexForSegment(scene, cellId, segment.base);
+		const r = referenceIndexForParsed(scene, cellId, segment);
 		if (r < 0) return null;
 		if ((scene.skipRef[cellId] as Uint8Array)[r]) return null;
 		const refs: RenderReferences = (scene.source.cells[cellId] as RenderCell).refs;
 		const child = refs.child[r] as number;
 		const isArray = refs.kind[r] === REF_KIND_AREF;
 		const next = new Float64Array(FRAME_STRIDE);
-		if (isArray && !segment.element) {
+		const element =
+			segment.col !== undefined && segment.row !== undefined
+				? ([segment.col, segment.row] as [number, number])
+				: null;
+		if (isArray && !element) {
 			if (s !== segments.length - 1) return null;
 			composeChildFrame(frame, 0, refs, r, 0, 0, next, 0);
 			return {
@@ -174,8 +171,8 @@ export function resolvePath(
 		}
 		let ox = 0;
 		let oy = 0;
-		if (segment.element) {
-			const [col, row] = segment.element;
+		if (element) {
+			const [col, row] = element;
 			const cols = isArray ? (refs.cols[r] as number) : 1;
 			const rows = isArray ? (refs.rows[r] as number) : 1;
 			if (col < 0 || row < 0 || col >= cols || row >= rows) return null;

@@ -9,9 +9,11 @@ import { ARTIFACT_DIR, loadScene, onlyGlProject, openHarness, type SceneName } f
  *
  * Crops use an odd integer DBU per pixel and an integer origin, so pixel
  * centers sit on half-integers and never on integer-DBU polygon edges.
- * Diagonal edges can still pass exactly through a pixel center; such samples
- * are resolved by GL's top-left tie rule, so the check counts them as
- * boundaryTies (exact BigInt test) instead of missing.
+ * Diagonal edges can still pass exactly through a pixel center, and GPUs snap
+ * vertices to a sub-pixel grid (Vulkan minimum 1/16 px, used by SwiftShader;
+ * Metal 1/256 px). A reference pixel whose center lies within 1/16 px of an
+ * oracle edge may rasterize either way and is counted as a boundaryTie, not
+ * missing. A genuine gap narrower than 1/16 px is therefore not detected.
  * Aliased (samples 0) frames must have zero missing pixels. MSAA x4 frames
  * use the same center-sample rule only approximately (a pixel whose center
  * is inside may have 0 of 4 samples covered on sub-pixel slivers), so their

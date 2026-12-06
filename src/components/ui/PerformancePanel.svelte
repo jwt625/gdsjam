@@ -1,11 +1,11 @@
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
-import type { PixiRenderer } from "../../lib/renderer/PixiRenderer";
+import type { ViewerRenderer } from "../../lib/viewer/initializeViewerRenderer";
 import { getPanelZIndex, panelZIndexStore } from "../../stores/panelZIndexStore";
 import type { FileStatistics } from "../../types/gds";
 
 interface Props {
-	renderer: PixiRenderer | null;
+	renderer: ViewerRenderer | null;
 	visible: boolean;
 	statistics: FileStatistics | null;
 }

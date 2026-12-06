@@ -1,10 +1,72 @@
+import { get } from "svelte/store";
+import { gdsStore } from "../../stores/gdsStore";
 import type { GDSDocument } from "../../types/gds";
 import type { RenderDiagnostics } from "../diagnostics/renderDiagnostics";
-import {
-	type DocumentRenderScope,
-	PixiRenderer,
-	type ViewportState,
-} from "../renderer/PixiRenderer";
+import { renderSourceFromGDSDocument } from "../gl/fromGDSDocument";
+import { renderSourceFromLayoutGeometry } from "../gl/fromLayoutGeometry";
+import type { RenderSource } from "../gl/renderSource";
+import type { WebGLRenderer } from "../gl/WebGLRenderer";
+import type { DocumentRenderScope, PixiRenderer, ViewportState } from "../renderer/PixiRenderer";
+
+/** Renderer implementation selected at build time: `VITE_RENDERER=webgl|pixi` (default pixi). */
+export type RendererKind = "pixi" | "webgl";
+
+export function selectedRendererKind(): RendererKind {
+	return import.meta.env.VITE_RENDERER === "webgl" ? "webgl" : "pixi";
+}
+
+/** Methods every viewer consumer may call; both renderers implement them (DevLog-008 C3). */
+type CommonRendererMethods =
+	| "init"
+	| "destroy"
+	| "isReady"
+	| "renderGDSDocument"
+	| "unloadDocument"
+	| "fitToView"
+	| "toggleFill"
+	| "toggleGrid"
+	| "triggerResize"
+	| "getScreenDimensions"
+	| "getViewportState"
+	| "setViewportState"
+	| "setViewportCenter"
+	| "setViewportCenterAndScale"
+	| "getPublicViewportBounds"
+	| "setPublicViewportBounds"
+	| "setViewportLocked"
+	| "setOnViewportChanged"
+	| "setOnViewportBlocked"
+	| "updateMeasurementOverlay"
+	| "getCompleteOverviewTelemetry";
+
+/** WebGL2-only capabilities; absent on the Pixi renderer. */
+type WebGLOnlyMethods =
+	| "whenRenderIdle"
+	| "isRenderIdle"
+	| "pick"
+	| "pickAll"
+	| "setHighlight"
+	| "setSpotlight"
+	| "getOccurrenceBBox"
+	| "flyTo"
+	| "setOverlayHost"
+	| "getPreparedScene"
+	| "getRootCellIds"
+	| "getFrameTelemetry";
+
+/**
+ * Shared renderer type for viewer consumers. `getPerformanceMetrics` is typed
+ * by the common legacy fields; WebGL2 adds fields at runtime.
+ */
+export type ViewerRenderer = Pick<PixiRenderer, CommonRendererMethods> & {
+	getPerformanceMetrics(): ReturnType<PixiRenderer["getPerformanceMetrics"]> &
+		Record<string, unknown>;
+} & Partial<Pick<WebGLRenderer, WebGLOnlyMethods>>;
+
+/** Both renderers must satisfy ViewerRenderer (checked at compile time here). */
+function asViewerRenderer(renderer: WebGLRenderer | PixiRenderer): ViewerRenderer {
+	return renderer;
+}
 
 export interface InitialRenderProgress {
 	progress: number;
@@ -21,17 +83,39 @@ export interface ViewerRendererBootstrapOptions {
 }
 
 export interface ViewerRendererBootstrapResult {
-	renderer: PixiRenderer;
+	renderer: ViewerRenderer;
 	initialDocumentRendered: boolean;
 }
 
 /**
- * Creates and initializes PixiRenderer, including optional initial document render.
+ * RenderSource for a document: the W1 geometry store when the store's
+ * geometry belongs to this document (zero-copy), else the legacy adapter
+ * (DXF, `VITE_PARSER=legacy`).
+ */
+export function renderSourceForDocument(document: GDSDocument): RenderSource {
+	const state = get(gdsStore);
+	if (state.geometry && state.document === document) {
+		return renderSourceFromLayoutGeometry(state.geometry);
+	}
+	return renderSourceFromGDSDocument(document);
+}
+
+async function createRenderer(kind: RendererKind): Promise<ViewerRenderer> {
+	if (kind === "webgl") {
+		const { WebGLRenderer } = await import("../gl/WebGLRenderer");
+		return asViewerRenderer(new WebGLRenderer({ sourceProvider: renderSourceForDocument }));
+	}
+	const { PixiRenderer } = await import("../renderer/PixiRenderer");
+	return asViewerRenderer(new PixiRenderer());
+}
+
+/**
+ * Creates and initializes the selected renderer, including optional initial document render.
  */
 export async function initializeViewerRenderer(
 	options: ViewerRendererBootstrapOptions,
 ): Promise<ViewerRendererBootstrapResult> {
-	const renderer = new PixiRenderer();
+	const renderer = await createRenderer(selectedRendererKind());
 	await renderer.init(options.canvas);
 	renderer.setOnViewportChanged(options.onViewportChanged);
 

@@ -1,6 +1,6 @@
 import type { MeasurementPoint } from "../measurements/types";
 import { snapToAxis } from "../measurements/utils";
-import type { PixiRenderer } from "../renderer/PixiRenderer";
+import type { ViewerRenderer } from "./initializeViewerRenderer";
 
 interface DocumentUnits {
 	database: number;
@@ -13,7 +13,7 @@ interface WorldPoint {
 }
 
 export interface ViewerMeasurementControllerCallbacks {
-	getRenderer: () => PixiRenderer | null;
+	getRenderer: () => ViewerRenderer | null;
 	getCanvas: () => HTMLCanvasElement | null;
 	getDocumentUnits: () => DocumentUnits;
 	getActiveMeasurementPoint1: () => MeasurementPoint | null;
@@ -139,7 +139,7 @@ export class ViewerMeasurementController {
 		clientX: number,
 		clientY: number,
 		canvas: HTMLCanvasElement,
-		renderer: PixiRenderer,
+		renderer: ViewerRenderer,
 	): WorldPoint {
 		const rect = canvas.getBoundingClientRect();
 		const screenX = clientX - rect.left;

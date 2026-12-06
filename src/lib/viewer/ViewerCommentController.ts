@@ -1,7 +1,7 @@
 import type { SessionManager } from "../collaboration/SessionManager";
 import type { Comment, CommentPermissions } from "../collaboration/types";
-import type { PixiRenderer } from "../renderer/PixiRenderer";
 import { generateUUID } from "../utils/uuid";
+import type { ViewerRenderer } from "./initializeViewerRenderer";
 
 interface WorldPoint {
 	worldX: number;
@@ -15,7 +15,7 @@ interface SessionUserInfo {
 }
 
 export interface ViewerCommentControllerCallbacks {
-	getRenderer: () => PixiRenderer | null;
+	getRenderer: () => ViewerRenderer | null;
 	getCanvas: () => HTMLCanvasElement | null;
 	getCommentsCount: () => number;
 	getIsInSession: () => boolean;
@@ -165,7 +165,7 @@ export class ViewerCommentController {
 		clientX: number,
 		clientY: number,
 		canvas: HTMLCanvasElement,
-		renderer: PixiRenderer,
+		renderer: ViewerRenderer,
 	): WorldPoint {
 		const rect = canvas.getBoundingClientRect();
 		const screenX = clientX - rect.left;

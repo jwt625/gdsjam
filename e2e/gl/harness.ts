@@ -16,8 +16,9 @@ export const SCENES = [
 export type SceneName = (typeof SCENES)[number];
 
 export function onlyGlProject(testInfo: TestInfo): void {
-	// The root config also collects e2e/**; run these once, on a desktop project.
-	if (testInfo.project.name === "chromium-ipad") testInfo.skip();
+	// The root config also collects e2e/**. These specs need GPU-backed Chromium,
+	// DPR 2 and serial workers, so they run only under e2e/gl/playwright.config.ts.
+	testInfo.skip(testInfo.project.name !== "chromium-gl", "run with -c e2e/gl/playwright.config.ts");
 }
 
 export async function openHarness(page: Page, scene: SceneName, query = ""): Promise<void> {

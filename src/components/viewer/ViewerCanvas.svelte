@@ -8,7 +8,7 @@ import type {
 } from "../../lib/collaboration/types";
 import { DEBUG_MEASUREMENT } from "../../lib/debug";
 import { KeyboardShortcutManager } from "../../lib/keyboard/KeyboardShortcutManager";
-import { PixiRenderer } from "../../lib/renderer/PixiRenderer";
+import type { ViewerRenderer } from "../../lib/viewer/initializeViewerRenderer";
 import { initializeViewerRenderer } from "../../lib/viewer/initializeViewerRenderer";
 import { setupViewerCollabSync } from "../../lib/viewer/setupViewerCollabSync";
 import { ViewerCommentController } from "../../lib/viewer/ViewerCommentController";
@@ -41,7 +41,7 @@ interface Props {
 	fullscreenMode?: boolean;
 	onToggleFullscreen?: (enabled: boolean) => void;
 	onToggleEditorMode?: () => void;
-	onRendererReady?: (renderer: PixiRenderer | null) => void;
+	onRendererReady?: (renderer: ViewerRenderer | null) => void;
 }
 
 const {
@@ -55,7 +55,7 @@ const {
 const MOBILE_BREAKPOINT = 1024; // pixels
 
 let canvas: HTMLCanvasElement;
-let renderer = $state<PixiRenderer | null>(null);
+let renderer = $state<ViewerRenderer | null>(null);
 let lastRenderedDocument: GDSDocument | null = null;
 let panelsVisible = $state(false);
 // Layer panel: visible by default on desktop, hidden on mobile

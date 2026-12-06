@@ -1,8 +1,8 @@
 <script lang="ts">
-import type { PixiRenderer } from "../../lib/renderer/PixiRenderer";
+import type { ViewerRenderer } from "../../lib/viewer/initializeViewerRenderer";
 
 interface Props {
-	renderer: PixiRenderer | null;
+	renderer: ViewerRenderer | null;
 	onTogglePerformance: () => void;
 	onToggleLayers: () => void;
 	onToggleMinimap?: () => void;
