@@ -435,3 +435,37 @@ All 15 final gates were resolved on 2026-08-08. Defaults were accepted except wh
 - Benchmarked physical overview resolutions at DPR 1 and 2; selected 256 physical pixels as the current prototype starting point, subject to Pixi/GPU and large-layout measurements.
 - Composed the third wave at `84f14b5`; 171 unit tests, 12 browser tests, checks, build, and production test-API audit passed together.
 - Closed the initial autonomous execution wave with all milestone and integration branches pushed and no pull requests opened.
+
+## 2026-12-05 landing
+
+`feature/devlog-007-integration` landed on `main` by fast-forward at `209df0f` (DevLog-008 workstream W0). The merge commit `3affc36` brought `main` (`188c732` geometry/release hardening, the release-tag CI commits, the DevLog-008-00 plan) into the integration branch; `1cf5b12` makes Playwright read `E2E_PORT` (default 4173, `--strictPort`); `209df0f` git-ignores `artifacts/devlog-008/`.
+
+### Conflicts and resolutions
+
+| File | Resolution |
+|---|---|
+| `src/types/gds.ts` | Kept the branch's required `diagnostics: GDSParserDiagnostics`; dropped `main`'s optional `GDSDocumentDiagnostics` (a subset of it). |
+| `src/lib/gds/GDSParser.ts` | Kept the branch's BOX polygons, TEXT labels, NODE/TEXTNODE unsupported records, malformed/unit/unresolved/cycle diagnostics and compact source references. Kept `main`'s PATH fix (width/pathtype start at 0 per element; no leakage from the previous PATH), the absolute-width PATH and PATH-type-outside-0..2 unsupported records (now through `addUnsupported` with the record index), and the STRANS-aware hierarchy bounds with translation-normalized caching. The bounds cache is gated on the parser's own cycle diagnostics instead of a second cycle traversal. TEXT origin markers now pass through the same hierarchy transform as polygons when bounds are computed. |
+| `src/lib/diagnostics/renderDiagnostics.ts` | Branch logic (typed parser diagnostics, `partial-malformed`, paths) plus `main`'s singular/plural "was/were not rendered" wording. |
+| `src/lib/renderer/PixiRenderer.ts` | Both: the branch's render scope, overview container and `unloadDocument`, plus `main`'s stored progress callback so deferred LOD re-renders still report final diagnostics. `GDSRenderer.ts` merged cleanly: `rootCellNames` scoping plus `composeGDSHierarchyTransform`. |
+| `src/App.svelte`, `src/vite-env.d.ts` | Merged cleanly: top-cell selector and gated test API next to the build-version footer and its env types. |
+| `tests/diagnostics/renderDiagnostics.test.ts` | Kept both tests. `main`'s unsupported-element test now uses NODE/TEXTNODE, because BOX and TEXT are supported. |
+| `tests/renderer/GDSRenderer.completeness.test.ts` | Kept the branch's root-scope tests and `main`'s absolute-STRANS test. |
+| `tests/gds/DevLog007Fixtures.test.ts` (no textual conflict) | `main`'s "BOX is unsupported" test contradicted gate 4 (BOX renders). It now asserts that a BOX inserted into a real fixture becomes one `sourceType: "box"` polygon on 7/0 with no unsupported diagnostics. |
+| `tests/renderer/PixiRenderer.diagnostics.test.ts` (no textual conflict) | Its fixture document gained the required `diagnostics` and `texts` fields. |
+
+Known gaps carried forward (not changed here): `LayoutSceneIndex.referenceBounds` still ignores absolute STRANS flags, and the complete-overview prototype reports absolute transforms as unsupported instead of composing them.
+
+### Validation at `209df0f`
+
+| Check | Result |
+|---|---|
+| Vitest | 26 files, 177 tests passed |
+| Type/Svelte check (`pnpm check`) | 0 errors, 0 warnings |
+| Biome (`pnpm lint`) | Exit 0; 76 warnings, 1 info (78 recorded before DevLog-007; no new warnings) |
+| Production build | Passed; 2,220 modules transformed in 10.80 s |
+| Playwright (`E2E_PORT=48101`) | 12/12 passed, desktop Chromium and emulated iPad |
+| Production test-API audit | 103 emitted assets, zero gated E2E markers |
+| GitHub CI on `main` | Run 47599114234 (`lint-and-typecheck`) succeeded in 59 s |
+
+Raw logs: `artifacts/devlog-008/2026-12-05-w0-landing/` in the integration worktree (git-ignored).
