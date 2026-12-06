@@ -28,6 +28,8 @@ import CommentInputModal from "../comments/CommentInputModal.svelte";
 // biome-ignore lint/correctness/noUnusedImports: Used in Svelte template
 import CommentPanel from "../comments/CommentPanel.svelte";
 // biome-ignore lint/correctness/noUnusedImports: Used in Svelte template
+import PickingLayer from "../hierarchy/PickingLayer.svelte";
+// biome-ignore lint/correctness/noUnusedImports: Used in Svelte template
 import LayerPanel from "../ui/LayerPanel.svelte";
 // biome-ignore lint/correctness/noUnusedImports: Used in Svelte template
 import Minimap from "../ui/Minimap.svelte";
@@ -107,6 +109,11 @@ let participantViewports = $state<ParticipantViewport[]>([]);
 const isHost = $derived($collaborationStore.isHost);
 const isFollowing = $derived($collaborationStore.isFollowing);
 const isInSession = $derived($collaborationStore.isInSession);
+
+// Picking (DevLog-008-06) is off while another tool owns clicks or the view is locked to the host.
+const pickingSuppressed = $derived(
+	measurementModeActive || commentModeActive || showCommentModal || (isFollowing && !isHost),
+);
 
 // Trigger renderer resize when fullscreen mode changes
 // The layout changes when header/footer are hidden, so canvas needs to resize
@@ -818,6 +825,7 @@ function toggleMinimap() {
 
 <div class="viewer-container" class:comment-mode={commentModeActive} data-testid="viewer">
 	<canvas bind:this={canvas} class="viewer-canvas" data-testid="viewer-canvas"></canvas>
+	<PickingLayer {renderer} suppressed={pickingSuppressed} sceneVersion={renderedSceneVersion} />
 	<PerformancePanel {renderer} statistics={$gdsStore.statistics} visible={panelsVisible} />
 	<LayerPanel statistics={$gdsStore.statistics} visible={layerPanelVisible} />
 	<Minimap
