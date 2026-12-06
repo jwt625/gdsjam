@@ -27,6 +27,21 @@ import {
 	selKey,
 	subsystemOf,
 } from "../../lib/lvs/selection";
+import {
+	clampSideHeight,
+	clampSideWidth,
+	maxSideHeight,
+	maxSideWidth,
+	readSideHeightFrac,
+	readSideWidth,
+	SIDE_HEIGHT_FRAC_DEFAULT,
+	SIDE_HEIGHT_KEY,
+	SIDE_HEIGHT_MIN,
+	SIDE_WIDTH_DEFAULT,
+	SIDE_WIDTH_KEY,
+	SIDE_WIDTH_MIN,
+	writeSideSize,
+} from "../../lib/lvs/sideSplit";
 import type { LayoutProbe, LvsIssue } from "../../lib/lvs/types";
 import { decodeUrlState, encodeUrlState, type LvsUrlState, URL_KEYS } from "../../lib/lvs/urlState";
 import LvsBreadcrumb from "./LvsBreadcrumb.svelte";
@@ -93,6 +108,7 @@ let root: HTMLDivElement;
 let rootWidth = $state(0);
 /** Below this width the tree stacks above the schematic instead of beside it. */
 const NARROW_PX = 600;
+const narrow = $derived(rootWidth > 0 && rootWidth < NARROW_PX);
 
 let layoutHost: HTMLDivElement | undefined = $state();
 let schematic: SchematicPane | undefined = $state();
@@ -327,6 +343,72 @@ function splitKey(ev: KeyboardEvent): void {
 	else if (ev.key === "ArrowRight") leftFrac = Math.min(0.8, leftFrac + 0.02);
 }
 
+// ---------- side column splitter (Hierarchy and Report | schematic) ----------
+// Side by side: a pixel width. Stacked (narrow): a fraction of the height. The stored values are
+// preferences; the rendered size is clamped to the current pane, so shrinking the pane (window,
+// dock splitter) does not overwrite them.
+const storage = typeof localStorage === "undefined" ? null : localStorage;
+let sideW = $state(readSideWidth(storage));
+let sideFrac = $state(readSideHeightFrac(storage));
+let leftW = $state(0);
+let leftH = $state(0);
+let leftEl: HTMLDivElement | undefined = $state();
+let sideDrag = $state(false);
+let sideMoved = false;
+const sideWidthPx = $derived(clampSideWidth(sideW, leftW));
+const sideHeightPx = $derived(clampSideHeight(sideFrac * leftH, leftH));
+
+function setSideFromPointer(ev: PointerEvent): void {
+	if (!leftEl) return;
+	const r = leftEl.getBoundingClientRect();
+	if (narrow) {
+		if (r.height > 0) sideFrac = clampSideHeight(ev.clientY - r.top, r.height) / r.height;
+	} else sideW = clampSideWidth(ev.clientX - r.left, r.width);
+}
+function sideDown(ev: PointerEvent): void {
+	if (ev.pointerType === "mouse" && ev.button !== 0) return;
+	sideDrag = true;
+	sideMoved = false;
+	(ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId);
+	ev.preventDefault();
+}
+function sideMove(ev: PointerEvent): void {
+	if (!sideDrag) return;
+	sideMoved = true;
+	setSideFromPointer(ev);
+}
+function sideUp(): void {
+	if (!sideDrag) return;
+	sideDrag = false;
+	if (sideMoved) persistSide();
+}
+function persistSide(): void {
+	if (narrow) writeSideSize(storage, SIDE_HEIGHT_KEY, sideFrac);
+	else writeSideSize(storage, SIDE_WIDTH_KEY, sideW);
+}
+function sideKey(ev: KeyboardEvent): void {
+	const step = ev.shiftKey ? 64 : 16;
+	const [less, more] = narrow ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
+	const d = ev.key === less ? -step : ev.key === more ? step : 0;
+	if (!d) return;
+	ev.preventDefault();
+	ev.stopPropagation();
+	if (narrow) {
+		if (leftH > 0) sideFrac = clampSideHeight(sideHeightPx + d, leftH) / leftH;
+	} else sideW = clampSideWidth(sideWidthPx + d, leftW);
+	persistSide();
+}
+/** Double-click: back to the default size and forget the stored one. */
+function sideReset(): void {
+	if (narrow) {
+		sideFrac = SIDE_HEIGHT_FRAC_DEFAULT;
+		writeSideSize(storage, SIDE_HEIGHT_KEY, null);
+	} else {
+		sideW = SIDE_WIDTH_DEFAULT;
+		writeSideSize(storage, SIDE_WIDTH_KEY, null);
+	}
+}
+
 function trackMouse(ev: MouseEvent): void {
 	mouse = [ev.clientX, ev.clientY];
 }
@@ -374,7 +456,7 @@ onDestroy(() => {
 <div
 	class="lvs-view"
 	class:docked
-	class:narrow={rootWidth > 0 && rootWidth < NARROW_PX}
+	class:narrow
 	bind:this={root}
 	bind:clientWidth={rootWidth}
 	onkeydown={onKey}
@@ -403,8 +485,16 @@ onDestroy(() => {
 		compact={docked}
 	/>
 	<div class="main">
-		<div class="left">
-			<div class="side">
+		<div
+			class="left"
+			class:resizing={sideDrag}
+			bind:this={leftEl}
+			bind:clientWidth={leftW}
+			bind:clientHeight={leftH}
+			style:--side-w="{sideWidthPx}px"
+			style:--side-h="{sideHeightPx}px"
+		>
+			<div class="side" data-testid="lvs-side">
 				<div class="tabs">
 					<button class:on={tab === "tree"} onclick={() => (tab = "tree")}>Hierarchy</button>
 					<button class:on={tab === "report"} onclick={() => (tab = "report")} title="Correspondence check: schematic components vs layout instances">Report</button>
@@ -417,6 +507,25 @@ onDestroy(() => {
 					{/if}
 				</div>
 			</div>
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a focusable separator is a resize widget) -->
+			<div
+				class="side-splitter"
+				role="separator"
+				aria-orientation={narrow ? "horizontal" : "vertical"}
+				aria-label={narrow ? "Resize the hierarchy and report panel height" : "Resize the hierarchy and report column"}
+				aria-valuenow={narrow ? sideHeightPx : sideWidthPx}
+				aria-valuemin={narrow ? SIDE_HEIGHT_MIN : SIDE_WIDTH_MIN}
+				aria-valuemax={narrow ? maxSideHeight(leftH) : maxSideWidth(leftW)}
+				tabindex="0"
+				title="Drag to resize (arrow keys step, double-click resets)"
+				data-testid="lvs-side-splitter"
+				onpointerdown={sideDown}
+				onpointermove={sideMove}
+				onpointerup={sideUp}
+				onpointercancel={sideUp}
+				onkeydown={sideKey}
+				ondblclick={sideReset}
+			></div>
 			<div class="center">
 				<LvsBreadcrumb {crumbs} onSelect={selectOther} />
 				<div class="sch">
@@ -499,24 +608,38 @@ onDestroy(() => {
 	}
 	.narrow .left {
 		grid-template-columns: minmax(0, 1fr);
-		grid-template-rows: minmax(0, 40fr) minmax(0, 60fr);
-	}
-	.narrow .side {
-		border-right: 0;
-		border-bottom: 1px solid var(--lvs-line);
+		grid-template-rows: var(--side-h) 5px minmax(0, 1fr);
 	}
 	.left {
 		min-width: 0;
 		min-height: 0;
 		display: grid;
-		grid-template-columns: minmax(180px, 250px) minmax(0, 1fr);
+		grid-template-columns: var(--side-w) 5px minmax(0, 1fr);
+	}
+	.left.resizing {
+		user-select: none;
 	}
 	.side {
 		display: flex;
 		flex-direction: column;
+		min-width: 0;
 		min-height: 0;
+		overflow: hidden;
 		background: var(--lvs-panel);
-		border-right: 1px solid var(--lvs-line);
+	}
+	.side-splitter {
+		background: var(--lvs-line);
+		cursor: col-resize;
+		touch-action: none;
+	}
+	.narrow .side-splitter {
+		cursor: row-resize;
+	}
+	.side-splitter:hover,
+	.side-splitter:focus-visible,
+	.resizing .side-splitter {
+		background: #4fc3f7;
+		outline: none;
 	}
 	.tabs {
 		display: flex;
@@ -546,6 +669,7 @@ onDestroy(() => {
 	}
 	.center {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: auto minmax(0, 62fr) minmax(0, 38fr);
 		min-width: 0;
 		min-height: 0;

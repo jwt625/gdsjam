@@ -314,3 +314,168 @@ test("Infinera example: LVS tab, split view, tree to layout and layout to tree",
 
 	expect(consoleErrors(consoleMessages)).toEqual([]);
 });
+
+/** Loads the Infinera example and opens the docked LVS view. */
+async function openInfineraLvs(page: Page, matchedText: string): Promise<void> {
+	await page.waitForFunction(() => window.__GDSJAM_TEST__?.version === 1);
+	rendererKind = await page.evaluate(() =>
+		(window.__GDSJAM_TEST__ as GDSJamTestApi).getRendererKind(),
+	);
+	await page.getByTestId("side-panel-example-infinera-pic").click();
+	await page.evaluate(async () => {
+		await (window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 200_000 });
+	});
+	await page.getByTestId("side-panel-tab-lvs").click();
+	await expect(page.getByTestId("lvs-matched")).toHaveText(matchedText, { timeout: 20_000 });
+	await page.getByTestId("lvs-open-view").click();
+	await expect(page.getByTestId("lvs-dock")).toBeVisible();
+	await page.waitForFunction(
+		() => !!(window as unknown as { __GDSJAM_LVS__?: unknown }).__GDSJAM_LVS__,
+	);
+}
+
+test("Infinera LVS view: resizable hierarchy and report column", async ({
+	page,
+	consoleMessages,
+}, testInfo) => {
+	test.setTimeout(420_000);
+	const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as ManifestLite;
+	const matched = manifest.components.filter(
+		(c) => c.layout.match !== "none" && c.layout.paths.length > 0,
+	).length;
+	const matchedText = `${matched} / ${manifest.components.length}`;
+	// Desktop: a wide dock puts the column beside the schematic (drag the width). iPad portrait:
+	// the 320 px dock stacks the column above the schematic (drag the height).
+	const stacked = isTouch(testInfo);
+	if (!stacked)
+		await page.addInitScript(() => localStorage.setItem("gdsjam_lvs_dock_width", "760"));
+
+	await page.goto("/");
+	await openInfineraLvs(page, matchedText);
+	const view = page.getByTestId("lvs-view");
+	const side = page.getByTestId("lvs-side");
+	const splitter = page.getByTestId("lvs-side-splitter");
+	const schematic = page.getByTestId("lvs-schematic");
+	if (stacked) await expect(view).toHaveClass(/\bnarrow\b/);
+	else await expect(view).not.toHaveClass(/\bnarrow\b/);
+	await expect(splitter).toHaveAttribute("aria-orientation", stacked ? "horizontal" : "vertical");
+
+	const KEY = stacked ? "gdsjam_lvs_side_height_frac" : "gdsjam_lvs_side_width";
+	const size = async (loc: typeof side) => {
+		const b = await loc.boundingBox();
+		if (!b) throw new Error("element not laid out");
+		return stacked ? b.height : b.width;
+	};
+	const leftSize = async () =>
+		side.evaluate((el, s) => {
+			const r = (el.parentElement as HTMLElement).getBoundingClientRect();
+			return s ? r.height : r.width;
+		}, stacked);
+	const stored = () => page.evaluate((k) => localStorage.getItem(k), KEY);
+	/** Drags the splitter so its leading edge lands `offset` px from the start of the column. */
+	const dragTo = async (offset: number) => {
+		const s = await splitter.boundingBox();
+		const l = await side.boundingBox();
+		if (!s || !l) throw new Error("splitter not laid out");
+		const x0 = s.x + s.width / 2;
+		const y0 = s.y + s.height / 2;
+		await page.mouse.move(x0, y0);
+		await page.mouse.down();
+		if (stacked) await page.mouse.move(x0, l.y + offset, { steps: 6 });
+		else await page.mouse.move(l.x + offset, y0, { steps: 6 });
+		await page.mouse.up();
+	};
+
+	// 1. Default size: 250 px beside the schematic, 40 % of the height when stacked.
+	const avail = await leftSize();
+	const minSide = stacked ? 120 : 160;
+	const maxSide = Math.round(avail - 5 - (stacked ? 220 : 240));
+	const defaultSide = stacked ? Math.round(0.4 * avail) : 250;
+	expect(Math.abs((await size(side)) - defaultSide)).toBeLessThanOrEqual(1);
+	expect(await stored()).toBeNull();
+	const viewBox = () => schematic.locator("svg.stage").getAttribute("viewBox");
+	const vb0 = await viewBox();
+	await shot(page, testInfo, "11-side-default");
+
+	// 2. Drag: the column grows by the drag distance and the schematic shrinks by the same amount.
+	const sch0 = await size(schematic);
+	await dragTo(defaultSide + 100);
+	await expect.poll(() => size(side)).toBeCloseTo(defaultSide + 100, -1);
+	const grown = await size(side);
+	const sch1 = await size(schematic);
+	expect(sch1).toBeLessThan(sch0 - 50);
+	expect(Number(await stored())).toBeGreaterThan(0);
+
+	// 3. Bounds: dragging past either end stops at the minimum column and the minimum schematic.
+	await dragTo(5000);
+	await expect.poll(() => size(side)).toBeCloseTo(maxSide, -0.5);
+	if (!stacked) expect(await size(schematic)).toBeGreaterThanOrEqual(239);
+	await shot(page, testInfo, "12-side-max");
+	await dragTo(-5000);
+	await expect.poll(() => size(side)).toBeCloseTo(minSide, -0.5);
+	await shot(page, testInfo, "13-side-min");
+	// back at the default size the schematic shows the same view: resizing does not drift
+	await dragTo(defaultSide);
+	await expect.poll(() => size(side)).toBeCloseTo(defaultSide, -0.5);
+	await expect.poll(viewBox).toBe(vb0);
+	await dragTo(minSide);
+	await expect.poll(() => size(side)).toBeCloseTo(minSide, -0.5);
+
+	// 4. Keyboard: arrow keys step 16 px, Shift 64 px, within bounds.
+	const [less, more] = stacked ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
+	await splitter.focus();
+	await page.keyboard.press(more);
+	await expect.poll(() => size(side)).toBeCloseTo(minSide + 16, -0.5);
+	await page.keyboard.press(`Shift+${more}`);
+	await expect.poll(() => size(side)).toBeCloseTo(minSide + 80, -0.5);
+	await page.keyboard.press(less);
+	await expect.poll(() => size(side)).toBeCloseTo(minSide + 64, -0.5);
+	await page.keyboard.press(less);
+	await page.keyboard.press(`Shift+${less}`);
+	await expect.poll(() => size(side)).toBeCloseTo(minSide, -0.5);
+
+	// 5. Persistence: set a size, close and reopen the view, then reload the page.
+	await dragTo(grown);
+	await expect.poll(() => size(side)).toBeCloseTo(grown, -0.5);
+	const kept = await size(side);
+	const keptValue = await stored();
+	expect(keptValue).not.toBeNull();
+	await page.getByTestId("lvs-exit").click();
+	await expect(page.getByTestId("lvs-dock")).toBeHidden();
+	await page.getByTestId("lvs-open-view").click();
+	await expect(side).toBeVisible();
+	await expect.poll(() => size(side)).toBeCloseTo(kept, -0.5);
+	await page.reload();
+	await openInfineraLvs(page, matchedText);
+	await expect.poll(() => size(side)).toBeCloseTo(kept, -0.5);
+	expect(await stored()).toBe(keptValue);
+
+	// 6. Tree selection still drives the layout highlight after resizing.
+	const te1 = manifest.hierarchy.find((h) => h.id === "tx1_te");
+	const blockPath = te1?.layout?.paths[0] as string;
+	expect(blockPath).toBeTruthy();
+	await page.getByTestId("lvs-tree").getByRole("searchbox").fill("TE1");
+	await page
+		.getByTestId("lvs-tree")
+		.getByRole("treeitem", { name: te1?.name ?? "", exact: false })
+		.first()
+		.click();
+	await expect(view).toHaveAttribute("data-pin", "hier:tx1_te");
+	await expect
+		.poll(() =>
+			page.evaluate((p) => {
+				const h = (window as unknown as { __GDSJAM_LVS__: LvsE2EHandle }).__GDSJAM_LVS__;
+				return h.probe.activeHighlight.flatMap((s) => s.paths).includes(p);
+			}, blockPath),
+		)
+		.toBe(true);
+	await page.waitForTimeout(600);
+	await shot(page, testInfo, "14-side-resized-selected");
+
+	// 7. Double-click resets to the default size and forgets the stored one.
+	await splitter.dblclick();
+	await expect.poll(() => size(side)).toBeCloseTo(defaultSide, -0.5);
+	expect(await stored()).toBeNull();
+
+	expect(consoleErrors(consoleMessages)).toEqual([]);
+});

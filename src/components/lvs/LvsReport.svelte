@@ -79,7 +79,7 @@ function bar(r: CoverageRow): string {
 	</p>
 
 	<h3>Connections</h3>
-	<table>
+	<table class="conn">
 		<tbody>
 			<tr title="Both endpoints are matched to layout"><td>both ends matched</td><td class="n">{report.connections.bothMatched}</td><td class="n hint">{pct(report.connections.bothMatched, report.connections.total)}</td></tr>
 			<tr><td>one end matched</td><td class="n">{report.connections.oneMatched}</td><td class="n hint">{pct(report.connections.oneMatched, report.connections.total)}</td></tr>
@@ -112,7 +112,7 @@ function bar(r: CoverageRow): string {
 			<tbody>
 				{#each report.byCategory as r}
 					<tr class="click" onclick={() => onSelect({ type: "cat", key: r.id })} onmouseenter={() => onHover({ type: "cat", key: r.id })} onmouseleave={() => onHover(null)}>
-						<td class="nm"><i style:background={r.color}></i>{r.name}</td>
+						<td class="nm" title={r.name}><i style:background={r.color}></i>{r.name}</td>
 						<td class="barcell"><span class="bar"><span style:width={bar(r)}></span></span></td>
 						<td class="n">{r.matched}/{r.total}</td>
 					</tr>
@@ -179,6 +179,7 @@ function bar(r: CoverageRow): string {
 
 <style>
 	.report {
+		container-type: inline-size;
 		padding: 6px 8px;
 		overflow-y: auto;
 		height: 100%;
@@ -196,7 +197,8 @@ function bar(r: CoverageRow): string {
 	}
 	.kpis {
 		display: grid;
-		grid-template-columns: repeat(4, 1fr);
+		/* four in a row, two by two in a narrow column */
+		grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
 		gap: 1px;
 		background: var(--lvs-line, #2a2f38);
 		border: 1px solid var(--lvs-line, #2a2f38);
@@ -282,13 +284,23 @@ function bar(r: CoverageRow): string {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		max-width: 120px;
+		/* takes the width the other columns leave, truncated with a tooltip */
+		max-width: 0;
 	}
 	td.nm.parent {
 		font-weight: 600;
 	}
 	td.barcell {
 		width: 40%;
+	}
+	.conn td:first-child {
+		white-space: normal;
+	}
+	/* a narrow column keeps the names and counts and drops the bars */
+	@container (max-width: 260px) {
+		td.barcell {
+			display: none;
+		}
 	}
 	.bar {
 		display: block;
@@ -345,6 +357,7 @@ function bar(r: CoverageRow): string {
 	.mono {
 		font-family: monospace;
 		font-size: 11px;
+		overflow-wrap: anywhere;
 	}
 	.issues li {
 		font-size: 11px;
