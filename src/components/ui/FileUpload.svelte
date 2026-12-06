@@ -1,22 +1,20 @@
 <script lang="ts">
 import type { Example } from "../../lib/examples";
-import { EXAMPLES, ExampleLoadError, loadExample } from "../../lib/examples";
+import {
+	EXAMPLES,
+	exampleLoadingId,
+	openExampleInViewer,
+	syncFileToCollaboration,
+} from "../../lib/examples";
 import { loadGDSIIFromBuffer } from "../../lib/utils/gdsLoader";
 import { collaborationStore } from "../../stores/collaborationStore";
 import { gdsStore } from "../../stores/gdsStore";
 
-/** Custom error for collaboration sync failures */
-class CollaborationSyncError extends Error {
-	constructor(message: string) {
-		super(message);
-		this.name = "CollaborationSyncError";
-	}
-}
-
 // biome-ignore lint/correctness/noUnusedVariables: Used in Svelte class binding
 let isDragging = $state(false);
 let fileInputElement = $state<HTMLInputElement>();
-let loadingExampleId: string | null = $state(null);
+// Shared with the side-panel Examples tab, so both lists disable while one example loads.
+const loadingExampleId = $derived($exampleLoadingId);
 
 const EXAMPLE_CATEGORY_ORDER = ["photonics", "digital", "demo"] as const;
 const EXAMPLE_CATEGORY_LABELS: Record<(typeof EXAMPLE_CATEGORY_ORDER)[number], string> = {
@@ -34,80 +32,12 @@ const examplesByCategory = $derived(
 );
 
 /**
- * Sync file to collaboration session
- * - If in session as host: upload file to session for immediate sync
- * - If not in session: store locally for future session creation (NO server upload)
- * - If in session as viewer: do nothing (viewers don't upload)
- *
- * @throws CollaborationSyncError if sync fails (file is still loaded locally)
- */
-async function syncFileToCollaboration(arrayBuffer: ArrayBuffer, fileName: string): Promise<void> {
-	if ($collaborationStore.isInSession && $collaborationStore.isHost) {
-		// In session as host - upload file to session for immediate sync to viewers
-		try {
-			await collaborationStore.uploadFile(arrayBuffer, fileName);
-		} catch (error) {
-			console.error("[FileUpload] Failed to upload file to session:", error);
-			throw new CollaborationSyncError(error instanceof Error ? error.message : String(error));
-		}
-	} else if (!$collaborationStore.isInSession) {
-		// Not in a session - store locally only (NO server upload)
-		// File will be uploaded when session is created
-		try {
-			collaborationStore.storePendingFile(arrayBuffer, fileName);
-		} catch (error) {
-			console.error("[FileUpload] Failed to store pending file:", error);
-			// Don't throw - file is loaded locally, just won't be shareable
-		}
-	}
-}
-
-/**
- * Handle example click
+ * Handle example click. Loading, error reporting and collaboration sync live in
+ * openExampleInViewer, shared with the side panel.
  */
 async function handleExampleClick(example: Example, event: Event) {
 	event.stopPropagation();
-
-	if (loadingExampleId) {
-		return; // Already loading an example
-	}
-
-	loadingExampleId = example.id;
-
-	try {
-		gdsStore.setLoading(true, `Loading ${example.name}...`, 0);
-
-		const { arrayBuffer, fileName } = await loadExample(example, (progress, message) => {
-			gdsStore.updateProgress(progress, message);
-		});
-
-		// Sync to collaboration session (handles both pre-session and in-session cases)
-		try {
-			await syncFileToCollaboration(arrayBuffer, fileName);
-		} catch (syncError) {
-			// File loaded successfully but sync failed - log warning but don't block user
-			if (syncError instanceof CollaborationSyncError) {
-				console.warn("[FileUpload] Sync failed but file loaded locally:", syncError.message);
-				// Note: File is loaded and viewable locally, sync will be retried on next action
-				// A proper warning toast could be added here in the future
-			} else {
-				throw syncError;
-			}
-		}
-	} catch (error) {
-		console.error("[FileUpload] Failed to load example:", error);
-
-		// Provide specific error messages based on error type
-		if (error instanceof ExampleLoadError) {
-			gdsStore.setError(`Failed to load example: ${error.message}`);
-		} else {
-			gdsStore.setError(
-				`Failed to load example: ${error instanceof Error ? error.message : String(error)}`,
-			);
-		}
-	} finally {
-		loadingExampleId = null;
-	}
+	await openExampleInViewer(example);
 }
 
 /**
