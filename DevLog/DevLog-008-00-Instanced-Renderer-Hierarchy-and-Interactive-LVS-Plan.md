@@ -218,7 +218,6 @@ An agent that needs a change in a file it does not own records the request in it
   - Harness first frame vs Pixi: Infinera 342 vs 1,988 ms; sg13g2 77 vs 3,572 ms; AREF 1000 x 100 128 ms vs Pixi `failed`. Harness heap 3-20 MB (not like-for-like; the app also keeps the document).
   - Zoom/pan p95 at the 60 Hz cap.
   - Open: fit traversal 6.4 ms on synthetic deep/tiny stress scenes; sg13g2 GPU p95 14.3 ms; two unexplained Infinera long frames; large flat cells not chunked.
-- [ ] W6 Wave 2 wiring started (renderer probe with Pixi box-highlight fallback, LVS tab, split view, `lvsUrl` and `?lvs=` activation)
 - [x] W5 manifest exporter, golden paths, HF upload (PlayGround commit `3696d20`, not pushed; HF dataset commit `76d2680`). 489 components: exact 97, alias 339, geometry 50, none 3; 543 paths all resolve; 406 layout-only paths; 257 nets; 451 schematic items, 15 groups. Manifest 566,238 B.
 - [x] W5 follow-up: hierarchy-node `layout` field on 16 nodes, re-uploaded (PlayGround `ec21ca2`, HF `0ffd53b`, 568,289 B)
 - [x] W5 follow-up 2: hierarchy `color`/`desc` (15 subsystems), `items[].kind` (device 181, wire 176, label 85, frame 9), C1 escaping in Python with unit checks, no path changes. PlayGround `ae42081`; HF `34eb30f`; manifest 577,692 B, sha256 `bc9f33d4...59ec`.
@@ -230,7 +229,20 @@ An agent that needs a change in a file it does not own records the request in it
 - [x] W1 wired: the worker geometry parser is the default (`VITE_PARSER=legacy` escape hatch). `gdsStore.geometry` is available. A new load aborts the previous one. Context cells are no longer top cells. Landed on the trunk.
   - Browser parse: Infinera 210 -> 86 ms; tt02 152 -> 66 ms.
   - Heap is unchanged: Pixi dominates it.
-- [ ] W2 wired behind `VITE_RENDERER`
+- [x] W2 wired behind `VITE_RENDERER` (default pixi until W8); landed on the trunk `72a790c`.
+  - Playwright 35/35 in both modes, gl suite 27/27, vitest 324 passed.
+  - App benchmark, Pixi -> WebGL2:
+
+    | Layout | First frame ms | Heap after GC MB |
+    |---|---|---|
+    | Infinera | 1,988 -> 719 | 539 -> 36 |
+    | sg13g2 | 3,572 -> 628 | 1,957 -> 18.5 |
+    | tt02 | 2,979 -> 734 | 1,966 -> 37.5 |
+    | AREF 1000 x 100 | 1,332 -> 607 | 382 -> 24 (`failed` -> complete) |
+
+  - p95 frame about 18 ms, at the machine floor (blank page 18.6 ms).
+  - Per-frame allocation 5.27 -> 0.10 MB.
+  - Large flat cells are split into spatial chunks with float64 origins: exact at 3e7 DBU.
 - [x] W3 minimap and overlays off pixi, landed on the trunk `c56f779`.
   - Canvas2D `OverlayLayer`, which implements the W2 `OverlayHost`. `MinimapSource` is identical to W2's.
   - Infinera: first frame about 1,930 -> 1,440 ms and heap about 640 -> 414 MB (second Pixi app removed).
@@ -243,8 +255,13 @@ An agent that needs a change in a file it does not own records the request in it
   - Playwright 24/24.
 
 ### Wave 2
-- [ ] W6 LVS wired; Infinera example live
-- [ ] W7 picking by path/level
+- [x] W6 LVS wired; Infinera example live. Landed on the trunk `c55ce95`.
+  - LVS side-panel tab; split view (left: tree, schematic, breadcrumb, info; right: layout).
+  - Activation via `lvsUrl`, `?lvs=`, file handler and drag-drop; top-cell check.
+  - WebGL2 exact highlight; Pixi box-highlight fallback.
+  - Connector lines removed (user decision).
+  - Gate: vitest 437 passed, Playwright 37/37 in both modes (LVS spec about 10 s on WebGL2 vs 2.7-3.4 min on Pixi).
+- [ ] W7 picking by path/level (started from the trunk `d106882`; shared pick dispatcher, Hierarchy tab, level selector, breadcrumb)
 
 ### Wave 3
 - [ ] W8 default WebGL2, pixi removed, regression checklist green
@@ -279,7 +296,20 @@ An agent that needs a change in a file it does not own records the request in it
   - `pickAll` added.
   - Proxy/polygon/occurrence hit kinds.
   - The only possible gap: a truncated frame for AREF enumerations above 1e6 elements of absolute-STRANS cells after 12 cap retries, flagged in telemetry.
+- Open performance decision: sg13g2 GPU fit time is 9.7 ms in the app. The cause is translucent fill overdraw (about 30 fragments per pixel from 75 library cells stacked at the origin, MSAA x4, DPR 2). Two options, both changing the image: a per-layer stencil (each pixel blended once per layer, so same-layer overlaps stop darkening) or MSAA off at DPR >= 2. Default: no change.
+- 2026-12-05: at the user's request the trunk defaults to the WebGL2 renderer (`ab95d6e`). `VITE_RENDERER=pixi` is a temporary fallback until W8 removes Pixi. Gate: Playwright 35/35 in both modes (15.7 s vs 1.3 min).
+- Deferred to W8, from the LVS review:
+  - Infinera shows "Layout is partially rendered" for a degenerate BOUNDARY (fewer than 3 unique points). Degenerate geometry that draws nothing must be informational, not a partial-render warning (requirement c).
+  - Auto-collapse the side panel to its tab rail when the LVS split view opens; the layout pane is only about 480 px at 1280 wide.
+  - Collapse or dock floating panels (layers, minimap, banner) when the viewer is narrower than about 600 px.
+  - The viewer resets to the whole die after the split view closes, instead of keeping the last fly-to view.
+  - Export `exampleFileName()` from exampleLoader (LVS activation duplicates it).
+  - A W6 `git stash pop` mistake briefly applied the user's pre-existing stash `stash@{0}` ("WIP on main: 95958cc") in the LVS worktree. It was restored from HEAD; the stash is intact (verified). Rule for all agents: never use `git stash`, because stashes are shared across worktrees.
 - Deferred to W8:
+  - `expandArrays: false` in `geometryParse` when webgl is active (the expanded legacy document is most of the remaining heap).
+  - Exact per-tile origins for store cells wider than 2^24 DBU.
+  - Layer color edits not reaching the WebGL2 view and minimap.
+  - PerformancePanel total vs visible polygon semantics.
   - Tauri fs scope for the desktop Files tab: prefer dialog-granted scope over a blanket `$HOME/**`.
   - The participant list overlaps the side-panel tab strip.
   - `VITE_PARSER`/`VITE_RENDERER` are not declared in `vite-env.d.ts`.
