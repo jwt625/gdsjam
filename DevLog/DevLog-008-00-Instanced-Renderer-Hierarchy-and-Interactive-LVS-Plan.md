@@ -1,0 +1,240 @@
+# DevLog-008-00: Instanced Renderer, Hierarchy Picking, and Interactive LVS (Master Plan)
+
+**Date**: 2026-12-05
+**Status**: Wave 0 mostly complete (W0, W5 done); Wave 1 starting
+**Base**: `main` at `29b8636`; unmerged DevLog-007 work on `feature/devlog-007-integration` at `84f14b5`
+**Role split**: the primary session is the orchestrator (plans, contracts, branch/worktree management, integration review, this tracker). All implementation is delegated to subagents, one workstream each, with exclusive file ownership.
+**Related**: [DevLog-007-00](DevLog-007-00-Semantic-Chipmap-and-EDA-Analysis-Roadmap.md), [DevLog-007-02](DevLog-007-02-Execution-Decisions-and-Plan.md)
+
+## Goals
+
+Project 1: interactive LVS (layout vs schematic cross-probing) in the example library.
+
+- When schematic information exists for a layout, offer an LVS view: left half shows the component/subsystem hierarchy and the schematic with a breadcrumb path to the selected schematic level; right half shows the layout with the corresponding geometry highlighted. Cross-probing works in both directions.
+- Reference interaction: the blog page `infinera-pic-map` (outside5sigma.com/infinera-pic-map/, source in `jwt625.github.io/infinera-pic-map/`).
+- First dataset: the hierarchical gdsfactory reconstruction in `PlayGround/20261205_infinera_pic_layout` (`outputs/layout.gds`, top cell `infinera_pic`, 576 cells, depth 7, ~210k flat shapes, 1,640 named instance paths).
+- Preserve the component/subsystem hierarchy as far as the data allows.
+
+Project 2: viewer engine and UI.
+
+| Id | Requirement | Replaces |
+|---|---|---|
+| a | Typed-array, pre-triangulated, hierarchy-preserving in-memory geometry; arrays (AREF) kept compact | one JS object per point, eager AREF expansion at parse |
+| b | Hand-written WebGL2 renderer, one instanced draw per (cell, layer) | pixi.js 8 `Graphics`, each cell re-tessellated per placement |
+| c | Bounding-box culling, proxy boxes for cells below a screen-size threshold, no polygon gaps | 100k polygon budget, depth-3 limit, partial-render banner |
+| d | Picking by hierarchy path and level | none (no picking today) |
+| e | Simplify the FE stack where possible | pixi.js, rbush, gdsii, pako, tailwind, puppeteer, stray deps |
+| f | Tabbed side panel with directories and a file-directory-like example list | landing-page example cards only |
+
+Hard constraint: all existing functionality keeps working (regression checklist below).
+
+## Decisions (2026-12-05, answered by Wentao)
+
+1. **Base branch**: land `feature/devlog-007-integration` on `main` first (Wave 0: merge `main` into it, resolve conflicts, validate, merge to `main`). New work forks from or merges in that result.
+2. **Renderer scope**: full replacement; drop pixi.js. Main view, minimap, and grid/scale-bar/coordinates/FPS/measurement overlays move to WebGL2 plus Canvas2D/DOM. The new renderer sits behind the existing `PixiRenderer` public API (renamed later), and the collaboration viewport wire format `{x, y, scale, width, height}` stays unchanged. The Pixi path remains behind a flag until parity tests pass, then is removed.
+3. **LVS data path**: emit a sidecar manifest from the layout build in `20261205_infinera_pic_layout` using gdsfactory instance names plus an alias table. gdsjam loads it next to the GDS and parses GDS instance-name properties.
+4. **Hosting**: the agent uploads the Infinera GDS and its manifest to the Hugging Face dataset `jwt625/gdsii` (CLI is authenticated as `jwt625`). The example card credits the siliconpr0n micrograph by evilmonkeyz, and the license field states "derived reconstruction, educational use".
+
+Orchestrator decisions (defaults, revisit on evidence):
+
+5. This supersedes the DevLog-007-00 direction "stay on Pixi; raster coverage tiles plus overview pyramid for intermediate zoom". Proxy boxes plus exact instanced vectors replace the raster pyramid. The complete-overview prototype stays as an evidence/oracle tool only.
+6. "Path to the corresponding schematic layer" is interpreted as a breadcrumb (die > subsystem > component > part). Selecting a hierarchy node zooms the schematic to that node's group and highlights its members, and highlights the matching layout occurrences. Confirm with Wentao at the first LVS inspection point.
+7. "LVS" here means correspondence and cross-probing: schematic component <-> layout instance path, plus a correspondence report (matched / schematic-only / layout-only / connection endpoints matched). Extraction-based LVS (device and net extraction from polygons) is out of scope, and the UI must not imply it.
+8. "Done" for the engine means it is the default renderer, Pixi is removed, and all regression items pass in browser tests.
+9. Branches are pushed to `origin` as milestones. Pull requests are opened only on request. No `web-v*` release tag or deploy without asking.
+
+## Contracts (owned by the orchestrator; change only via this document)
+
+### C1. Instance path
+
+- A path is a sequence of segments from the selected top cell: `/tx1/mod_te/mmi`.
+- Segment = the instance name when the SREF/AREF carries one and it is unique among its siblings. Otherwise it is `@<ordinal>`, or `<name>@<ordinal>` for a duplicated name.
+- `ordinal` = 0-based index of the SREF/AREF record within its parent cell, in GDS file record order.
+- Array element suffix: `[<col>,<row>]`, 0-based, for example `/fill/dots@0[12,3]`. A path that ends at an AREF without a suffix addresses the whole array.
+- Instance-name source: GDS PROPATTR/PROPVALUE on the SREF/AREF record, as written by gdsfactory/KLayout. W1 must confirm which attribute key gdsfactory 9.23 writes on the Infinera GDS. Record the finding in DevLog-008-01.
+- **Level** = number of segments; level 0 = the top cell itself.
+- The same function (TS in gdsjam, Python in the exporter) must produce identical strings. A shared golden test file lists 50+ paths from the Infinera GDS with expected cell names.
+
+### C2. Geometry store (`LayoutGeometry`, W1 implements, W2/W6/W7 consume)
+
+Shape (names may be refined by W1; semantics may not):
+
+- Units: `metersPerDBU`, `dbuInUserUnits` (DevLog-007-02 decisions 15-20 stay in force: integer DBU canonical, µm display, Y-up).
+- Layers: dense `layerId` -> `{layer, datatype}`.
+- Cells: dense `cellId`, with `nameById` and `idByName`.
+- Per cell, per layer batch:
+  - `positions: Float32Array`, cell-local DBU relative to the cell's local bbox origin (precision)
+  - `triangles: Uint32Array`, earcut-style triangulation done once at load
+  - `edges: Uint32Array`, outline line-segment pairs
+  - `polygonVertexStart: Uint32Array`, `polygonTriangleStart: Uint32Array`
+  - per-polygon `bbox: Float64Array(4n)`
+  - source ordinal and element kind (BOUNDARY/PATH/BOX) for identity
+- Per cell references in structure-of-arrays form: `child: Uint32Array`, `affine: Float64Array(6n)` (a, b, c, d, tx, ty), `kind` (sref/aref), `cols`, `rows`, `colVector`, `rowVector`, `nameIndex` into a string table, `ordinal`.
+- Per cell `localBBox` and `hierarchicalBBox`. Hierarchical bboxes respect absolute STRANS flags, unlike `LayoutSceneIndex.referenceBounds` today.
+- TEXT labels kept semantically.
+- Parsing runs in a Web Worker. The ArrayBuffer is transferred in; typed arrays are transferred back. AREFs are never expanded at load.
+- A lazy compatibility adapter produces the legacy `GDSDocument` only for consumers that still need it (DXF path, Python editor, minimap until W3 lands). It does not expand AREFs.
+- Memory target: at most 40 B per vertex all-in for triangulated geometry, measured, with the instance count independent of AREF size.
+
+### C3. Renderer frame contract (W2 implements)
+
+- Per frame, traverse from the render scope root with float64 composed transforms. Cull by hierarchical bbox against the viewport.
+- An occurrence whose screen-projected bbox is below `PROXY_PX` (start at 3 px, configurable): emit a proxy box (filled bbox in the dominant layer color, or per-layer boxes) and do not descend.
+- AREF: compute the visible column/row ranges from the lattice. If the projected cell pitch is below `PROXY_PX`, emit one proxy box for the visible lattice region. Never enumerate invisible elements.
+- Emit per-(cell, layer) instance lists of camera-relative float32 3x2 affines (relative-to-eye: subtract the camera center in float64 before converting to float32). Issue one `drawElementsInstanced` per (cell, layer) for fill and one per (cell, layer) for outlines.
+- Outlines use the edge buffer at a constant 1 CSS px width. Fill/outline toggle and zoom never rebuild geometry.
+- No polygon budget, no depth limit, no partial-render banner for budget reasons. If a frame's instance count exceeds a safety cap, raise `PROXY_PX` for that frame (coarser, never gaps) and report it in telemetry.
+- Completeness contract (DevLog-007-02): budget-limited states disappear. Unsupported, unresolved, cyclic and malformed diagnostics keep their banner.
+- Public API: same methods as `PixiRenderer` today (`init`, `renderGDSDocument`, `fitToView`, `toggleFill`, `toggleGrid`, `getViewportState`/`setViewportState`/`setViewportCenter*`, `getPublicViewportBounds`, `setViewportLocked`, `setOnViewportChanged`, `setOnViewportBlocked`, `updateMeasurementOverlay`, `getPerformanceMetrics`, `triggerResize`, `unloadDocument`, `setPublicViewportBounds`, `destroy`), plus:
+  - `pick(screenX, screenY, opts) -> PickHit[]`, ordered leaf to root, each with `{path, level, cellId, cellName, layerId?, polygonIndex?, worldBBox}`
+  - `setHighlight(sets: {paths: string[], style}[])`
+  - `setSpotlight(enabled)`
+  - `getOccurrenceBBox(path)`
+  - `flyTo(worldBBox)`
+- Layer visibility keeps listening to the `layer-visibility-changed` window event (collaboration sync depends on it).
+
+### C4. LVS manifest (`<name>.lvs.json`, W5 produces, W6 consumes)
+
+```json
+{
+  "schema": "gdsjam.lvs/1",
+  "design": { "name": "...", "gdsFile": "....gds", "topCell": "infinera_pic", "units": "um" },
+  "provenance": { "source": "...", "generator": "...", "generatedAt": "YYYY-MM-DD", "credit": "..." },
+  "categories": { "<catId>": { "name": "...", "color": "#rrggbb", "desc": "..." } },
+  "hierarchy": [ { "id": "die", "name": "...", "kind": "die|subsystem|component|part", "parent": null, "category": null } ],
+  "components": [ {
+      "id": "tx1_te_mmi1", "name": "...", "short": "...", "category": "splitter", "subsystem": "tx1_te",
+      "parent": null, "conf": "L|I", "desc": "...", "labels": [],
+      "layout": { "paths": ["/tx1/mod_te/mmi"], "match": "exact|alias|geometry|none", "note": "" }
+  } ],
+  "connections": [ { "from": "id", "to": "id", "note": "" } ],
+  "schematic": {
+    "viewBox": [0, 0, 0, 0],
+    "groups": [ { "id": "tx1_te", "bbox": [0, 0, 0, 0] } ],
+    "items": [ { "comps": ["id"], "anchor": [0, 0], "draw": "<svg fragment>", "hit": "<svg fragment>", "highlight": "<svg fragment>" } ]
+  },
+  "layoutOnly": [ { "path": "/metal_tx1", "kind": "routing|fill|label|frame|other" } ],
+  "nets": [ { "name": "lo1_mpd", "kind": "electrical", "labels": [ { "path": "/...", "xy": [0, 0] } ] } ]
+}
+```
+
+- Additive extension (2026-12-05, accepted from W5): hierarchy nodes may carry optional `layout: { paths, match, note }` (same shape as `components[].layout`) when a GDS block clearly corresponds to a subsystem (for example `tx1_te` -> `/tx1/mod_te`). Without it, selecting a node highlights the union of its members' paths.
+- Paths follow C1. `match: "none"` is allowed and is shown as schematic-only, never hidden.
+- SVG fragments are sanitized at load in gdsjam: elements/attributes allowlist, no script, no `on*`, no external refs.
+- Example metadata gains `lvsUrl?: string` and `folder?: string` (directory path for the example tree, W4). A user-dropped `.lvs.json` next to a loaded GDS also activates LVS when `design.topCell` matches.
+
+## Workstreams
+
+Worktrees live next to the main checkout in `PlayGround/20251117_GDSJam/gdsjam-<name>`. Each agent creates and maintains its own sub-DevLog on its branch. That sub-DevLog holds the detailed design, TODOs, timestamped progress, benchmark evidence and handoff notes. This master document is edited only by the orchestrator, on `main`.
+
+| WS | Scope | Branch / worktree | Sub-DevLog | Depends on | Wave |
+|---|---|---|---|---|---|
+| W0 | Land DevLog-007 integration on `main`; capture perf baseline | `feature/devlog-007-integration` / `gdsjam-devlog007-integration` | append to DevLog-007-02 | none | 0 |
+| W1 | (a) Geometry store, worker parser, triangulation, instance names, compat adapter | `feature/devlog-008-geometry` / `gdsjam-geometry` | DevLog-008-01 | C1, C2 | 0 (new files), 1 (wiring) |
+| W2 | (b)(c) WebGL2 instanced renderer, culling, proxies, highlight | `feature/devlog-008-webgl` / `gdsjam-webgl` | DevLog-008-02 | C2, C3 | 0 (new files), 1 (wiring) |
+| W3 | Minimap and overlays off pixi (Canvas2D/DOM), measurement overlay | `feature/devlog-008-overlays` / `gdsjam-overlays` | DevLog-008-03 | W0, C3 viewport | 1 |
+| W4 | (e)(f) FE simplification, tabbed side panel, example directory tree | `feature/devlog-008-sidepanel` / `gdsjam-sidepanel` | DevLog-008-04 | W0 | 1 |
+| W5 | LVS manifest exporter in the layout project; HF upload | PlayGround repo, folder `20261205_infinera_pic_layout` | that project's `DevLog/DevLog-002-lvs-manifest-export.md` | C1, C4 | 0 |
+| W6 | Interactive LVS UI in gdsjam (schema, loader, sanitizer, tree, schematic pane, breadcrumb, report, cross-probe) | `feature/devlog-008-lvs` / `gdsjam-lvs` | DevLog-008-05 | C3 pick/highlight API (mock first), C4 | 0 (new files), 2 (wiring) |
+| W7 | (d) Picking UI: hierarchy tab, level selector, breadcrumbs, hover/click info | `feature/devlog-008-picking` / `gdsjam-picking` | DevLog-008-06 | W1, W2, W4 | 2 |
+| W8 | Integration, default switch, Pixi removal, regression, perf comparison, audits | `feature/devlog-008-integration` / `gdsjam-devlog008-integration` | DevLog-008-07 | all | 3 |
+
+### Waves
+
+- **Wave 0** (parallel): W0, W1-core, W2-core, W5, W6-core. W1, W2 and W6 branch from `feature/devlog-007-integration@84f14b5`. They only add new files and tests, and do not edit `GDSParser.ts`, `PixiRenderer.ts`, `GDSRenderer.ts`, `ViewerCanvas.svelte` or `App.svelte` until W0 lands and they merge the new `main`.
+- **Trunk**: finished workstreams land on `feature/devlog-008-integration` (worktree `gdsjam-devlog008-integration`) after orchestrator review and a green gate, not directly on `main`. Active branches merge the trunk to stay current. `main` receives the trunk at W8. This master document is still committed on `main` and merged into the trunk.
+- **Wave 1** (after W0 is on `main`): W1/W2 merge `main` and wire in behind a flag `VITE_RENDERER=webgl|pixi`. W3 and W4 start.
+- **Wave 2**: W6 wiring into the viewer and the example library, W7 picking, Infinera example live from HF.
+- **Wave 3**: W8 integration, default to WebGL2, remove pixi, full regression, perf comparison, two fresh-context audits, merge to `main`.
+
+### File ownership (no two concurrent agents edit the same file)
+
+| Owner | Files |
+|---|---|
+| W1 | `src/lib/geometry/**` (new), `src/workers/**` (new), `src/lib/gds/**` (Wave 1+), `src/types/gds.ts` (Wave 1+, additive) |
+| W2 | `src/lib/gl/**` (new), `src/lib/renderer/PixiRenderer.ts` and `rendering/**`, `lod/**` (Wave 1+) |
+| W3 | `src/lib/renderer/MinimapRenderer.ts`, `src/lib/renderer/overlays/**`, `src/components/ui/Minimap.svelte` |
+| W4 | `src/components/sidepanel/**` (new), `src/lib/examples/**`, `src/components/ui/FileUpload.svelte`, `App.svelte`, `package.json`, styling config, `scripts/generate-previews.*` |
+| W6 | `src/lib/lvs/**` (new), `src/components/lvs/**` (new) |
+| W7 | `src/lib/picking/**` (new), `src/components/hierarchy/**` (new) |
+| W8 / orchestrator | `ViewerCanvas.svelte`, `src/stores/**` conflicts, CI workflows, `README.md`, this file |
+| W3 (until W3 lands) then W2 | overlay construction/teardown inside `PixiRenderer.ts` (W3 removes pixi overlays; W2 wiring starts after W3 lands) |
+| W2 (Wave 1), then W8 | `src/lib/testing/**` (gated E2E test API; additive changes only) |
+
+An agent that needs a change in a file it does not own records the request in its sub-DevLog under "Cross-workstream requests". The orchestrator routes it.
+
+### Dev-server and test ports (avoid collisions between worktrees)
+
+- Playwright `baseURL`/`webServer` must read `E2E_PORT` (default 4173). W0 adds this.
+- Assigned ports: W0 48101, W1 48111, W2 48121, W3 48131, W4 48141, W6 48161, W7 48171, W8 48181. Check that a port is free before binding. Kill only servers the agent itself started.
+
+## Regression checklist (must pass at W8; each workstream keeps its slice green)
+
+- [ ] Open file: drag/drop, file picker, `?url=`, examples (gz and plain), Tauri desktop open
+- [ ] DXF import renders
+- [ ] Top-cell selector (single auto, multi required, Show all)
+- [ ] Layer panel: visibility, colors, collab layer sync via `layer-visibility-changed`
+- [ ] Fill/outline toggle, grid, scale bar, coordinates readout, FPS counter
+- [ ] Fit to view, zoom limits, pan/zoom mouse, touch/pinch, keyboard shortcuts, help modal
+- [ ] Minimap: render, click-to-navigate, viewport outline, participant viewports
+- [ ] Measurement mode with snapping
+- [ ] Comments: floating, threaded conversations, world anchoring under zoom/pan
+- [ ] Collaboration: host/join, file transfer, viewport follow/broadcast (wire format unchanged), fullscreen sync, viewport lock
+- [ ] Embed mode `?embed=true&url=` and postMessage API
+- [ ] Mobile controls
+- [ ] Python code editor (Monaco) and server execution path
+- [ ] Diagnostics banner for unsupported/unresolved/cyclic/malformed (budget banner removed)
+- [ ] Performance panel shows new metrics (instances, draw calls, proxies, frame ms)
+- [ ] Vitest, svelte-check, biome (no new warnings), build, Playwright desktop and iPad, production test-API audit
+
+## Performance evidence plan
+
+- Baseline (W0, before the engine switch) and after (W8). Same machine, Chromium, DPR 2, 1440 x 900.
+- Layouts: Infinera PIC, `sg13g2.gds`, `tt02-riscv`, `pic-component-showcase`, and a synthetic 1000 x 100 AREF.
+- Download examples once into the git-ignored `artifacts/devlog-008/cache/` with one request each (rate-limited), and reuse them.
+- Metrics: parse ms, JS heap after load, time to first complete frame, frame ms at fit/zoom-in/pan, draw calls, instances, proxies, gaps vs the reference raster on small fixtures.
+- Raw logs go in `artifacts/devlog-008/<run-id>/` with a timestamp in the filename. Reviewed summaries go in `DevLog/benchmarks/devlog-008/`.
+
+## Progress tracker
+
+### Wave 0
+- [x] W0 integration landed on `main` (fast-forward to `209df0f`; bench `cf25489`, docs `258e4eb`; CI green). Vitest 26 files / 177 tests, check 0/0, biome 76 warnings (no new), build OK, Playwright 12/12, test-API audit 0 markers.
+- [x] W0 baseline perf captured: `DevLog/benchmarks/devlog-008/baseline-pixi-2026-12-05.md`, script `scripts/devlog-008/bench_viewer.mjs`
+- [ ] W1 geometry core (new files, tests, benchmark)
+- [ ] W2 WebGL2 core (new files, standalone harness page, tests)
+- [x] W5 manifest exporter, golden paths, HF upload (PlayGround commit `3696d20`, not pushed; HF dataset commit `76d2680`). 489 components: exact 97, alias 339, geometry 50, none 3; 543 paths all resolve; 406 layout-only paths; 257 nets; 451 schematic items, 15 groups. Manifest 566,238 B.
+- [ ] W5 follow-up: hierarchy-node `layout` field, re-upload
+- [ ] W6 LVS core (schema, loader, sanitizer, components against mock highlight API)
+
+### Wave 1
+- [ ] W1/W2 merged `main`, wired behind `VITE_RENDERER`
+- [ ] W3 minimap/overlays off pixi
+- [ ] W4 FE simplification and side panel
+
+### Wave 2
+- [ ] W6 LVS wired; Infinera example live
+- [ ] W7 picking by path/level
+
+### Wave 3
+- [ ] W8 default WebGL2, pixi removed, regression checklist green
+- [ ] Fresh-context audit 1 and fixes
+- [ ] Fresh-context audit 2 and fixes
+- [ ] Merged to `main` (SHA: )
+
+## Decision log
+
+### 2026-12-05
+- Recon: only the correctness foundation (PR #81) is on `main`. Scene index, top-cell UI, Playwright, parser diagnostics, overview prototype and reference raster live on `feature/devlog-007-integration` (13 ahead, 11 behind; conflicts in parser, renderer, types).
+- Recon: the Infinera GDS keeps its full hierarchy, and instance names are SREF properties. gdsjam currently ignores PROPVALUE, and `CellInstance` has no name field. 420 of the 489 registry components (86%) map to instance paths via an alias table; the gaps are mostly internal waveguides (48), pads (15), ports and terminations.
+- Recon: the blog schematic is generated in code (`schematic.js`, role templates, wires computed by BFS over waveguide components). There are 329 optical connections and no electrical nets in the registry. The GDS has 289 NET_LABEL texts.
+- Decisions 1-4 answered by Wentao. Orchestrator decisions 5-9 recorded.
+- W0: integration landed. In both the merged parser and the new store, keep these rules: PATH width and pathtype reset per element; absolute-width PATH and pathtype outside 0..2 recorded as unsupported; TEXT bounds composed through the hierarchy transform; bounds cache valid only for acyclic hierarchies. Absolute STRANS is still inconsistent: `LayoutSceneIndex.referenceBounds` and `CompleteOverview` do not compose it, while the parser and GDSRenderer do via `composeGDSHierarchyTransform`. New code reuses those semantics.
+- Pixi baseline headline (Chromium, M4 Pro, DPR 2):
+  - sg13g2 (0.87 MB, 10,164 polygons) holds 1.96 GB of JS heap after GC; tt02-riscv 1.97 GB.
+  - The 1000 x 100 AREF ends `failed`, with a memory-limit page error after the pan.
+  - Only sg13g2 is complete at fit.
+  - Infinera: 202 ms parse, 1,988 ms to first frame, 539 MB heap, partial-depth.
+- W5: the instance name is PROPATTR 0 on SREF (795 named; no AREF names; no duplicate sibling names). Ordinals follow file record order (raw reader is the source of truth; KLayout agrees). Ignore the `$$$CONTEXT_INFO$$$` top structure. AREF `[col,row]` follows GDS COLROW. Non-orthogonal rotations exist, so the golden diff tolerance is 2 DBU.
+- W5 judgment call: TM modulator parts mapped with the die-label I/Q swap (88 of 92 confirmed by overlap; 4 are guesses). The UI shows match type and note for every component.
+- Open item for Wentao: the HF dataset `jwt625/gdsii` card says `license: mit`; the Infinera files carry the note "derived reconstruction, educational use" only in the gdsjam example metadata.
+- Trunk `feature/devlog-008-integration` created from `main`; W3/W4 started.
