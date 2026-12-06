@@ -195,6 +195,7 @@ Worktrees live next to the main checkout in `PlayGround/20251117_GDSJam/gdsjam-<
 | W21 | Merge the LVS side-panel tab and LVS view (no open/close click; summary as hover details); self-contained LVS deep links | `feature/devlog-008-lvs-merge` / `gdsjam-lvs-merge` (port 48311) | DevLog-008-19 | W6, W15 | 4 |
 | W22 | Integration fixes after the W20/W21 merges: viewer keeps 240 px beside the widest LVS pane, compact LVS toolbar and root card, stable schematic deep links, panel placement at 1280 x 720 | `feature/devlog-008-int-fix` / `gdsjam-int-fix` | DevLog-008-20 | W20, W21 | 4 |
 | W23 | Fixes from the fresh-context audit of `d9a48cd..02553cd` (deep-link source params, startup race, rail toggle, URL sync in rooms/embeds, reset width, drag effects, phone width, README) | `feature/devlog-008-audit-fix` / `gdsjam-audit-fix` (ports 48321-48322) | DevLog-008-21 | W19, W22 | 4 |
+| W24 | Docked minimap minimizes to an icon at the bottom of the right icon rail (one shared rail with the layer column's); rail only when a docked panel is minimized | `feature/devlog-008-minimap-rail` / `gdsjam-minimap-rail` (ports 48331-48333) | DevLog-008-22 | W17, W20 | 4 |
 
 ### Waves
 
@@ -452,3 +453,4 @@ An agent that needs a change in a file it does not own records the request in it
   - Accepted residuals: at 1280 x 720 the performance panel overlaps the docked layer column by about 11 px when there is no free spot; at a 240 px viewer the coordinate readout sits under the corner minimap; at phone width (390 px) the floating minimap overlaps the LVS pane by about 7 px and the LVS pane is fixed at its maximum width; an LVS view already open when a collaboration session starts keeps writing LVS URL state until reopened.
   - Optional: key the Hierarchy tab's virtual list again (the unkeyed list was a workaround for the same Svelte bug).
   - Remaining W8 cleanup (`expandArrays:false`, per-tile origins, layer color edits reaching WebGL2).
+- 2026-12-06, user request: the docked minimap minimizes to an icon near the bottom of the right icon rail, like the layer column's rail, instead of collapsing to a bar on the bottom edge. User decision: the right rail appears only when a docked panel is minimized (expanded column + minimized minimap: a rail at the far right with the Layers icon active at top and the minimap icon at bottom). Floating minimap unchanged. W24 implements it from `main` `282a49c`.
