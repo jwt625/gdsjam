@@ -19,7 +19,7 @@ interface Props {
 	onMode: (m: LvsMode) => void;
 	onToggle: (k: keyof LvsToggles) => void;
 	onFit: () => void;
-	/** Probe capability badge ("exact highlight", "box highlight"), or null without a layout probe. */
+	/** Probe capability badge ("exact highlight", "no layout link"), or null without a layout probe. */
 	capabilityLabel?: string | null;
 	capabilityTip?: string;
 	onExit?: (() => void) | null;

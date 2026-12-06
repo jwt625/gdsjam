@@ -1,18 +1,19 @@
 #!/usr/bin/env node
 /**
- * Renderer-agnostic viewer benchmark (DevLog-008).
+ * Viewer benchmark (DevLog-008), WebGL2 renderer.
  *
  * Builds the app with the gated E2E test API (VITE_E2E=true) into the run directory, serves it
- * with `vite preview`, and drives it from Chromium through `window.__GDSJAM_TEST__` only, so the
- * same script measures the Pixi renderer and its WebGL2 replacement. Layout bytes are injected
- * through a routed same-origin URL (no network access during measurement).
+ * with `vite preview`, and drives it from Chromium through `window.__GDSJAM_TEST__` only. Layout
+ * bytes are injected through a routed same-origin URL (no network access during measurement).
+ * The DevLog-008 baseline of the removed legacy renderer was measured with this script at W0
+ * (DevLog/benchmarks/devlog-008/).
  *
  * Usage:
- *   node scripts/devlog-008/bench_viewer.mjs --label pixi-baseline [--repeats 3] [--port 48101]
+ *   node scripts/devlog-008/bench_viewer.mjs --label webgl [--repeats 3] [--port 48101]
  *     [--layouts infinera,sg13g2,...] [--run-id <id>] [--env KEY=VALUE ...] [--skip-build]
  *     [--gpu hardware|swiftshader] [--fill-mode solid|pattern|outline]
  *
- * --fill-mode (WebGL2, DevLog-008-08): presses the O key (cycle solid -> pattern -> outline)
+ * --fill-mode (DevLog-008-08): presses the O key (cycle solid -> pattern -> outline)
  * right after the layout loads, so every measurement after the first frame runs in that mode.
  *
  * Inputs: cached layouts in artifacts/devlog-008/cache/ (see LAYOUTS below).

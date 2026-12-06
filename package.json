@@ -31,7 +31,6 @@
 		"@tsconfig/svelte": "^5.0.5",
 		"@types/node": "^24.10.0",
 		"@types/qrcode": "^1.5.6",
-		"@types/rbush": "^4.0.0",
 		"@vitest/ui": "4.0.10",
 		"husky": "^9.1.7",
 		"jsdom": "^27.2.0",
@@ -51,9 +50,7 @@
 		"earcut": "^3.2.4",
 		"gdsii": "^0.1.0",
 		"monaco-editor": "^0.55.1",
-		"pixi.js": "^8.14.1",
 		"qrcode": "^1.5.4",
-		"rbush": "^4.0.1",
 		"y-protocols": "^1.0.6",
 		"y-webrtc": "^10.3.0",
 		"yjs": "^13.6.27"

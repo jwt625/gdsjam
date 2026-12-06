@@ -91,7 +91,7 @@ export class HighlightCompositor {
 		return false;
 	}
 
-	/** Called after every change (the overlay redraws box highlights). */
+	/** Called after every change. */
 	subscribe(listener: () => void): () => void {
 		this.listeners.add(listener);
 		return () => this.listeners.delete(listener);

@@ -91,7 +91,7 @@ $effect(() => {
 // ViewerCanvas's canvas binding is not reactive, the renderer is).
 $effect(() => {
 	if (!canvas || !renderer) return;
-	const ov = new PickOverlay(canvas, highlightCompositor);
+	const ov = new PickOverlay(canvas);
 	ov.setEngine(engine);
 	overlay = ov;
 	const detach = pickDispatcher.attach({
@@ -260,46 +260,14 @@ onMount(() => {
 		});
 	};
 });
-
-const boxMode = $derived($pickingContext.capability === "box");
-const showBoxLabel = $derived(
-	boxMode && ($pickingSelection.selected.length > 0 || $pickingSelection.hover !== null),
-);
 </script>
 
 <svelte:window onkeydown={handleKeyDown} />
 
 <span class="anchor" bind:this={anchor} aria-hidden="true"></span>
 
-{#if showBoxLabel}
-	<div
-		class="capability-label"
-		data-testid="picking-capability-label"
-		title="This renderer has no polygon picking: occurrences are picked and highlighted by their bounding boxes. The WebGL2 renderer picks exact polygons."
-	>
-		Box selection
-	</div>
-{/if}
-
 <style>
 	.anchor {
 		display: none;
-	}
-
-	.capability-label {
-		position: absolute;
-		left: 50%;
-		bottom: 34px;
-		transform: translateX(-50%);
-		padding: 2px 6px;
-		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-		font-size: 11px;
-		color: #9cc8ff;
-		background: rgba(74, 158, 255, 0.14);
-		border: 1px solid rgba(74, 158, 255, 0.45);
-		pointer-events: auto;
-		cursor: help;
-		z-index: 20;
-		white-space: nowrap;
 	}
 </style>

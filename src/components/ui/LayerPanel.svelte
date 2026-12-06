@@ -12,7 +12,6 @@ import {
 	applyLypFile,
 	bindStyleRenderer,
 	resetLayerProperties,
-	syncFillModeFromRenderer,
 } from "../../lib/layers/lypIntegration";
 import {
 	autoPatterns,
@@ -175,21 +174,14 @@ function handleTouchEnd(e: TouchEvent) {
 	handlePointerEnd(e.changedTouches[0]!.clientX, e.changedTouches[0]!.clientY);
 }
 
-// The O key and the mobile fill button toggle the renderer directly; follow them.
-function handleKeyUp(e: KeyboardEvent) {
-	if (e.code === "KeyO") syncFillModeFromRenderer();
-}
-
 onMount(() => {
 	loadState();
 	initDefaultPosition();
 	window.addEventListener("resize", handleWindowResize);
-	window.addEventListener("keyup", handleKeyUp);
 });
 
 onDestroy(() => {
 	window.removeEventListener("resize", handleWindowResize);
-	window.removeEventListener("keyup", handleKeyUp);
 	clearTimeout(searchTimer);
 });
 

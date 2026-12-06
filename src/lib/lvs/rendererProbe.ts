@@ -1,16 +1,10 @@
 /**
- * LayoutProbe adapters over the live viewer (DevLog-008-05, Wave 2).
+ * LayoutProbe adapter over the live viewer (DevLog-008-05, Wave 2).
  *
- * - `C3LayoutProbe`: renderers that implement the C3 pick/highlight API (WebGL2 renderer).
- *   Highlight and pick are polygon-exact; spotlight and fly-to come from the renderer.
- * - `GeometryLayoutProbe`: renderers without pick/highlight (Pixi). Occurrence bounding boxes
- *   are computed from the geometry store (`gdsStore.geometry`) through the C1 path utilities in
- *   `src/lib/geometry/instancePath.ts`; highlight boxes are drawn on an overlay canvas and picks
- *   use bounding-box containment. It never claims polygon-exact results: `capabilities` says `box`.
- *
- * Both draw "outlines" (bounds of every matched component) on the overlay canvas, and both share
- * pointer handling: a click is a pointerup within CLICK_SLOP_PX of its pointerdown; hover is
- * mouse-only and throttled to one pick per animation frame.
+ * `C3LayoutProbe` uses the renderer's C3 pick/highlight API (WebGL2 renderer): highlight and pick
+ * are polygon-exact; spotlight and fly-to come from the renderer. It draws "outlines" (bounds of
+ * every matched component) on an overlay canvas. A click is a pointerup within CLICK_SLOP_PX of
+ * its pointerdown; hover is mouse-only and throttled to one pick per animation frame.
  *
  * In the viewer, clicks and hover come from the shared pick dispatcher (DevLog-008-06), and the
  * C3 highlight goes through the shared highlight compositor, so the hierarchy selection and the
@@ -19,21 +13,6 @@
  * canvas, e.g. unit tests) and stand down while the dispatcher or compositor serves the viewer.
  */
 
-import { composeReferenceAffine, identityAffine } from "../geometry/affine";
-import { subtreeBBoxInContext, unionLatticeBBox } from "../geometry/hierarchy";
-import {
-	arrayElementAffine,
-	childrenOf,
-	occurrenceBBox,
-	resolveInstancePath,
-} from "../geometry/instancePath";
-import {
-	type CellGeometry,
-	emptyBBox,
-	isEmptyBBox,
-	type LayoutGeometry,
-	UNRESOLVED_CELL,
-} from "../geometry/types";
 import { pickDispatcher } from "../picking/dispatcher";
 import { highlightCompositor } from "../picking/highlight";
 import type { PickEvent } from "../picking/types";
@@ -45,7 +24,7 @@ import type {
 	LayoutProbeCapabilities,
 } from "./types";
 
-/** World-space box in database units, Y up (same frame as both renderers). */
+/** World-space box in database units, Y up (the renderer's world frame). */
 export interface WorldBox {
 	minX: number;
 	minY: number;
@@ -59,14 +38,9 @@ export interface ViewportStateLike {
 	scale: number;
 }
 
-/** What every viewer renderer offers (Pixi and WebGL2). */
-export interface ViewportRendererLike {
-	getViewportState(): ViewportStateLike;
-	setPublicViewportBounds?(bounds: WorldBox): void;
-}
-
 /** Structural subset of the C3 renderer API used by the LVS view. */
-export interface C3RendererLike extends ViewportRendererLike {
+export interface C3RendererLike {
+	getViewportState(): ViewportStateLike;
 	pick(screenX: number, screenY: number, options?: { tolerancePx?: number }): LayoutPickHit[];
 	setHighlight(
 		sets: {
@@ -96,13 +70,11 @@ export function isC3Renderer(renderer: unknown): renderer is C3RendererLike {
 }
 
 export interface ProbeHost {
-	renderer: ViewportRendererLike;
+	renderer: C3RendererLike;
 	/** The viewer canvas: pointer events and the screen frame of the viewport state. */
 	canvas: HTMLCanvasElement;
 	/** Positioned element that receives the overlay canvas (the viewer container). */
 	overlayParent: HTMLElement;
-	/** Geometry store of the loaded layout (required by the geometry probe). */
-	geometry: LayoutGeometry | null;
 	/** Selected top cell: the root of every instance path. */
 	topCellName: string | null;
 	/** True while clicks belong to another tool (comment placement, measurement). */
@@ -111,10 +83,6 @@ export interface ProbeHost {
 
 export const CLICK_SLOP_PX = 5;
 export const FLY_PADDING = 0.15;
-/** Visit budget for one geometry pick (keeps hover cheap on very large layouts). */
-export const GEOMETRY_PICK_VISIT_LIMIT = 50_000;
-/** AREFs with more elements than this are picked as a whole array. */
-export const GEOMETRY_PICK_MAX_ARRAY_ELEMENTS = 4096;
 
 type Listener<T> = (value: T) => void;
 
@@ -146,18 +114,13 @@ export function padBox(b: WorldBox, fraction: number, minExtent = 1): WorldBox {
 	return { minX: cx - hw, minY: cy - hh, maxX: cx + hw, maxY: cy + hh };
 }
 
-/** World box to canvas-local CSS px (both renderers: sx = x + wx*s, sy = y - wy*s). */
+/** World box to canvas-local CSS px (sx = x + wx*s, sy = y - wy*s). */
 export function worldBoxToScreen(b: WorldBox, v: ViewportStateLike): ClientRectLike {
 	const x0 = v.x + b.minX * v.scale;
 	const x1 = v.x + b.maxX * v.scale;
 	const y0 = v.y - b.maxY * v.scale;
 	const y1 = v.y - b.minY * v.scale;
 	return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
-}
-
-function boxFromArray(a: ArrayLike<number>): WorldBox | null {
-	if (isEmptyBBox(a)) return null;
-	return { minX: a[0] as number, minY: a[1] as number, maxX: a[2] as number, maxY: a[3] as number };
 }
 
 /** Colors for the overlay: `#rgb`, `#rrggbb` or `#rrggbbaa` with an extra alpha. */
@@ -229,8 +192,6 @@ abstract class OverlayProbe implements LayoutProbe {
 	/** Push highlight and spotlight state to the back end (renderer or overlay). */
 	protected abstract applyHighlight(): void;
 	protected abstract flyToBox(box: WorldBox): void;
-	/** Whether the overlay draws the highlight sets (box mode). */
-	protected abstract readonly overlayDrawsHighlight: boolean;
 
 	// ---------- LayoutProbe ----------
 	highlight(sets: LayoutHighlightSet[]): void {
@@ -504,42 +465,12 @@ abstract class OverlayProbe implements LayoutProbe {
 				ctx.stroke();
 			}
 		}
-
-		if (!this.overlayDrawsHighlight || this.highlightSets.length === 0) return;
-		const rects = this.highlightSets.map((s) => ({
-			set: s,
-			rects: s.paths.map(toRect).filter((r): r is ClientRectLike => r !== null),
-		}));
-		if (this.spotlight) {
-			ctx.save();
-			ctx.fillStyle = "rgba(0,0,0,0.55)";
-			ctx.beginPath();
-			ctx.rect(0, 0, w, h);
-			for (const { rects: rs } of rects) for (const r of rs) ctx.rect(r.x, r.y, r.width, r.height);
-			// even-odd: the highlight boxes are holes in the dimming layer
-			ctx.fill("evenodd");
-			ctx.restore();
-		}
-		for (const { set, rects: rs } of rects) {
-			if (set.style !== "outline") {
-				ctx.fillStyle = withAlpha(set.color, 0.16);
-				for (const r of rs) ctx.fillRect(r.x, r.y, r.width, r.height);
-			}
-			if (set.style !== "fill") {
-				ctx.strokeStyle = set.color;
-				ctx.lineWidth = 2;
-				ctx.beginPath();
-				for (const r of rs) ctx.rect(r.x, r.y, r.width, r.height);
-				ctx.stroke();
-			}
-		}
 	}
 }
 
 /** C3 renderer: exact pick and highlight, renderer spotlight and animated fly-to. */
 export class C3LayoutProbe extends OverlayProbe {
 	readonly capabilities: LayoutProbeCapabilities = { highlight: "exact", pick: "exact" };
-	protected readonly overlayDrawsHighlight = false;
 	private readonly r: C3RendererLike;
 
 	constructor(host: ProbeHost & { renderer: C3RendererLike }) {
@@ -583,140 +514,9 @@ export class C3LayoutProbe extends OverlayProbe {
 	}
 }
 
-/**
- * Geometry fallback for renderers without pick/highlight: bounding boxes from the geometry store,
- * highlight boxes on the overlay, picks by bounding-box containment (the smallest containing
- * occurrence wins, deeper on ties).
- */
-export class GeometryLayoutProbe extends OverlayProbe {
-	readonly capabilities: LayoutProbeCapabilities;
-	protected readonly overlayDrawsHighlight = true;
-	protected readonly geometry: LayoutGeometry | null;
-	protected readonly topCellId: number | undefined;
-
-	constructor(host: ProbeHost) {
-		super(host);
-		this.geometry = host.geometry;
-		this.topCellId =
-			host.geometry && host.topCellName !== null
-				? host.geometry.idByName.get(host.topCellName)
-				: undefined;
-		const ok = this.topCellId !== undefined;
-		this.capabilities = { highlight: ok ? "box" : "none", pick: ok ? "box" : "none" };
-	}
-
-	protected computeBBox(path: string): WorldBox | null {
-		const g = this.geometry;
-		if (!g || this.topCellId === undefined) return null;
-		const res = resolveInstancePath(g, this.topCellId, path);
-		return res.ok ? boxFromArray(occurrenceBBox(g, res.value)) : null;
-	}
-
-	protected pickAt(x: number, y: number): LayoutPickHit | null {
-		const g = this.geometry;
-		if (!g || this.topCellId === undefined) return null;
-		const v = this.host.renderer.getViewportState();
-		if (!(v.scale > 0)) return null;
-		const wx = (x - v.x) / v.scale;
-		const wy = (v.y - y) / v.scale;
-		return pickByBBox(g, this.topCellId, wx, wy, 3 / v.scale);
-	}
-
-	protected applyHighlight(): void {
-		// drawn by the overlay
-	}
-
-	protected flyToBox(box: WorldBox): void {
-		try {
-			this.host.renderer.setPublicViewportBounds?.(padBox(box, FLY_PADDING));
-		} catch (error) {
-			console.warn("[lvs] fly-to failed:", error);
-		}
-	}
-}
-
-/**
- * Smallest occurrence (by world bbox area) whose bbox contains (wx, wy) within `tol`, below the
- * top cell. Null when only the top cell itself contains the point.
- */
-export function pickByBBox(
-	geometry: LayoutGeometry,
-	topCellId: number,
-	wx: number,
-	wy: number,
-	tol = 0,
-): LayoutPickHit | null {
-	const cells = geometry.cells;
-	const contains = (b: Float64Array) =>
-		!isEmptyBBox(b) &&
-		wx >= (b[0] as number) - tol &&
-		wx <= (b[2] as number) + tol &&
-		wy >= (b[1] as number) - tol &&
-		wy <= (b[3] as number) + tol;
-	let best: { path: string; level: number; area: number } | null = null;
-	const consider = (path: string, level: number, b: Float64Array) => {
-		const area = ((b[2] as number) - (b[0] as number)) * ((b[3] as number) - (b[1] as number));
-		if (!best || area < best.area || (area === best.area && level > best.level))
-			best = { path, level, area };
-	};
-	const root = cells[topCellId];
-	if (!root || !contains(root.hierarchicalBBox)) return null;
-	const stack: { cellId: number; world: Float64Array; path: string; level: number }[] = [
-		{ cellId: topCellId, world: identityAffine(), path: "/", level: 0 },
-	];
-	let visits = 0;
-	while (stack.length && visits < GEOMETRY_PICK_VISIT_LIMIT) {
-		const node = stack.pop() as (typeof stack)[number];
-		const cell = cells[node.cellId] as CellGeometry;
-		const refs = cell.references;
-		for (const entry of childrenOf(geometry, node.cellId, node.path)) {
-			visits++;
-			const child = entry.childCellId;
-			if (child === UNRESOLVED_CELL || !cells[child]) continue;
-			const i = entry.refIndex;
-			const level = node.level + 1;
-			if (!entry.isArray) {
-				const w = composeReferenceAffine(node.world, refs, i, new Float64Array(6));
-				const b = subtreeBBoxInContext(cells, child, w);
-				if (!contains(b)) continue;
-				consider(entry.path, level, b);
-				stack.push({ cellId: child, world: w, path: entry.path, level });
-				continue;
-			}
-			const e0 = arrayElementAffine(node.world, refs, i, 0, 0);
-			const elem = subtreeBBoxInContext(cells, child, e0);
-			const lattice = emptyBBox();
-			unionLatticeBBox(lattice, elem, refs, i, node.world);
-			if (!contains(lattice)) continue;
-			const cols = refs.cols[i] as number;
-			const rows = refs.rows[i] as number;
-			if (cols * rows > GEOMETRY_PICK_MAX_ARRAY_ELEMENTS) {
-				consider(entry.path, level, lattice);
-				continue;
-			}
-			let any = false;
-			for (let row = 0; row < rows; row++)
-				for (let col = 0; col < cols; col++) {
-					const w = arrayElementAffine(node.world, refs, i, col, row);
-					const b = subtreeBBoxInContext(cells, child, w);
-					if (!contains(b)) continue;
-					any = true;
-					const p = `${entry.path}[${col},${row}]`;
-					consider(p, level, b);
-					stack.push({ cellId: child, world: w, path: p, level });
-				}
-			if (!any) consider(entry.path, level, lattice);
-		}
-	}
-	const found = best as { path: string; level: number } | null;
-	return found ? { path: found.path, level: found.level } : null;
-}
-
-/** Probe for the live viewer: C3 adapter when the renderer supports it, else the geometry fallback. */
-export function createRendererProbe(host: ProbeHost): C3LayoutProbe | GeometryLayoutProbe {
-	if (isC3Renderer(host.renderer))
-		return new C3LayoutProbe(host as ProbeHost & { renderer: C3RendererLike });
-	return new GeometryLayoutProbe(host);
+/** Probe for the live viewer, or null when the renderer lacks the C3 pick/highlight API. */
+export function createRendererProbe(host: ProbeHost): C3LayoutProbe | null {
+	return isC3Renderer(host.renderer) ? new C3LayoutProbe(host) : null;
 }
 
 /** Short plain-words description of a probe's capabilities for the UI. */
@@ -728,11 +528,6 @@ export function describeCapabilities(caps: LayoutProbeCapabilities | undefined):
 		return {
 			label: "exact highlight",
 			tip: "Layout highlight and picking use the renderer's polygons",
-		};
-	if (caps.highlight === "box")
-		return {
-			label: "box highlight",
-			tip: "This renderer has no polygon picking or highlight: occurrences are shown as bounding boxes and picked by box containment",
 		};
 	return {
 		label: "no layout link",

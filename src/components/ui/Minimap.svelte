@@ -2,12 +2,8 @@
 import { onDestroy, onMount } from "svelte";
 import type { ParticipantViewport } from "../../lib/collaboration/types";
 import { createMinimapSource } from "../../lib/gl/minimapSource";
-import { GDSDocumentMinimapSource } from "../../lib/overlays2d/MinimapSource";
 import { MinimapRenderer } from "../../lib/renderer/MinimapRenderer";
-import {
-	selectedRendererKind,
-	type ViewerRenderer,
-} from "../../lib/viewer/initializeViewerRenderer";
+import type { ViewerRenderer } from "../../lib/viewer/initializeViewerRenderer";
 import { layerStore } from "../../stores/layerStore";
 import { getPanelZIndex, panelZIndexStore } from "../../stores/panelZIndexStore";
 import type { BoundingBox, GDSDocument } from "../../types/gds";
@@ -18,9 +14,9 @@ interface Props {
 	viewportBounds: BoundingBox | null;
 	participantViewports?: ParticipantViewport[];
 	onNavigate?: (worldX: number, worldY: number, scale?: number) => void;
-	/** WebGL2 mode: the main renderer whose prepared scene feeds the thumbnail. */
+	/** The main renderer whose prepared scene feeds the thumbnail. */
 	viewerRenderer?: ViewerRenderer | null;
-	/** WebGL2 mode: bumped after each completed document render (re-draws the thumbnail). */
+	/** Bumped after each completed document render (re-draws the thumbnail). */
 	sceneVersion?: number;
 }
 
@@ -33,8 +29,6 @@ const {
 	viewerRenderer = null,
 	sceneVersion = 0,
 }: Props = $props();
-
-const webglMode = selectedRendererKind() === "webgl";
 
 // Z-index for this panel
 const zIndex = getPanelZIndex("minimap");
@@ -268,54 +262,41 @@ async function initRenderer() {
 	minimapRenderer = newRenderer;
 }
 
-// Thumbnail source: rebuilt only when the document or the layer colors change.
+// Thumbnail source: rebuilt only when the document, the viewer or its scene changes.
 // The renderer caches the thumbnail bitmap and redraws it only on source, layer-visibility or
 // size changes; viewport and participant updates only recomposite.
 let sourceDocument: GDSDocument | null = null;
-let sourceColorsKey = "";
 let sourceViewer: ViewerRenderer | null = null;
 let sourceSceneVersion = -1;
 $effect(() => {
 	const renderer = minimapRenderer;
 	const doc = document;
-	const colors = $layerStore.colors;
 	const viewer = viewerRenderer;
 	const version = sceneVersion;
 	if (!renderer) return;
-	if (webglMode) {
-		// WebGL2: draw from the main renderer's prepared scene (same traversal and render scope).
-		if (doc === sourceDocument && viewer === sourceViewer && version === sourceSceneVersion) return;
-		sourceDocument = doc;
-		sourceViewer = viewer;
-		sourceSceneVersion = version;
-		const getScene = viewer?.getPreparedScene?.bind(viewer);
-		const getRoots = viewer?.getRootCellIds?.bind(viewer);
-		const source =
-			doc && getScene && getRoots
-				? createMinimapSource(
-						() => getScene(),
-						() => getRoots(),
-						{ getStyle: () => viewer?.getLayerStyleArrays?.() ?? null },
-					)
-				: null;
-		renderer.setSource(source, source && doc ? doc.boundingBox : null);
-		return;
-	}
-	const colorsKey = JSON.stringify(colors);
-	if (doc === sourceDocument && colorsKey === sourceColorsKey) return;
+	// Draw from the main renderer's prepared scene (same traversal and render scope).
+	if (doc === sourceDocument && viewer === sourceViewer && version === sourceSceneVersion) return;
 	sourceDocument = doc;
-	sourceColorsKey = colorsKey;
-	const source = doc
-		? new GDSDocumentMinimapSource(doc, { layerColors: new Map(Object.entries(colors)) })
-		: null;
-	renderer.setSource(source, source?.getWorldBounds() ?? null);
+	sourceViewer = viewer;
+	sourceSceneVersion = version;
+	const getScene = viewer?.getPreparedScene?.bind(viewer);
+	const getRoots = viewer?.getRootCellIds?.bind(viewer);
+	const source =
+		doc && getScene && getRoots
+			? createMinimapSource(
+					() => getScene(),
+					() => getRoots(),
+					{ getStyle: () => viewer?.getLayerStyleArrays?.() ?? null },
+				)
+			: null;
+	renderer.setSource(source, source && doc ? doc.boundingBox : null);
 });
 
-// WebGL2: fill mode and layer styles (colors, patterns) redraw the thumbnail.
+// Fill mode and layer styles (colors, patterns) redraw the thumbnail.
 let rendererStyleVersion = $state(0);
 $effect(() => {
 	const viewer = viewerRenderer;
-	if (!webglMode || !viewer?.subscribeStyle) return;
+	if (!viewer?.subscribeStyle) return;
 	return viewer.subscribeStyle(() => {
 		rendererStyleVersion++;
 	});

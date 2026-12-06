@@ -1,13 +1,14 @@
 /**
  * Compatibility adapter: LayoutGeometry -> legacy GDSDocument.
  *
- * For consumers that still need per-point objects (Pixi renderer, minimap,
- * DXF path, Python editor) until they move to the typed store. Call it only
- * where needed; it allocates one object per vertex.
+ * For consumers that still need per-point objects (render diagnostics, file
+ * statistics, DXF path, Python editor) until they move to the typed store.
+ * Call it only where needed; it allocates one object per vertex.
  *
- * LEGACY-RENDERER-ONLY AREF EXPANSION: `cell.instances` expands every AREF
- * into cols x rows instances because the legacy Pixi renderer cannot draw a
- * lattice. `cell.references` keeps each AREF as one compact record. Pass
+ * AREF EXPANSION: `cell.instances` expands every AREF into cols x rows
+ * instances (the removed legacy renderer could not draw a lattice; render
+ * diagnostics, file statistics and the E2E semantic digest still count them).
+ * `cell.references` keeps each AREF as one compact record. Pass
  * `{ expandArrays: false }` once no consumer reads `cell.instances` for arrays.
  */
 import type {

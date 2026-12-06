@@ -11,9 +11,7 @@ beforeAll(() => {
 	vi.stubGlobal("import.meta", {
 		env: {
 			VITE_DEBUG: "false",
-			VITE_MAX_POLYGONS_PER_RENDER: "100000",
 			VITE_FPS_UPDATE_INTERVAL: "500",
-			VITE_SPATIAL_TILE_SIZE: "1000000",
 			DEV: false,
 			MODE: "test",
 		},

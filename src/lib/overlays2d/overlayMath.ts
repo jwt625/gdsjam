@@ -1,7 +1,7 @@
 /**
  * Pure viewport and overlay math shared by the Canvas2D overlay layer and the minimap.
  *
- * Viewport convention (identical to the Pixi main container used since DevLog-001):
+ * Viewport convention (unchanged since DevLog-001):
  *   screenX = x + worldX * scale
  *   screenY = y - worldY * scale        (Y-up world, Y-down screen)
  * World coordinates are integer database units (DBU). Screen coordinates are CSS pixels from the
@@ -72,7 +72,7 @@ export function gridSpacingDBU(bounds: BoundingBox): number | null {
 	return Number.isFinite(spacing) && spacing > 0 ? spacing : null;
 }
 
-/** World positions of grid lines along one axis, accumulated exactly like the Pixi grid. */
+/** World positions of grid lines along one axis, accumulated from the first visible line. */
 export function gridLinePositions(min: number, max: number, spacing: number): number[] {
 	const positions: number[] = [];
 	const start = Math.floor(min / spacing) * spacing;
@@ -127,7 +127,7 @@ export function formatWorldCoordinates(
 	return `X: ${xMicrometers.toFixed(3)} µm, Y: ${yMicrometers.toFixed(3)} µm`;
 }
 
-/** Initial readout text before the first pointer move (as shown by the Pixi overlay). */
+/** Initial readout text before the first pointer move. */
 export const INITIAL_COORDINATES_TEXT = "X: 0.00 µm, Y: 0.00 µm";
 
 export function cssColor(color: number, alpha = 1): string {

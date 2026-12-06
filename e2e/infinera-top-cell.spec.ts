@@ -32,8 +32,8 @@ test("Infinera PIC opens as a single top cell, auto-selected, parsed in a worker
 	page,
 	consoleMessages,
 }) => {
-	// The Pixi renderer needs 20-70 s to reach render idle on this layout under the dev server
-	// (desktop and iPad projects in parallel); the parse itself is a few hundred ms.
+	// Room for a cold dev server with the desktop and iPad projects in parallel; the parse itself
+	// is a few hundred ms.
 	test.setTimeout(180_000);
 
 	const result = await page.evaluate(async () => {

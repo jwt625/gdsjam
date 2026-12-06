@@ -7,7 +7,7 @@ import { get, writable } from "svelte/store";
 import { EXAMPLES } from "../../lib/examples/examples";
 import { exampleLoadingId } from "../../lib/examples/openInViewer";
 import { isLvsFileName, lvsParamFromSearch } from "../../lib/lvs/activation";
-import type { ViewportRendererLike } from "../../lib/lvs/rendererProbe";
+import type { C3RendererLike } from "../../lib/lvs/rendererProbe";
 import { LvsSession } from "../../lib/lvs/session";
 import { gdsStore } from "../../stores/gdsStore";
 import { registerFileHandler, registerSidePanelTab, sidePanel } from "../sidepanel";
@@ -18,7 +18,7 @@ export const LVS_TAB_ID = "lvs";
 const LVS_ICON = "M3 6h6v4H3zM15 14h6v4h-6zM9 8h3v8h3M3 18h6M6 10v8";
 
 /** The live viewer renderer (set by App when the viewer is ready; null otherwise). */
-export const lvsRenderer = writable<ViewportRendererLike | null>(null);
+export const lvsRenderer = writable<C3RendererLike | null>(null);
 
 let session: LvsSession | null = null;
 

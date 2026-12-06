@@ -1,8 +1,7 @@
 /**
- * Pick engine (DevLog-008-06): one interface over the two capabilities.
+ * Pick engine (DevLog-008-06): one interface over the renderer's C3 picking.
  *
  * - exact: the renderer implements C3 `pickAll`/`setHighlight` (WebGL2).
- * - box: bounding-box containment on the geometry store (Pixi fallback).
  * - none: nothing to pick from.
  */
 
@@ -35,7 +34,7 @@ interface RendererPickHit {
 	worldBBox: WorldBox;
 }
 
-/** Structural subset of the viewer renderer used by picking (both renderers). */
+/** Structural subset of the viewer renderer used by picking. */
 export interface PickRendererLike {
 	getViewportState(): ViewportLike;
 	setPublicViewportBounds?(bounds: WorldBox): void;
@@ -162,14 +161,7 @@ export interface EngineInputs {
 export function createPickEngine(inputs: EngineInputs): PickEngine {
 	const { renderer, geometry } = inputs;
 	const rootCellNames = scopeRootNames(inputs.topCells);
-	const exact = hasExactPicking(renderer);
-	const capability: PickCapability = !renderer
-		? "none"
-		: exact
-			? "exact"
-			: geometry && rootCellNames.some((n) => geometry.idByName.has(n))
-				? "box"
-				: "none";
+	const capability: PickCapability = hasExactPicking(renderer) ? "exact" : "none";
 	const view = () => renderer?.getViewportState() ?? { x: 0, y: 0, scale: 1 };
 	const screenToWorld = (x: number, y: number) => {
 		const v = view();
@@ -220,12 +212,6 @@ export function createPickEngine(inputs: EngineInputs): PickEngine {
 				tolerance: PICK_TOLERANCE_PX / v.scale,
 			});
 			return rankCandidates(chains, boxes);
-		}
-		if (capability === "box" && geometry) {
-			const v = view();
-			if (!(v.scale > 0)) return [];
-			const w = screenToWorld(x, y);
-			return pickByBoxes(geometry, rootIds, w.x, w.y, { tolerance: PICK_TOLERANCE_PX / v.scale });
 		}
 		return [];
 	};

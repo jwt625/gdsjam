@@ -4,8 +4,7 @@
  *
  * No network: the Hugging Face GDS and manifest URLs are served from the git-ignored cache
  * (`artifacts/devlog-008/cache/`, override with GDSJAM_E2E_CACHE). Skipped when the files are absent.
- * Runs with either renderer: WebGL2 (exact highlight) or the Pixi fallback (box highlight); the
- * mode is read from the app. Screenshots go to LVS_SCREENSHOT_DIR when set.
+ * WebGL2 renderer (exact highlight). Screenshots go to LVS_SCREENSHOT_DIR when set.
  */
 import { existsSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
@@ -28,8 +27,6 @@ const LYP_URL = `${HF}/infinera_pic_layout_20261205.lyp`;
 const lypPath = fileURLToPath(
 	new URL("../../tests/fixtures/devlog-008/infinera_pic.lyp", import.meta.url),
 );
-/** Renderer of the running app (read once the page is up). */
-let rendererKind: "webgl" | "pixi" = "pixi";
 const screenshotDir = process.env.LVS_SCREENSHOT_DIR;
 
 test.skip(
@@ -63,7 +60,7 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
 	if (!screenshotDir) return;
 	await mkdir(screenshotDir, { recursive: true });
 	await page.screenshot({
-		path: path.join(screenshotDir, `${rendererKind}-${testInfo.project.name}-${name}.png`),
+		path: path.join(screenshotDir, `${testInfo.project.name}-${name}.png`),
 	});
 }
 
@@ -108,8 +105,7 @@ test("Infinera example: LVS tab, split view, tree to layout and layout to tree",
 	page,
 	consoleMessages,
 }, testInfo) => {
-	// The Pixi fallback needs 20-70 s to reach render idle on this layout under the dev server, and
-	// re-renders it after each split resize (iPad runs took up to 4 min); WebGL2 runs take about 10 s.
+	// WebGL2 runs take about 10 s; the generous limit covers a cold dev server.
 	test.setTimeout(420_000);
 	const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as ManifestLite;
 	const matched = manifest.components.filter(
@@ -118,9 +114,6 @@ test("Infinera example: LVS tab, split view, tree to layout and layout to tree",
 
 	await page.goto("/");
 	await page.waitForFunction(() => window.__GDSJAM_TEST__?.version === 1);
-	rendererKind = await page.evaluate(() =>
-		(window.__GDSJAM_TEST__ as GDSJamTestApi).getRendererKind(),
-	);
 
 	// 1. Open the example from the Examples tab.
 	await page.getByTestId("side-panel-example-infinera-pic").click();
@@ -140,11 +133,8 @@ test("Infinera example: LVS tab, split view, tree to layout and layout to tree",
 	await page.getByTestId("lvs-open-view").click();
 	const dock = page.getByTestId("lvs-dock");
 	await expect(dock).toBeVisible();
-	await expect(page.getByTestId("lvs-capability")).toHaveText(
-		rendererKind === "webgl" ? "exact highlight" : "box highlight",
-	);
-	// the viewer starts at the dock's right edge (the dock includes its splitter); Pixi re-renders
-	// the whole layout after the resize, which can block the page for several seconds
+	await expect(page.getByTestId("lvs-capability")).toHaveText("exact highlight");
+	// the viewer starts at the dock's right edge (the dock includes its splitter)
 	await expect
 		.poll(
 			() =>

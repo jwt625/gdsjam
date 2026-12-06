@@ -2,9 +2,8 @@
  * OverlayHost - the callbacks a layout renderer uses to drive the overlays.
  *
  * Structurally identical to `OverlayHost` in the WebGL2 renderer (DevLog-008-02,
- * `src/lib/gl/WebGLRenderer.ts`), so the same OverlayLayer instance can be handed to either renderer
- * (`WebGLRenderer.setOverlayHost(layer)`); PixiRenderer drives it through the same members. Every
- * member is optional for the renderer's side.
+ * `src/lib/gl/WebGLRenderer.ts`), so an OverlayLayer instance can be handed to the renderer
+ * (`WebGLRenderer.setOverlayHost(layer)`). Every member is optional for the renderer's side.
  */
 
 import type { ActiveMeasurement, DistanceMeasurement } from "../measurements/types";

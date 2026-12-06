@@ -155,18 +155,15 @@ export interface ClientRectLike {
 	height: number;
 }
 
-/**
- * What a probe can do. `exact` means polygon-exact (renderer pick and highlight); `box` means
- * occurrence bounding boxes only (geometry fallback for renderers without pick/highlight).
- */
+/** What a probe can do. `exact` means polygon-exact (renderer pick and highlight). */
 export interface LayoutProbeCapabilities {
-	highlight: "exact" | "box" | "none";
-	pick: "exact" | "box" | "none";
+	highlight: "exact" | "none";
+	pick: "exact" | "none";
 }
 
 /**
  * Cross-probe interface between the LVS view and a layout viewer.
- * Adapters: `rendererProbe.ts` (C3 renderer or geometry fallback) and the harness mock.
+ * Adapters: `rendererProbe.ts` (C3 renderer) and the harness mock.
  */
 export interface LayoutProbe {
 	/** Absent means exact highlight and pick (mock and test probes). */

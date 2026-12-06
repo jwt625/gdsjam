@@ -1,8 +1,8 @@
 /**
- * MinimapRenderer - Canvas2D overview of the layout (no Pixi).
+ * MinimapRenderer - Canvas2D overview of the layout.
  *
- * - The layout thumbnail comes from a MinimapSource (today GDSDocumentMinimapSource; the WebGL2
- *   traversal can supply another one) and is cached in an offscreen bitmap. It is redrawn only when
+ * - The layout thumbnail comes from a MinimapSource (in the app, the WebGL2 renderer's prepared
+ *   scene through `createMinimapSource`) and is cached in an offscreen bitmap. It is redrawn only when
  *   the source, the layer visibility/style key, the size or the device pixel ratio change.
  * - Viewport and participant changes only recomposite: cached bitmap, participant viewports,
  *   own viewport outline.
@@ -93,7 +93,7 @@ export class MinimapRenderer {
 		this.pointerDownHandler = (event: PointerEvent) => this.handlePointerDown(event);
 	}
 
-	/** Attach to a canvas element. Async only for API compatibility with the former Pixi version. */
+	/** Attach to a canvas element. Async only for API compatibility with earlier callers. */
 	async init(canvas: HTMLCanvasElement): Promise<void> {
 		if (this.isInitialized) return;
 		this.canvas = canvas;
@@ -357,7 +357,7 @@ export class MinimapRenderer {
 
 			// Name label on a translucent background at the top-left corner.
 			ctx.font = `${participant.isFollowed ? "bold " : ""}10px Arial, sans-serif`;
-			// Pixi text box: glyph ascent + descent measured on "|ÉqÅM".
+			// Text box: glyph ascent + descent measured on "|ÉqÅM" (same metric as the overlays).
 			const fontMetrics = ctx.measureText("|ÉqÅM");
 			const ascent = fontMetrics.actualBoundingBoxAscent;
 			const descent = fontMetrics.actualBoundingBoxDescent;

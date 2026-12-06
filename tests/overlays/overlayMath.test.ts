@@ -8,32 +8,24 @@ import {
 	viewportWorldBounds,
 	worldToScreenPoint,
 } from "../../src/lib/overlays2d/overlayMath";
-import { ViewportManager } from "../../src/lib/renderer/viewport/ViewportManager";
-import { SpatialIndex } from "../../src/lib/spatial/RTree";
 
 const nm = { database: 1e-9, user: 1e-6 };
 
 describe("overlay viewport math", () => {
-	it("matches ViewportManager bounds for the Y-flipped container convention", () => {
-		const manager = new ViewportManager(new SpatialIndex(), () => new Map());
+	it("returns the world bounds of the view for the Y-flipped convention", () => {
+		const [w, h] = [1440, 775];
 		for (const viewport of [
 			{ x: 0, y: 0, scale: 1 },
 			{ x: 123.5, y: 900, scale: 0.01 },
 			{ x: -4000, y: 20_000, scale: 7.25 },
 		]) {
-			const expected = manager.getViewportBounds(
-				1440,
-				775,
-				viewport.x,
-				viewport.y,
-				viewport.scale,
-				-viewport.scale,
-			);
-			const actual = viewportWorldBounds(viewport, 1440, 775);
-			expect(actual.minX).toBeCloseTo(expected.minX, 9);
-			expect(actual.minY).toBeCloseTo(expected.minY, 9);
-			expect(actual.maxX).toBeCloseTo(expected.maxX, 9);
-			expect(actual.maxY).toBeCloseTo(expected.maxY, 9);
+			const { x, y, scale } = viewport;
+			// screenX = x + worldX * scale, screenY = y - worldY * scale
+			const actual = viewportWorldBounds(viewport, w, h);
+			expect(actual.minX).toBeCloseTo(-x / scale, 9);
+			expect(actual.maxX).toBeCloseTo((w - x) / scale, 9);
+			expect(actual.minY).toBeCloseTo((y - h) / scale, 9);
+			expect(actual.maxY).toBeCloseTo(y / scale, 9);
 		}
 	});
 
@@ -51,7 +43,7 @@ describe("overlay viewport math", () => {
 		expect(gridLinePositions(-150, 250, 100)).toEqual([-200, -100, 0, 100, 200]);
 	});
 
-	it("labels the scale bar in nm, µm and mm with the Pixi steps", () => {
+	it("labels the scale bar in nm, µm and mm with the fixed steps", () => {
 		const bounds = (widthDBU: number) => ({ minX: 0, minY: 0, maxX: widthDBU, maxY: 1 });
 		// 1 nm DBU: view 40 µm -> 10 µm bar; 4 mm view -> 1 mm bar; 2 µm view -> 100 nm bar.
 		expect(scaleBarSpec(bounds(40_000), 0.036, nm)).toMatchObject({

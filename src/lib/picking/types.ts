@@ -14,10 +14,9 @@ export interface WorldBox {
 
 /**
  * - `exact`: the renderer implements C3 `pick`/`setHighlight` (polygon-exact).
- * - `box`: no renderer picking; occurrences are picked and highlighted by bounding box.
- * - `none`: no geometry to pick from (no document, DXF or the legacy parser under Pixi).
+ * - `none`: no renderer to pick from.
  */
-export type PickCapability = "exact" | "box" | "none";
+export type PickCapability = "exact" | "none";
 
 export interface PickHit {
 	/** C1 instance path relative to the root cell ("/" for the root itself). */

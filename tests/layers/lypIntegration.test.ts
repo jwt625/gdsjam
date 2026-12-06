@@ -105,7 +105,6 @@ function fakeRenderer() {
 			mode = mode === "solid" ? "pattern" : mode === "pattern" ? "outline" : "solid";
 			for (const l of listeners) l();
 		},
-		isFillMode: () => mode !== "outline",
 		subscribeStyle: (l: () => void) => {
 			listeners.add(l);
 			return () => listeners.delete(l);
@@ -215,35 +214,6 @@ describe("renderer and registry adapter", () => {
 			layerStore.setLayerPattern(hidden, "I0");
 			expect(r.calls.at(-1)?.[hidden]?.pattern).toBe("I0");
 			expect(r.getFillMode()).toBe("outline");
-		} finally {
-			unbind();
-		}
-	});
-
-	it("without the style API: solid/outline use the legacy toggle and pattern is not chosen", () => {
-		setPatternRegistryForTest(fakeRegistry());
-		let fill = true;
-		const legacy: StyleRendererLike = {
-			toggleFill: () => {
-				fill = !fill;
-			},
-			isFillMode: () => fill,
-		};
-		gdsStore.setDocument(doc, "non_default_dbu.gds");
-		layerStore.setLayers(doc.layers);
-		const unbind = bindStyleRenderer(legacy);
-		try {
-			const [named, hidden] = keys as [string, string];
-			applyParsedLayerProperties(doc, parseLyp(lypFor(hidden, named)), {
-				kind: "file",
-				label: "t.lyp",
-			});
-			expect(get(layerStore).fillMode).toBe("solid");
-			expect(get(layerStore).styles[named]?.name).toBe("Named");
-			layerStore.setFillMode("outline");
-			expect(fill).toBe(false);
-			layerStore.setFillMode("solid");
-			expect(fill).toBe(true);
 		} finally {
 			unbind();
 		}

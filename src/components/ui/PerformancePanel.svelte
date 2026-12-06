@@ -161,12 +161,12 @@ let metrics = $state<ReturnType<ViewerRenderer["getPerformanceMetrics"]>>({
 	fps: 0,
 	visiblePolygons: 0,
 	totalPolygons: 0,
-	polygonBudget: 0,
+	polygonBudget: Number.POSITIVE_INFINITY,
 	budgetUtilization: 0,
-	currentDepth: 0,
+	currentDepth: -1,
 	zoomLevel: 1.0,
-	zoomThresholdLow: 0.2,
-	zoomThresholdHigh: 2.0,
+	zoomThresholdLow: 0,
+	zoomThresholdHigh: 0,
 	viewportBounds: {
 		minX: 0,
 		minY: 0,
@@ -175,6 +175,19 @@ let metrics = $state<ReturnType<ViewerRenderer["getPerformanceMetrics"]>>({
 		width: 0,
 		height: 0,
 	},
+	renderer: "webgl2",
+	instances: 0,
+	proxies: 0,
+	drawCalls: 0,
+	trianglesDrawn: 0,
+	traversalMs: 0,
+	cpuFrameMs: 0,
+	gpuFrameMs: null,
+	capHits: 0,
+	effectiveProxyPx: 0,
+	gpuBytes: 0,
+	gpuStreamBytes: 0,
+	residentBatches: 0,
 });
 
 // Update metrics periodically instead of reactively
@@ -205,17 +218,11 @@ function formatNumber(num: number): string {
 	return num.toLocaleString();
 }
 
-// WebGL2 renderer metrics (absent on the Pixi renderer)
+// Renderer metric by key, 0 when not a finite number
 // biome-ignore lint/correctness/noUnusedVariables: metricNumber is used in template
 function metricNumber(key: string): number {
 	const value = (metrics as Record<string, unknown>)[key];
 	return typeof value === "number" && Number.isFinite(value) ? value : 0;
-}
-
-// Format percentage
-// biome-ignore lint/correctness/noUnusedVariables: formatPercent is used in template
-function formatPercent(value: number): string {
-	return `${(value * 100).toFixed(1)}%`;
 }
 
 // Format zoom level with adaptive decimal places
@@ -301,7 +308,6 @@ function formatDimension(um: number): string {
 				<span class="value">{formatNumber(metrics.totalPolygons)}</span>
 			</div>
 
-			{#if metrics.renderer === "webgl2"}
 			<div class="metric">
 				<span class="label">Instances / Proxies:</span>
 				<span class="value">{formatNumber(metricNumber("instances"))} / {formatNumber(metricNumber("proxies"))}</span>
@@ -326,40 +332,6 @@ function formatDimension(um: number): string {
 				<span class="label">Zoom Level:</span>
 				<span class="value">{formatZoom(metrics.zoomLevel)}</span>
 			</div>
-			{:else}
-			<div class="metric">
-				<span class="label">Polygon Budget:</span>
-				<span class="value">{formatNumber(metrics.polygonBudget)}</span>
-			</div>
-
-			<div class="metric">
-				<span class="label">Budget Usage:</span>
-				<span
-					class="value"
-					class:warning={metrics.budgetUtilization > 0.9}
-					class:good={metrics.budgetUtilization < 0.3}
-				>
-					{formatPercent(metrics.budgetUtilization)}
-				</span>
-			</div>
-
-			<div class="metric">
-				<span class="label">LOD Depth:</span>
-				<span class="value">{metrics.currentDepth}</span>
-			</div>
-
-			<div class="metric">
-				<span class="label">Zoom Level:</span>
-				<span class="value">{formatZoom(metrics.zoomLevel)}</span>
-			</div>
-
-			<div class="metric">
-				<span class="label">Next LOD:</span>
-				<span class="value zoom-thresholds">
-					{formatZoom(metrics.zoomThresholdLow)} / {formatZoom(metrics.zoomThresholdHigh)}
-				</span>
-			</div>
-			{/if}
 
 			<div class="metric viewport-info">
 				<span class="label">Viewport Size:</span>
@@ -532,10 +504,6 @@ function formatDimension(um: number): string {
 
 	.value.warning {
 		color: #fbbf24;
-	}
-
-	.zoom-thresholds {
-		font-size: 10px;
 	}
 
 	.section-title {

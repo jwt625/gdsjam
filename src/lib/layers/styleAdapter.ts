@@ -1,8 +1,7 @@
 /**
  * Thin adapter from the layer style model (layerStore) to the renderer style API and the pattern
  * registry owned by W9 (DevLog-008-08). Every call is behind a capability check, so names,
- * visibility and panel/minimap colors work with a renderer that has no style API (Pixi fallback)
- * or a build without the registry.
+ * visibility and panel/minimap colors work without a renderer or without the registry.
  */
 
 import type { FillMode, LayerStyle } from "../../stores/layerStore";
@@ -41,8 +40,6 @@ export interface StyleRendererLike {
 	setFillMode?: (mode: FillMode) => void;
 	getFillMode?: () => FillMode;
 	subscribeStyle?: (listener: () => void) => () => void;
-	toggleFill?: () => void;
-	isFillMode?: () => boolean;
 }
 
 // Present once W9's registry is in the tree; empty before (no static import, so the build works either way).
@@ -176,31 +173,16 @@ export function pushStyles(
 	return true;
 }
 
-/**
- * Set the renderer's fill mode. Without the style API, solid and outline map onto the legacy
- * fill toggle and pattern is treated as solid.
- */
+/** Set the renderer's fill mode (no-op without the fill-mode API). */
 export function pushFillMode(r: StyleRendererLike | null | undefined, mode: FillMode): void {
-	if (!r) return;
-	if (rendererHasFillModes(r)) {
-		if (r.getFillMode?.() !== mode) r.setFillMode?.(mode);
-		return;
-	}
-	if (typeof r.isFillMode !== "function" || typeof r.toggleFill !== "function") return;
-	const wantFill = mode !== "outline";
-	if (r.isFillMode() !== wantFill) r.toggleFill();
+	if (!r || !rendererHasFillModes(r)) return;
+	if (r.getFillMode?.() !== mode) r.setFillMode?.(mode);
 }
 
 /** Fill mode the renderer shows, or null when unknown. */
-export function readFillMode(
-	r: StyleRendererLike | null | undefined,
-	storeMode: FillMode,
-): FillMode | null {
-	if (!r) return null;
-	if (rendererHasFillModes(r)) return r.getFillMode?.() ?? null;
-	if (typeof r.isFillMode !== "function") return null;
-	if (!r.isFillMode()) return "outline";
-	return storeMode === "outline" ? "solid" : storeMode === "pattern" ? "solid" : storeMode;
+export function readFillMode(r: StyleRendererLike | null | undefined): FillMode | null {
+	if (!r || !rendererHasFillModes(r)) return null;
+	return r.getFillMode?.() ?? null;
 }
 
 /** Automatic pattern per key (W9's deterministic cycle), or an empty map without the registry. */

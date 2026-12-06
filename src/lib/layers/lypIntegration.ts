@@ -115,9 +115,9 @@ export function bindStyleRenderer(renderer: StyleRendererLike | null): () => voi
 		layerStore.setFillMode("solid");
 	let lastStyleVersion = -1;
 	let lastStyles: unknown = null;
-	// push the fill mode only when the store's mode changes, so a legacy renderer's own toggle
+	// push the fill mode only when the store's mode changes, so the renderer's own toggle
 	// (O key) is not undone by an unrelated style push
-	let lastMode = readFillMode(renderer, get(layerStore).fillMode) ?? get(layerStore).fillMode;
+	let lastMode = readFillMode(renderer) ?? get(layerStore).fillMode;
 	const push = (force = false) => {
 		const s = get(layerStore);
 		if (!force && s.styleVersion === lastStyleVersion) return;
@@ -149,7 +149,7 @@ export function bindStyleRenderer(renderer: StyleRendererLike | null): () => voi
 		wasRendering = g.isRendering;
 	});
 	const offRenderer = renderer.subscribeStyle?.(() => {
-		const mode = readFillMode(renderer, get(layerStore).fillMode);
+		const mode = readFillMode(renderer);
 		if (mode && mode !== get(layerStore).fillMode) {
 			lastMode = mode;
 			layerStore.setFillMode(mode);
@@ -161,13 +161,6 @@ export function bindStyleRenderer(renderer: StyleRendererLike | null): () => voi
 		offRenderer?.();
 		if (boundRenderer === renderer) boundRenderer = null;
 	};
-}
-
-/** Fill mode change from a renderer without a style subscription (legacy O key). */
-export function syncFillModeFromRenderer(): void {
-	const mode = readFillMode(boundRenderer, get(layerStore).fillMode);
-	// pushing it back is a no-op: the renderer already shows this mode
-	if (mode && mode !== get(layerStore).fillMode) layerStore.setFillMode(mode);
 }
 
 function lypFileFrom(dt: DataTransfer | null): File | null {
