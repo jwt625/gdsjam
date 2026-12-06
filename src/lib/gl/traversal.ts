@@ -189,7 +189,7 @@ export class FrameBuilder {
 	private proxyBoxScratch = new Float64Array(1024 * PROXY_STRIDE);
 	protected readonly latticeScratch = new Float64Array(8);
 	// Per-frame AREF scratch (no allocation in the frame loop).
-	private readonly latticeQuery: LatticeQuery = {
+	protected readonly latticeQuery: LatticeQuery = {
 		cols: 0,
 		rows: 0,
 		cpx: 0,
@@ -206,8 +206,8 @@ export class FrameBuilder {
 		viewMaxY: 0,
 	};
 	private readonly latticeRegion = createLatticeRegion();
-	private readonly rangeA = new Float64Array(2);
-	private readonly rangeB = new Float64Array(2);
+	protected readonly rangeA = new Float64Array(2);
+	protected readonly rangeB = new Float64Array(2);
 	private layerCountScratch = new Uint32Array(0);
 	private layerOffsetScratch = new Uint32Array(0);
 	/** World size of one device pixel for the current frame (minimum proxy extent). */
