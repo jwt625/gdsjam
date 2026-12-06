@@ -1,5 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// Parallel worktrees choose distinct ports through E2E_PORT.
+const port = Number(process.env.E2E_PORT ?? 4173);
+if (!Number.isInteger(port) || port <= 0 || port > 65535) {
+	throw new Error(`E2E_PORT must be a TCP port number, got ${process.env.E2E_PORT}`);
+}
+const baseURL = `http://127.0.0.1:${port}`;
+
 export default defineConfig({
 	testDir: "./e2e",
 	fullyParallel: true,
@@ -9,7 +16,7 @@ export default defineConfig({
 	reporter: [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]],
 	outputDir: "test-results",
 	use: {
-		baseURL: "http://127.0.0.1:4173",
+		baseURL,
 		trace: "retain-on-failure",
 		screenshot: "only-on-failure",
 		video: "retain-on-failure",
@@ -25,9 +32,8 @@ export default defineConfig({
 		},
 	],
 	webServer: {
-		command:
-			"VITE_E2E=true VITE_ENABLE_COMPLETE_OVERVIEW=true pnpm dev --host 127.0.0.1 --port 4173",
-		url: "http://127.0.0.1:4173",
+		command: `VITE_E2E=true VITE_ENABLE_COMPLETE_OVERVIEW=true pnpm dev --host 127.0.0.1 --port ${port} --strictPort`,
+		url: baseURL,
 		reuseExistingServer: !process.env.CI,
 		stdout: "pipe",
 		stderr: "pipe",

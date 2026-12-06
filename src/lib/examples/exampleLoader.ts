@@ -2,8 +2,8 @@
  * Example Loader - Load example GDS files with support for gzip compression
  */
 
-import { inflate } from "pako";
 import { loadGDSIIFromBuffer } from "../utils/gdsLoader";
+import { gunzip } from "./gunzip";
 import type { Example } from "./types";
 
 // ============================================
@@ -75,10 +75,9 @@ export class ValidationError extends ExampleLoadError {
 /**
  * Decompress gzipped data
  */
-function decompressGzip(compressedData: ArrayBuffer): ArrayBuffer {
+async function decompressGzip(compressedData: ArrayBuffer): Promise<ArrayBuffer> {
 	try {
-		const decompressed = inflate(new Uint8Array(compressedData));
-		return decompressed.buffer;
+		return await gunzip(compressedData);
 	} catch (error) {
 		throw new DecompressionError(
 			`Failed to decompress gzip data: ${error instanceof Error ? error.message : String(error)}`,
@@ -225,12 +224,13 @@ export async function loadExample(
 		}
 
 		let arrayBuffer: ArrayBuffer = combinedArray.buffer;
-		let fileName = example.name.replace(/\s+/g, "_");
+		// Display names may contain characters that are not valid in file names ("Tb/s").
+		let fileName = example.name.replace(/\s+/g, "_").replace(/[\\/:*?"<>|]/g, "-");
 
 		// Decompress if needed
 		if (example.isCompressed) {
 			onProgress?.(PROGRESS.DECOMPRESS, "Decompressing...");
-			arrayBuffer = decompressGzip(arrayBuffer);
+			arrayBuffer = await decompressGzip(arrayBuffer);
 			fileName = fileName.replace(/\.gz$/, "");
 		}
 

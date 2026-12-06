@@ -36,6 +36,7 @@ export const EXAMPLES: Example[] = [
 		url: "https://raw.githubusercontent.com/gdsfactory/ubc/main/ubcpdk/gds/EBeam/ebeam_gc_te1550.gds",
 		fileSizeMB: 0.115,
 		isCompressed: false,
+		folder: "photonics/gdsfactory",
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/grating-coupler.png`,
 	},
 
@@ -51,6 +52,7 @@ export const EXAMPLES: Example[] = [
 		url: "https://raw.githubusercontent.com/gdsfactory/ubc/main/ubcpdk/gds/EBeam/ebeam_y_1550.gds",
 		fileSizeMB: 0.012,
 		isCompressed: false,
+		folder: "photonics/gdsfactory",
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/y-splitter.png`,
 	},
 
@@ -60,12 +62,13 @@ export const EXAMPLES: Example[] = [
 		description: "Photonic Integrated Circuit example",
 		category: "photonics",
 		source: "other",
-		attribution: "jwt625",
+		attribution: "Wentao Jiang",
 		sourceUrl: "https://huggingface.co/datasets/jwt625/gdsii",
 		license: "MIT",
 		url: `${EXAMPLES_BASE_URL}/PIC_example_20251213.gds`,
 		fileSizeMB: 0.5,
 		isCompressed: false,
+		folder: "photonics/gdsfactory",
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/PIC_example_20251213.png`,
 	},
 
@@ -75,13 +78,32 @@ export const EXAMPLES: Example[] = [
 		description: "Photonic component library showcase",
 		category: "photonics",
 		source: "other",
-		attribution: "jwt625",
+		attribution: "Wentao Jiang",
 		sourceUrl: "https://huggingface.co/datasets/jwt625/gdsii",
 		license: "MIT",
 		url: `${EXAMPLES_BASE_URL}/pic_component_showcase.gds`,
 		fileSizeMB: 0.5,
 		isCompressed: false,
+		folder: "photonics/gdsfactory",
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/PIC_component_showcase_20251214.png`,
+	},
+
+	{
+		id: "infinera-pic",
+		name: "Infinera 1.6 Tb/s PIC (reconstruction)",
+		description: "Reconstructed PIC layout with its full cell hierarchy",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Hierarchical gdsfactory reconstruction from the siliconpr0n.org micrograph by evilmonkeyz; component map from outside5sigma.com",
+		sourceUrl: "https://outside5sigma.com/infinera-pic-map/",
+		license: "derived reconstruction, educational use",
+		url: `${EXAMPLES_BASE_URL}/infinera_pic_layout_20261205.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/infinera_pic_layout_20261205.lvs.json`,
+		fileSizeMB: 2.04,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/infinera-pic.png`,
 	},
 
 	// ============================================
@@ -99,6 +121,7 @@ export const EXAMPLES: Example[] = [
 		url: "https://raw.githubusercontent.com/TinyTapeout/tinytapeout-02/tt02/gds/gatecat_fpga_top.gds.gz",
 		fileSizeMB: 0.7,
 		isCompressed: true,
+		folder: "digital/tinytapeout",
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/tt02-fpga.png`,
 	},
 	{
@@ -113,6 +136,7 @@ export const EXAMPLES: Example[] = [
 		url: "https://raw.githubusercontent.com/TinyTapeout/tinytapeout-02/tt02/gds/gregdavill_serv_top.gds.gz",
 		fileSizeMB: 0.55,
 		isCompressed: true,
+		folder: "digital/tinytapeout",
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/tt02-riscv.png`,
 	},
 	{
@@ -127,6 +151,7 @@ export const EXAMPLES: Example[] = [
 		url: "https://raw.githubusercontent.com/TinyTapeout/tinytapeout-02/tt02/gds/gregdavill_clock_top.gds.gz",
 		fileSizeMB: 0.3,
 		isCompressed: true,
+		folder: "digital/tinytapeout",
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/tt02-clock.png`,
 	},
 
@@ -145,6 +170,7 @@ export const EXAMPLES: Example[] = [
 		url: "https://huggingface.co/datasets/jwt625/gdsii/resolve/main/sg13g2.gds",
 		fileSizeMB: 1.5,
 		isCompressed: false,
+		folder: "digital/ihp",
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/asicone-sg13g2.png`,
 	},
 
@@ -157,12 +183,13 @@ export const EXAMPLES: Example[] = [
 		description: "Antenna array photomask layout",
 		category: "demo",
 		source: "other",
-		attribution: "jwt625",
+		attribution: "Wentao Jiang",
 		sourceUrl: "https://huggingface.co/datasets/jwt625/gdsii",
 		license: "MIT",
 		url: `${EXAMPLES_BASE_URL}/NTNAR04B_100nm_20210714.gds`,
 		fileSizeMB: 0.45,
 		isCompressed: false,
+		folder: "demo",
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/superconducting-antennas.png`,
 	},
 ];

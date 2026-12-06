@@ -1,6 +1,7 @@
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
 import EditorLayout from "./components/code/EditorLayout.svelte";
+import SidePanel from "./components/sidepanel/SidePanel.svelte";
 import ErrorToast from "./components/ui/ErrorToast.svelte";
 import FileUpload from "./components/ui/FileUpload.svelte";
 import HeaderBar from "./components/ui/HeaderBar.svelte";
@@ -11,6 +12,7 @@ import RenderDiagnosticsBanner from "./components/ui/RenderDiagnosticsBanner.sve
 import TopCellSelector from "./components/ui/TopCellSelector.svelte";
 import ViewerCanvas from "./components/viewer/ViewerCanvas.svelte";
 import { type ExecutionResult, pythonExecutor } from "./lib/api/pythonExecutor";
+import { BUILD_INFO } from "./lib/buildInfo";
 import { getDefaultCode } from "./lib/code/defaultExample";
 import { EmbedAPI } from "./lib/embed/EmbedAPI";
 import { KeyboardShortcutManager } from "./lib/keyboard/KeyboardShortcutManager";
@@ -39,6 +41,12 @@ const editorModeActive = $derived($editorStore.editorModeActive);
 
 // Embed mode state (iframe-friendly, viewer-only)
 let embedMode = $state(false);
+// In embed mode the side panel is hidden unless ?sidepanel=1 (or true) is given.
+let embedSidePanelRequested = $state(false);
+const showSidePanel = $derived(
+	!fullscreenMode && !editorModeActive && (!embedMode || embedSidePanelRequested),
+);
+let viewerWrapper = $state<HTMLDivElement>();
 let embedApi: EmbedAPI | null = null;
 let activeRenderer: PixiRenderer | null = null;
 let removeE2ETestApi: (() => void) | null = null;
@@ -46,6 +54,27 @@ let removeE2ETestApi: (() => void) | null = null;
 function handleRendererReady(renderer: PixiRenderer | null): void {
 	activeRenderer = renderer;
 }
+
+/**
+ * The viewer area changes size when the side panel opens, collapses or is resized.
+ * Tell the viewer through the same `viewer-resize` event the code editor toggle uses.
+ */
+$effect(() => {
+	const wrapper = viewerWrapper;
+	if (!wrapper || typeof ResizeObserver === "undefined") return;
+	let frame = 0;
+	const observer = new ResizeObserver(() => {
+		cancelAnimationFrame(frame);
+		frame = requestAnimationFrame(() => {
+			wrapper.querySelector(".viewer-container")?.dispatchEvent(new CustomEvent("viewer-resize"));
+		});
+	});
+	observer.observe(wrapper);
+	return () => {
+		cancelAnimationFrame(frame);
+		observer.disconnect();
+	};
+});
 
 // Rate limit countdown interval (needs cleanup on unmount)
 let rateLimitCountdownInterval: NodeJS.Timeout | null = null;
@@ -360,6 +389,7 @@ onMount(async () => {
 		isInIframe = true;
 	}
 	embedMode = urlParams.get("embed") === "true" || isInIframe;
+	embedSidePanelRequested = ["1", "true"].includes(urlParams.get("sidepanel") ?? "");
 
 	if (!embedMode && !hasSeenHelpModal) {
 		showHelpModal = true;
@@ -555,7 +585,12 @@ onDestroy(() => {
 		<HeaderBar />
 	{/if}
 
-	<div class="viewer-wrapper">
+	<div class="app-body">
+	{#if showSidePanel}
+		<SidePanel />
+	{/if}
+
+	<div class="viewer-wrapper" bind:this={viewerWrapper}>
 		<RenderDiagnosticsBanner diagnostics={$gdsStore.renderDiagnostics} />
 		{#if $gdsStore.sceneIndex}
 			<TopCellSelector
@@ -568,9 +603,9 @@ onDestroy(() => {
 		{#if !$gdsStore.document && !$gdsStore.isLoading}
 			{#if embedMode}
 				<div class="upload-overlay">
-					<div class="text-gray-200 max-w-2xl">
-						<h2 class="text-xl font-semibold mb-2">GDSJam Embed</h2>
-						<p class="text-sm text-gray-400">
+					<div class="embed-empty">
+						<h2 class="embed-empty-title">GDSJam Embed</h2>
+						<p class="footer-text">
 							No file loaded. Provide a URL with <code>?embed=true&amp;url=...</code> or send a
 							postMessage <code>loadFile</code> command from the parent page.
 						</p>
@@ -615,15 +650,21 @@ onDestroy(() => {
 		<!-- Help Modal (shown on first page load) -->
 		<HelpModal visible={showHelpModal} onClose={handleCloseHelpModal} />
 	</div>
+	</div>
 
 	{#if !fullscreenMode}
 		{#if !embedMode}
 			<div class="controls-info">
-				<p class="text-sm text-gray-400 keyboard-shortcuts">
+				<p class="footer-text keyboard-shortcuts">
 					Controls: Ctrl/Cmd+O to open file | Mouse wheel to zoom | Middle mouse or Space+Drag to pan | Arrow keys to move | Enter to zoom in | Shift+Enter to zoom out | F to fit view (hold for fullscreen) | Esc to exit fullscreen | G to toggle grid | O to toggle fill/outline | P to toggle info panel | L to toggle layer panel | M to toggle minimap | C to add comment (double-tap for comment panel, hold to toggle visibility) | H for help | Touch: One finger to pan, two fingers to zoom
 				</p>
-				<p class="text-sm text-gray-400 footer-note">
-					When not using sessions, this webapp is client-side only - your GDS file is not uploaded anywhere. Created by <a href="https://outside5sigma.com/" target="_blank" rel="noopener noreferrer" class="creator-link">Wentao</a>. Read or Contribute to source code on <a href="https://github.com/jwt625/gdsjam" target="_blank" rel="noopener noreferrer" class="creator-link">GitHub</a>.
+				<p class="footer-text footer-note">
+					When not using sessions, this webapp is client-side only - your GDS file is not uploaded anywhere. Created by <a href="https://outside5sigma.com/" target="_blank" rel="noopener noreferrer" class="creator-link">Wentao Jiang</a>. Read or Contribute to source code on <a href="https://github.com/jwt625/gdsjam" target="_blank" rel="noopener noreferrer" class="creator-link">GitHub</a>.
+					{#if BUILD_INFO.releaseUrl}
+						<a href={BUILD_INFO.releaseUrl} target="_blank" rel="noopener noreferrer" class="creator-link">GDSJam {BUILD_INFO.version}</a>
+					{:else}
+						<span>GDSJam {BUILD_INFO.version}</span>
+					{/if}{#if BUILD_INFO.shortCommit} · {BUILD_INFO.shortCommit}{/if}
 				</p>
 			</div>
 		{/if}
@@ -639,10 +680,38 @@ onDestroy(() => {
 		background-color: #1a1a1a;
 	}
 
+	.app-body {
+		flex: 1;
+		display: flex;
+		min-height: 0;
+	}
+
 	.viewer-wrapper {
 		flex: 1;
+		min-width: 0;
 		overflow: hidden;
 		position: relative;
+	}
+
+	/* Formerly Tailwind text-sm text-gray-400 (v4 values) */
+	.footer-text {
+		font-size: 0.875rem;
+		line-height: calc(1.25 / 0.875);
+		color: oklch(70.7% 0.022 261.325);
+	}
+
+	/* Formerly Tailwind text-gray-200 max-w-2xl */
+	.embed-empty {
+		max-width: 42rem;
+		color: oklch(92.8% 0.006 264.531);
+	}
+
+	/* Formerly Tailwind text-xl font-semibold mb-2 */
+	.embed-empty-title {
+		font-size: 1.25rem;
+		line-height: calc(1.75 / 1.25);
+		font-weight: 600;
+		margin-bottom: 0.5rem;
 	}
 
 	.upload-overlay {

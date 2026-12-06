@@ -31,6 +31,13 @@ export interface Example {
 	fileSizeMB: number;
 	/** Whether the file is gzip compressed */
 	isCompressed: boolean;
+	/**
+	 * Directory path in the example tree, "/"-separated, no leading or trailing slash
+	 * (for example "photonics/gdsfactory"). Examples without it are listed at the root.
+	 */
+	folder?: string;
+	/** URL to the layout-vs-schematic manifest (`<name>.lvs.json`) for this layout, if any */
+	lvsUrl?: string;
 	/** URL to pre-generated overview preview image */
 	previewOverviewUrl?: string;
 	/** URL to pre-generated detail preview image */

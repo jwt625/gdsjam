@@ -115,7 +115,7 @@ export function buildRenderDiagnostics(
 			if (count > 0) {
 				issues.push({
 					code: "unsupported",
-					message: `Unsupported ${element} element${count === 1 ? "" : "s"} were not rendered`,
+					message: `Unsupported ${element} element${count === 1 ? " was" : "s were"} not rendered`,
 					count,
 				});
 			}

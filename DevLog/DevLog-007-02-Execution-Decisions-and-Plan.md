@@ -1,7 +1,7 @@
 # DevLog-007-02: Execution Decisions and Multi-PR Plan
 
 **Date**: 2026-08-08  
-**Status**: In progress; correctness milestone 1 implemented and validated  
+**Status**: Initial autonomous execution wave complete; milestones pushed and integration-validated through the gated overview prototype
 **Base revision**: `b3bc996` on `main`  
 **Related roadmaps**:
 
@@ -288,9 +288,90 @@ This is intentionally ambitious. If integration pressure arises, mathematical co
 
 ### PR 3+
 
-- [ ] Scene-index/top-cell PR refined from evidence.
-- [ ] Playwright PR refined from stable lifecycle contracts.
-- [ ] Overview prototype PR refined from oracle and benchmark results.
+- [x] Compact scene index, explicit top-cell selection, scoped renderer/minimap, and selected/aggregate bounds implemented and pushed.
+- [x] Playwright testability/browser-smoke foundation implemented and pushed.
+- [x] Parser diagnostics with BOX/TEXT semantics implemented and pushed.
+- [x] Parallel branches composed on an integration branch and validated together.
+- [x] High-repetition scene-index compactness and browser-visible parser diagnostics measured.
+- [x] Complete-overview and slow reference-raster prototypes implemented, pushed, and integration-validated.
+
+### Active branches and milestone commits
+
+| Branch | Milestone commits | State |
+|---|---|---|
+| `feature/devlog-007-correctness-foundation` | `dcda478`, `bf31dcc`, `e96f47b` | Pushed; visible warning, geometry/unit foundation, fixtures, and baseline evidence |
+| `feature/devlog-007-parser-diagnostics` | `0452f45` | Pushed; typed parser diagnostics, BOX polygons, TEXT origin markers |
+| `feature/devlog-007-scene-index` | `473da91`, `98ad6c6` | Pushed; compact hierarchy index and memoized construction |
+| `feature/devlog-007-playwright` | `23bff59`, `c7b8b1b` | Pushed; gated browser API and deterministic desktop/iPad tests |
+| `feature/devlog-007-integration` | `0e0663c` through `84f14b5` | Pushed; all completed slices composed and validated together |
+| `feature/devlog-007-top-cell-ui` | `3de89ac`, `da966d6` | Pushed; explicit multi-top selection and stale-document protection |
+| `feature/devlog-007-scene-benchmarks` | `c1930b0` | Pushed; 100,000-placement compactness benchmark and evidence |
+| `feature/devlog-007-parser-e2e` | `1ceec99` | Pushed; browser-visible unit diagnostics and semantic BOX/TEXT digest |
+| `feature/devlog-007-overview-prototype` | `111f218` | Pushed; gated conservative complete-overview prototype and benchmark |
+| `feature/devlog-007-reference-raster` | `126c976` | Pushed; exact discrete slow raster oracle and evidence |
+
+No pull requests have been opened. The stacked integration branch is validation evidence, not a replacement for the small review branches.
+
+### Combined validation at `84f14b5`
+
+| Check | Result |
+|---|---|
+| Vitest | 25 files, 171 tests passed |
+| Type/Svelte check | 0 errors, 0 warnings |
+| Production build | Passed; 2,219 modules transformed in approximately 10.8 seconds |
+| Playwright | 12/12 passed across desktop Chromium and emulated iPad |
+| Production test-API audit | 103 emitted HTML/JS/CSS assets checked; zero gated E2E markers |
+
+Integration found one contract bug not visible in either isolated branch: parser diagnostics traversed the legacy expanded AREF instances, so one unresolved AREF could be reported once per placement. Diagnostics now traverse compact source references when present; a 3 × 2 unresolved AREF is asserted as six compatibility instances, one source reference, and one diagnostic.
+
+Primary review found a second cross-lifecycle issue before the top-cell branch was pushed: clearing an unselected multi-top canvas left the previous document inside `PixiRenderer`, allowing a fill/LOD action to resurrect stale geometry. `unloadDocument()` now clears graphics/spatial state and nulls the document and render scope; a regression test covers the transition.
+
+### High-repetition scene-index evidence
+
+The committed benchmark uses 21 isolated Node processes across three scenarios for a synthetic 1,000 × 100 AREF (100,000 logical placements):
+
+| Scenario | Median scene-index time | Median incremental index heap | Scene references |
+|---|---:|---:|---:|
+| Legacy expanded only | 164.48 ms | 39,345,912 B | 100,000 |
+| Current compatibility document | 6.83 ms | 35,224 B | 1 |
+| Compact canonical document | 6.52 ms | 35,224 B | 1 |
+
+The deterministic source-representation JSON proxy is 16,708,205 B expanded versus 293 B compact, a 57,025× ratio. This is evidence for the compact scene-index boundary, **not** a parser-memory win: the current compatibility document still retains 100,000 legacy instances and measured 18,413,736 B of retained heap. Removing that adapter requires renderer migration.
+
+### Complete-overview prototype evidence
+
+The feature-gated prototype (`VITE_ENABLE_COMPLETE_OVERVIEW=true`) produces conservative binary coverage masks per layer from the compact scene hierarchy. It visits every selected, resolvable polygon occurrence without a polygon budget and commits a Pixi representation only after a complete artifact is ready. Failed or incomplete output cannot replace a valid same-scope artifact, and stale artifacts from another document/scope are discarded. The vector renderer remains the production default.
+
+The benchmark workload is an 8 × 8 compact AREF with four canonical polygons/layers per placement: 256 logical polygon occurrences over a 1,024 × 1,024 DBU scope.
+
+| Physical raster | DPR | Median generation | Coverage bytes |
+|---:|---:|---:|---:|
+| 128 × 128 | 1 / 2 | 1.02 / 0.83 ms | 65,536 B |
+| 256 × 256 | 1 / 2 | 2.51 / 2.63 ms | 262,144 B |
+| 512 × 512 | 1 / 2 | 9.68 / 9.66 ms | 1,048,576 B |
+
+These numbers include scene-index construction, hierarchy traversal, conservative rasterization, ordering, and telemetry, but exclude Pixi conversion/render cost, GPU memory, and large-layout scaling. Conservative means any pixel touched by polygon area or boundary remains occupied; this is spatial-completeness evidence, not area-exact equivalence.
+
+### Reference-raster evidence
+
+The slow TypeScript oracle uses exact BigInt rational pixel-center tests, even-odd fill, boundary inclusion, integer DBU crops, Y-up world coordinates, and deterministic raw masks. Its 32 × 16 synthetic evidence fixture contains five polygons on three layer/datatype masks:
+
+- Combined union: 252 covered pixels.
+- Conserved polygon coverage: 297 samples, including overlap.
+- Runtime: approximately 0.147–0.155 ms per raster across 250 repeats.
+- Committed raw-mask JSON SHA-256: `d04c2f72fe911fc21f9cb5318fbebbf0fac275d6a7ce7d2f1ca3d801f69bdd8f`.
+
+This oracle is deliberately separate from browser/GPU antialiasing. It supports exact discrete-mask comparisons for small filled-polygon crops; hierarchy flattening, PATH conversion, TEXT, fractional-area coverage, and screenshot tolerance remain outside its current contract.
+
+## Next execution priorities
+
+1. Move overview generation off the main thread and add document/viewport generation IDs plus cancellation before considering default enablement.
+2. Replace run-length Pixi `Graphics` conversion with a measured texture path and benchmark upload/render cost, blank-frame count, and 128/256/512 candidates on representative layouts.
+3. Add world-anchored dynamic tile keys, parent fallback, padded borders, and atomic child swaps.
+4. Migrate exact rendering onto compact scene references so the parser can stop retaining eagerly expanded AREF compatibility instances.
+5. Implement or formally resolve absolute-angle/absolute-magnification STRANS composition; the overview currently marks those scopes incomplete.
+6. Define browser antialiasing/golden-image tolerance against the exact reference raster, then add fixed-viewport goldens.
+7. Decide whether top-cell render scope should be collaboration-synchronized; it is intentionally local viewer state today.
 
 ## Resolved Execution Gates
 
@@ -336,3 +417,55 @@ All 15 final gates were resolved on 2026-08-08. Defaults were accepted except wh
 - Browser-validated the warning with a public 5 nm-DBU synthetic fixture: 1,496.4 ms to warning at 1440 × 900, zero console errors.
 - Saved before/milestone logs, machine-readable reports, screenshot evidence, and reviewed benchmark summaries.
 - Created milestone implementation commit `dcda478` (`feat(renderer): establish geometry correctness diagnostics`).
+- Added typed parser diagnostics for missing/invalid units, malformed geometry, unsupported NODE/TEXTNODE records, unresolved references, and bounded cycle paths. BOX is retained as renderable polygon geometry with provenance; TEXT is retained as content plus an origin marker, not fabricated glyph bounds.
+- Added a compact hierarchy-preserving scene index. Parsed AREFs remain one source reference while the existing renderer continues to receive an expanded compatibility adapter. Shared-subtree bounds are memoized, topology diagnostics remain deterministic, and identity hashing streams geometry rather than serializing a second geometry-sized string.
+- Added a compile-time-gated browser test API and six Playwright tests across desktop Chromium and emulated iPad. Production builds are audited for test-API markers.
+- Rebased and pushed the parser, scene-index, and Playwright milestone branches on the latest correctness foundation.
+- Composed all parallel branches on `feature/devlog-007-integration`; 150 tests, checks, build, browser tests, and the production API audit passed together.
+- Corrected integration behavior so unresolved/cycle diagnostics traverse compact source references instead of multiplying one AREF problem across every legacy-expanded placement.
+- Started a second parallel wave for explicit top-cell UI, high-repetition scene-index benchmarks, and browser-visible parser diagnostics.
+- Added explicit multi-top selection with “Show all,” selected/aggregate bounds, renderer root scoping, and a scoped minimap. Single-top files remain automatic.
+- Added browser proof that missing/invalid units show `partial-malformed` plus provisional-scale wording and that BOX/TEXT semantic markers survive into a deterministic digest.
+- Measured the compact scene-index boundary at 100,000 logical placements. One compact AREF cuts index construction from a 100,000-reference traversal to one reference, while confirming that eager parser compatibility instances remain the dominant memory debt.
+- Fixed stale renderer state discovered during top-cell review so an unloaded render scope cannot resurrect the prior document.
+- Composed the full second wave at `c5e0f88`; 156 unit tests and 12 desktop/tablet browser tests passed together.
+- Started isolated complete-overview and slow reference-raster prototype tracks for the next renderer phase.
+- Added an exact discrete reference raster for small integer-DBU crops with per-layer masks and overlap conservation.
+- Added a default-off complete-overview prototype that builds conservative per-layer coverage before atomic Pixi replacement and rejects incomplete, unsupported, or stale-scope artifacts.
+- Benchmarked physical overview resolutions at DPR 1 and 2; selected 256 physical pixels as the current prototype starting point, subject to Pixi/GPU and large-layout measurements.
+- Composed the third wave at `84f14b5`; 171 unit tests, 12 browser tests, checks, build, and production test-API audit passed together.
+- Closed the initial autonomous execution wave with all milestone and integration branches pushed and no pull requests opened.
+
+## 2026-12-05 landing
+
+`feature/devlog-007-integration` landed on `main` by fast-forward at `209df0f` (DevLog-008 workstream W0). The merge commit `3affc36` brought `main` (`188c732` geometry/release hardening, the release-tag CI commits, the DevLog-008-00 plan) into the integration branch; `1cf5b12` makes Playwright read `E2E_PORT` (default 4173, `--strictPort`); `209df0f` git-ignores `artifacts/devlog-008/`.
+
+### Conflicts and resolutions
+
+| File | Resolution |
+|---|---|
+| `src/types/gds.ts` | Kept the branch's required `diagnostics: GDSParserDiagnostics`; dropped `main`'s optional `GDSDocumentDiagnostics` (a subset of it). |
+| `src/lib/gds/GDSParser.ts` | Kept the branch's BOX polygons, TEXT labels, NODE/TEXTNODE unsupported records, malformed/unit/unresolved/cycle diagnostics and compact source references. Kept `main`'s PATH fix (width/pathtype start at 0 per element; no leakage from the previous PATH), the absolute-width PATH and PATH-type-outside-0..2 unsupported records (now through `addUnsupported` with the record index), and the STRANS-aware hierarchy bounds with translation-normalized caching. The bounds cache is gated on the parser's own cycle diagnostics instead of a second cycle traversal. TEXT origin markers now pass through the same hierarchy transform as polygons when bounds are computed. |
+| `src/lib/diagnostics/renderDiagnostics.ts` | Branch logic (typed parser diagnostics, `partial-malformed`, paths) plus `main`'s singular/plural "was/were not rendered" wording. |
+| `src/lib/renderer/PixiRenderer.ts` | Both: the branch's render scope, overview container and `unloadDocument`, plus `main`'s stored progress callback so deferred LOD re-renders still report final diagnostics. `GDSRenderer.ts` merged cleanly: `rootCellNames` scoping plus `composeGDSHierarchyTransform`. |
+| `src/App.svelte`, `src/vite-env.d.ts` | Merged cleanly: top-cell selector and gated test API next to the build-version footer and its env types. |
+| `tests/diagnostics/renderDiagnostics.test.ts` | Kept both tests. `main`'s unsupported-element test now uses NODE/TEXTNODE, because BOX and TEXT are supported. |
+| `tests/renderer/GDSRenderer.completeness.test.ts` | Kept the branch's root-scope tests and `main`'s absolute-STRANS test. |
+| `tests/gds/DevLog007Fixtures.test.ts` (no textual conflict) | `main`'s "BOX is unsupported" test contradicted gate 4 (BOX renders). It now asserts that a BOX inserted into a real fixture becomes one `sourceType: "box"` polygon on 7/0 with no unsupported diagnostics. |
+| `tests/renderer/PixiRenderer.diagnostics.test.ts` (no textual conflict) | Its fixture document gained the required `diagnostics` and `texts` fields. |
+
+Known gaps carried forward (not changed here): `LayoutSceneIndex.referenceBounds` still ignores absolute STRANS flags, and the complete-overview prototype reports absolute transforms as unsupported instead of composing them.
+
+### Validation at `209df0f`
+
+| Check | Result |
+|---|---|
+| Vitest | 26 files, 177 tests passed |
+| Type/Svelte check (`pnpm check`) | 0 errors, 0 warnings |
+| Biome (`pnpm lint`) | Exit 0; 76 warnings, 1 info (78 recorded before DevLog-007; no new warnings) |
+| Production build | Passed; 2,220 modules transformed in 10.80 s |
+| Playwright (`E2E_PORT=48101`) | 12/12 passed, desktop Chromium and emulated iPad |
+| Production test-API audit | 103 emitted assets, zero gated E2E markers |
+| GitHub CI on `main` | Run 47599114234 (`lint-and-typecheck`) succeeded in 59 s |
+
+Raw logs: `artifacts/devlog-008/2026-12-05-w0-landing/` in the integration worktree (git-ignored).
