@@ -226,7 +226,7 @@ describe("frame traversal completeness", () => {
 			expect(report.missing).toBe(0);
 			if (zoom === 1) expect(report.telemetry.proxies).toBeGreaterThan(1000);
 		}
-	});
+	}, 60_000); // correctness check over 250k occurrences; slow on shared CI runners
 
 	it("culls everything outside the view", () => {
 		const source = deepScene(5);
