@@ -334,7 +334,7 @@ An agent that needs a change in a file it does not own records the request in it
 - [x] W14 dockable layer panel, `17d4c22` + `18f9f47`, merged `1eb731d`, `76ff313`. Dock button and edge snap; docked column 300 px, viewer shrinks; collapsed while docked = 32 px rail like the left side-panel rail (user request); floating panels follow the column edge; desktop >= 1024 px only.
 - [x] W15 LVS resizable Hierarchy/Report column, `e9bfd17`, merged `5687e6a`. Splitter in side-by-side and stacked layouts; persisted; fixed schematic zoom drift on resize and narrow-report overflow.
 - [x] README brought up to date (features, stack, URL parameters, architecture, acknowledgments)
-- [ ] web-v0.3.3: W13-W15 + README, independent of W8a
+- [x] web-v0.3.3 released from `c4bcbd3` (W13, W14, W15, W8a, README); deploy run 47623100925 succeeded.
 - [x] W8a Pixi removal, `d704aa5`, merged `e32868a` (plus `35f99a0` e2e helper fix). pixi.js, rbush and `VITE_RENDERER` gone; vitest 541 -> 492 (Pixi-only tests); lint 76 -> 72 warnings.
 - [ ] W8 default WebGL2, pixi removed, regression checklist green
 - [ ] Fresh-context audit 1 and fixes
@@ -414,3 +414,5 @@ An agent that needs a change in a file it does not own records the request in it
 - 2026-12-05, trunk gate after merging W15, W8a, W14 (+ rail follow-up), W13 at `0ae51d2` (WebGL2 only): check 0 errors, lint 72 warnings, vitest 515 passed, build OK, Playwright 69 passed, gl config 33 passed; about 2.5 min end to end.
   - Merge fixes: the W15 LVS e2e helper still queried the removed `getRendererKind` (dropped); Minimap import conflict between W8a and W14 (kept the dock follower, dropped the unused document minimap source).
   - W8a included in `web-v0.3.3` because it finished before the UI work; nothing waited on it.
+- 2026-12-05, `web-v0.3.3` released (`c4bcbd3`, deploy run 47623100925). Production smoke (1440 x 900, DPR 2): version v0.3.3; header fold grows the canvas 734 -> 831 CSS px; docking the layer panel narrows it 1127 -> 827 px (300 px column); LVS view 486/489 matched; no console errors.
+- 2026-12-05, cleanup after `web-v0.3.3` (same procedure as the earlier cleanup): removed 8 branches merged into `main`, on origin and locally, with their worktrees; untracked evidence moved into the main checkout's `artifacts/devlog-008/` (now 436 MB). Deleted tips: picking `0891b0c`, layerprops `7a4c17f`, footer `2acb713`, patterns `567c79f`, header-help `627814a`, layer-dock `18f9f47`, lvs-resize `e9bfd17`, final `d704aa5`. Remaining: `main` and the trunk (kept for the rest of W8).
