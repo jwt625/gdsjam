@@ -13,7 +13,8 @@ async function loadFixture(page: Page) {
 	await page.evaluate(async (bytes) => {
 		const api = window.__GDSJAM_TEST__ as GDSJamTestApi;
 		await api.loadFixture(Uint8Array.from(bytes).buffer, "transformed_sref.gds");
-		await api.waitForRenderIdle();
+		// Generous: the suite runs next to Infinera loads that saturate the CPU.
+		await api.waitForRenderIdle({ timeoutMs: 60_000 });
 	}, fixture);
 	// Overlays redraw in the next animation frame.
 	await page.evaluate(
@@ -96,17 +97,28 @@ test("overlay canvases sit around the layout canvas and follow the viewport", as
 
 	const overlay = page.getByTestId("overlay-canvas");
 	const database = await metersPerDBU(page);
+	// PixiRenderer reports a provisional transform while an LOD re-render is in flight (the overlays
+	// skip it), so compare against the viewport read in the same poll until both settle.
 	const check = async () => {
-		const viewport = await page.evaluate(() => window.__GDSJAM_TEST__?.getWorldViewport());
-		if (!viewport) throw new Error("no viewport");
-		const expected = expectedOverlayState(viewport, database);
-		await expect(overlay).toHaveAttribute("data-grid-spacing-dbu", String(expected.gridSpacing));
-		await expect(overlay).toHaveAttribute("data-scale-bar", expected.scaleBar);
+		await expect
+			.poll(async () => {
+				const viewport = await page.evaluate(() => window.__GDSJAM_TEST__?.getWorldViewport());
+				if (!viewport) throw new Error("no viewport");
+				const expected = expectedOverlayState(viewport, database);
+				return {
+					grid:
+						(await overlay.getAttribute("data-grid-spacing-dbu")) === String(expected.gridSpacing),
+					scaleBar: (await overlay.getAttribute("data-scale-bar")) === expected.scaleBar,
+				};
+			})
+			.toEqual({ grid: true, scaleBar: true });
 	};
 	await check();
-	await page.evaluate(() =>
-		window.__GDSJAM_TEST__?.setWorldViewport({ minX: 1000, minY: 1000, maxX: 1300, maxY: 1200 }),
-	);
+	await page.evaluate(async () => {
+		const api = window.__GDSJAM_TEST__;
+		await api?.setWorldViewport({ minX: 1000, minY: 1000, maxX: 1300, maxY: 1200 });
+		await api?.waitForRenderIdle({ timeoutMs: 60_000 });
+	});
 	await check();
 
 	// Coordinate readout: cursor at the canvas center reads the world viewport center (hover only;
