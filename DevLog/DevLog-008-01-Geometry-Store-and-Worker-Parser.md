@@ -1,8 +1,8 @@
 # DevLog-008-01: Geometry Store and Worker Parser (W1)
 
 **Date**: 2026-12-05
-**Status**: In progress (Wave 0: new files only)
-**Branch / worktree**: `feature/devlog-008-geometry` / `gdsjam-geometry`, based on `feature/devlog-007-integration@84f14b5`
+**Status**: Wave 0 complete (new files only; not wired). Handoff below.
+**Branch / worktree**: `feature/devlog-008-geometry` / `gdsjam-geometry`, based on `feature/devlog-007-integration@84f14b5`, merged with `feature/devlog-008-integration@086757d` at 18:58
 **Master plan**: [DevLog-008-00](DevLog-008-00-Instanced-Renderer-Hierarchy-and-Interactive-LVS-Plan.md) (contracts C1 instance path, C2 geometry store)
 **Inherited decisions**: [DevLog-007-02](DevLog-007-02-Execution-Decisions-and-Plan.md) 15-38 (integer DBU canonical, `metersPerDBU` physical truth, Y-up, deterministic source-ordinal identity, BOX/TEXT semantics, completeness diagnostics)
 
@@ -34,6 +34,7 @@ Wave 0 adds new files only. `GDSParser.ts`, `PixiRenderer.ts`, `GDSRenderer.ts`,
 - Record index counting identical to the legacy record list, so diagnostic `recordIndex` values match.
 - Stops at ENDLIB (subsumes `trimTrailingPadding`). Structural corruption (record length < 4 or odd, first record not HEADER) throws like the legacy parser.
 - Legacy-compatible element semantics, including LAYER/DATATYPE carry-over between elements, BOX datatype = BOXTYPE, TEXT layer key `layer:texttype`, BOUNDARY/BOX with fewer than three unique points dropped with a malformed diagnostic, PATH accepted when its outline has at least two points.
+- Main parser rules (merged at 18:58): PATH width and pathtype reset per element; absolute (negative) WIDTH and PATHTYPE outside 0..2 are recorded as unsupported diagnostics (outline uses `|WIDTH|`; PATHTYPE 4 is drawn flush like the legacy parser); hierarchy bbox caching only for acyclic hierarchies.
 - PROPATTR/PROPVALUE on SREF/AREF: attribute `0` is the instance name (finding below). Names are stored in a document string table.
 - AREF: stored once with both lattice vectors, cols and rows. Never expanded.
 
@@ -58,34 +59,41 @@ Wave 0 adds new files only. `GDSParser.ts`, `PixiRenderer.ts`, `GDSRenderer.ts`,
 
 ### Absolute STRANS semantics (decision)
 
-GDS absolute magnification/angle mean the instance's world magnification/angle does not inherit from ancestors. Translation and lattice still transform with the parent. World linear part = `s_eff * Rot(theta_eff) * F^(m_parent xor m_ref)`, with `theta_eff = absAngle ? theta_ref : theta_parent + (m_parent ? -theta_ref : theta_ref)` and `s_eff = absMag ? mag_ref : s_parent * mag_ref`. Hierarchical bboxes are computed with each cell as the root (identity context): context-free memoized bboxes for subtrees without absolute flags, context traversal for subtrees with them. gdstk and KLayout do not implement absolute flags, so these tests use hand-derived expectations.
+GDS absolute magnification/angle mean the instance's world magnification/angle does not inherit from ancestors. Translation and lattice still transform with the parent. World linear part = `s_eff * Rot(theta_eff) * F^(m_parent xor m_ref)`, with `theta_eff = absAngle ? theta_ref : theta_parent + (m_parent ? -theta_ref : theta_ref)` and `s_eff = absMag ? mag_ref : s_parent * mag_ref`. Hierarchical bboxes are computed with each cell as the root (identity context): context-free memoized bboxes for subtrees without absolute flags, context traversal for subtrees with them. gdstk and KLayout do not implement absolute flags, so these tests use hand-derived expectations. Since the 18:58 merge the canonical implementation is `composeGDSHierarchyTransform` (`src/lib/layout/AffineTransform.ts`); `composeReferenceAffine` calls it whenever a reference carries an absolute flag, and a randomized test checks agreement.
 
 ### Instance paths (C1)
 
 - Segment: unique sibling name, else `name@ordinal`; unnamed `@ordinal`. Array element suffix `[col,row]`.
 - Level 0 (the top cell itself) formats as `/`; `""` also parses as level 0.
-- Names containing `/`, `@`, `[` or `]` cannot be represented unambiguously and are treated as unnamed (cross-workstream note for W5).
-- Utilities: `formatInstancePath`, `parseInstancePath`, `resolveInstancePath -> {cellId, worldAffine, level, ...}`, `childrenOf` (lazy generator, one entry per SREF/AREF), `arrayElements` (lazy), `occurrenceBBox`.
+- C1 amendment (master plan `b609680`): instance names are percent-encoded in segments, `%` `/` `[` `]` `@` as `%25` `%2F` `%5B` `%5D` `%40`, decoded on parse (hex case-insensitive). Nothing else is escaped; an empty PROPVALUE counts as unnamed.
+- Utilities: `formatInstancePath`, `parseInstancePath`, `resolveInstancePath -> {path (canonical), level, cellId, worldAffine, parentWorldAffine, steps, wholeArray}`, `childrenOf` (lazy generator, one entry per SREF/AREF), `arrayElementPaths` (lazy), `arrayElementAffine`, `occurrenceBBox`.
 
 ## TODO
 
 - [x] Read master plan, DevLog-007-02, legacy parser, layout modules, types
 - [x] Determine the instance-name PROPATTR key on the Infinera GDS
 - [x] Add `earcut` dependency
-- [ ] Types, growable builders, triangulation
-- [ ] Binary reader with diagnostics parity
-- [ ] Hierarchy: resolution, unresolved/cycle diagnostics, top cells, absolute-aware bboxes
-- [ ] Instance-path utilities
-- [ ] Legacy adapter
-- [ ] Worker and client
-- [ ] Tests: legacy equivalence on all fixtures, triangle area, path round-trip, absolute STRANS, AREF O(1), paths, adapter, worker fallback
-- [ ] Golden paths file from the Infinera GDS
-- [ ] Benchmark (Node; headless Chromium worker smoke)
-- [ ] Wiring plan, handoff notes
+- [x] Types, growable builders, triangulation
+- [x] Binary reader with diagnostics parity
+- [x] Hierarchy: resolution, unresolved/cycle diagnostics, top cells, absolute-aware bboxes
+- [x] Instance-path utilities (plus C1 percent-encoding amendment)
+- [x] Legacy adapter
+- [x] Worker and client
+- [x] Tests: legacy equivalence on all fixtures, triangle area, path round-trip, absolute STRANS, AREF O(1), paths, adapter, worker fallback
+- [x] Golden paths file from the Infinera GDS; cross-check against the Python golden list and LVS manifest
+- [x] Merge `feature/devlog-008-integration`, adopt main parser rules and `composeGDSHierarchyTransform`
+- [x] Benchmark (Node) and headless Chromium worker smoke (Vite dev and build)
+- [x] Wiring plan, handoff notes
+- [ ] Wave 1 (W8, not this workstream): wiring per the plan below
 
 ## Progress
 
 - 2026-12-05 18:40: Read contracts and legacy code. Plan written.
+- 2026-12-05 18:58 (`add3607`): reader, triangulation, hierarchy, instance paths, adapter, worker and client, tests, golden file. Legacy equivalence passes on every committed fixture and the Infinera GDS.
+- 2026-12-05 18:58 (`b6ad384`): merged `feature/devlog-008-integration` (DevLog-007 landed on main).
+- 2026-12-05 19:00 (`b44a337`): aligned with the main parser rules (per-element PATH reset, unsupported PATH diagnostics, acyclic-only bbox cache, cycle bbox semantics) and switched absolute STRANS composition to `composeGDSHierarchyTransform`; 200 random chains agree with it.
+- 2026-12-05 19:08 (`94362f9`): C1 percent-encoding with hostile-name round-trip tests; one shared empty reference table and unresolved-name map for leaf cells; benchmark script; golden file conventions mention the encoding (paths unchanged).
+- 2026-12-05 19:10: benchmark, worker smoke, checks recorded below.
 
 ## Findings
 
@@ -99,10 +107,75 @@ Scanned every PROPATTR/PROPVALUE in the Infinera `outputs/layout.gds` (read in p
 - Source of the key: kfactory 2.1.0 (`kfactory/conf.py`, `class PROPID(IntEnum): NAME = 0, PURPOSE = 1`), used by gdsfactory 9.23.0 with KLayout 0.30.5 (versions confirmed in the layout project's venv and the file's META records).
 - Decision: instance name = PROPVALUE of PROPATTR `0` on SREF/AREF outside `$$$`-prefixed context cells.
 
+### Infinera hierarchy facts (TS store)
+
+- 577 cells, 1,992 polygons, 8,527 references, 78,031 AREF elements stored as lattices (legacy expands them to 81,061 instances).
+- 9,406 occurrences under `infinera_pic`, max level 6 (by level: 26, 340, 7,945, 774, 320, 1). No duplicate sibling names.
+- Non-orthogonal rotations exist (263.02, 137.1155, 245 deg), so some occurrence bboxes are non-integer.
+- Legacy top-cell detection returns `[$$$CONTEXT_INFO$$$, infinera_pic]`: the context cell's own references are ignored, and nothing references it. The store reproduces this for parity (open decision below).
+
+### Python cross-check
+
+`scripts/devlog-008/geometry-crosscheck-golden.mjs` against the layout project's `outputs/lvs/golden_paths.json` and `outputs/lvs/infinera_pic.lvs.json` (read in place, not committed):
+
+- 60 / 60 golden paths resolve to the same cell, level and world bbox; max bbox delta 0.00047 DBU (tolerance 2 DBU).
+- 543 / 543 `components[].layout.paths` resolve, and each formats back to the same canonical string.
+
+## Decisions and deviations from C2
+
+1. Closing vertex stripped: stored rings have no repeated closing vertex; the adapter re-adds it for closed rings, so `cell.polygons` stays identical to the legacy parser.
+2. Empty bbox is `[+Inf, +Inf, -Inf, -Inf]` in the store (`isEmptyBBox`); the adapter maps it to zeros like the legacy parser.
+3. `colVector`/`rowVector` are per-element lattice steps (GDS displacement / count), not the GDS displacement points. The adapter re-multiplies for the legacy `references`.
+4. Hierarchical bboxes are nested: each child's hierarchical bbox is transformed into the parent (same as the Python exporter). Equivalent to the legacy flat traversal on every file tested; with non-orthogonal rotations a nested bbox can be slightly looser than a flat one.
+5. TEXT origins are included in local and hierarchical bboxes (legacy parity). The Python exporter excludes them; none of the 60 golden paths changes.
+6. Absolute WIDTH PATH: outline uses `|WIDTH|`, flagged unsupported (the parent-magnification exemption is not modeled). PATHTYPE 4: flush outline plus unsupported diagnostic, like the main parser.
+7. Leaf cells share one empty `ReferenceTable` and one empty unresolved-name map (read-only).
+8. Edge invariant: one edge per stored vertex; zero-width PATH polylines are flagged `POLY_FLAG_POLYLINE` and pad with one zero-length edge.
+9. `float32-precision` issue when a cell's local extent exceeds 2^24 DBU (positions are origin-relative, so only very large single cells hit it; none in the corpus).
+10. Degenerate shapes are kept and flagged (`ZERO_AREA`, `AREA_MISMATCH` for self-intersecting rings, `DUPLICATE_VERTEX`, `UNCLOSED`) and listed in `geometry.issues`, never silently dropped. BOUNDARY/BOX with fewer than three unique points remain dropped with a malformed diagnostic (legacy parity).
+11. Instance names inside `$$$`/`CONTEXT_INFO` cells are not read as names.
+12. Worker: one worker per parse, terminated on result, error or abort (abort = `terminate()`); progress throttled to one message per 50 ms. Vitest and other non-browser hosts fall back to the main thread.
+
+## Evidence
+
+- Tests (2026-12-05 19:07): full suite 31 files, 222 tests passed, with the opt-in `GDSJAM_INFINERA_GDS` and `GDSJAM_LOCAL_GDS` (Infinera, TLS08C) set. Geometry suite alone without opt-in files: 5 files, 40 passed, 1 skipped.
+- `pnpm check`: 0 errors, 0 warnings. Biome on all W1 files: clean. `pnpm build`: passes (the worker is not yet imported by the app, so it is not in the app bundle).
+- Legacy equivalence (adapter vs `parseGDSII`, all cells, polygons, texts, references, instances, diagnostics, bboxes): every committed fixture, synthetic coverage files, Infinera (577 cells), PIC_example, TLS08C (141,595 polygons, 80,152 PATHs).
+- Benchmark: [geometry-2026-12-05.md](benchmarks/devlog-008/geometry-2026-12-05.md). Parse 1.8x to 5.1x faster than legacy on real layouts; parse output 5.6x to 13.7x smaller; the 1000 x 100 AREF stays 13.2 kB. 40 B/vertex all-in met on TLS08C (32.9), Infinera (37.6), pic-component-showcase (40.0); exceeded on tt02 (40.6) and sg13g2 (51.2) from per-batch object overhead.
+- Worker smoke in headless Chromium (Playwright), raw output in `artifacts/devlog-008/2026-12-05-geometry-worker-smoke/`:
+
+| Host | File | Worker ms | Main-thread ms | Input transferred | Polygons worker = main | Triangles match | Abort |
+|---|---|---:|---:|---|---|---|---|
+| Vite dev (port 48111) | Infinera | 83.4 | 77.4 | yes | 1,992 | yes | AbortError |
+| Vite dev (port 48111) | TLS08C | 115.8 | 234.0 | yes | 141,595 | yes | AbortError |
+| Vite build + preview | Infinera | 57.3 | 74.3 | yes | 1,992 | yes | AbortError |
+| Vite build + preview | TLS08C | 95.9 | 233.7 | yes | 141,595 | yes | AbortError |
+
+  The build emits the worker as its own chunk (`gdsParse.worker-*.js`, 32.4 kB). No console errors. Worker ms includes structured-clone transfer of the result.
+
 ## Cross-workstream requests
 
-(filled in as work proceeds)
+- W2 (renderer): compose instance transforms with `composeReferenceAffine` (absolute STRANS via `composeGDSHierarchyTransform`); use `subtreeHasAbsoluteTransform` to decide when a cell's instances cannot share a context-free transform. `colVector`/`rowVector` are per-element steps: element `(i, j)` offset = `i * colVector + j * rowVector` in the parent frame. Positions are relative to `cell.origin`, so the instance transform is `world * translate(origin)`.
+- W5 (LVS): TEXT origins are inside the TS bboxes (Python excludes them); the golden file states this. Use the percent-encoded segment form for names with reserved characters.
+- Orchestrator decisions:
+  1. Top-cell detection: legacy (and this store, for parity) lists `$$$CONTEXT_INFO$$$` as a top cell; W5 says to ignore it. Proposal: keep `topCellIds` as legacy, and have the top-cell selector and LVS skip `isContextCellName` cells. If you prefer the store to drop it, it is a one-line change in `findTopCells`, but the adapter equivalence test then needs a matching legacy change.
+  2. Root `.gitignore` already ignores `artifacts/devlog-008/`; the extra `artifacts/devlog-008/.gitignore` from this branch was removed.
+- W4 / package.json owner: `earcut ^3.2.4` added (ships its own types).
+- Optional follow-up for the 40 B/vertex target: pack per-cell batch tables into SoA arrays to remove the about 1 kB per-batch object overhead (sg13g2, tt02).
 
-## Wiring plan (Wave 1)
+## Wiring plan (Wave 1, W8; not done here)
 
-(filled in at handoff)
+1. `src/lib/utils/gdsLoader.ts`: replace `parseGDSII(arrayBuffer, fileName, onProgress)` with `parseGeometry(arrayBuffer, {onProgress, signal})` from `src/workers/gdsParseClient.ts`, then `toLegacyDocument(geometry)` while the legacy renderer is in use. Build `FileStatistics` from `geometry.statistics` (cells, polygons, vertices, references, AREF elements, parse ms), per-layer counts from the batches (`polygonCount` per `layerId`), plus file name and size. Cancel the previous load's `AbortController` when a new file is opened. The DXF branch is unchanged.
+2. `src/stores/gdsStore.ts`: `setDocument` also stores the `LayoutGeometry` (new field) next to the adapted `GDSDocument`. Statistics `totalInstances` comes from the adapter (`instances` count) until the renderer stops needing expanded AREFs.
+3. Top cells: from `geometry.topCellIds` mapped through `cellNames`, after the orchestrator decision on context cells.
+4. Diagnostics banner: `geometry.diagnostics` (identical to the legacy diagnostics, verified) plus a separate list for `geometry.issues` (degenerate shapes, malformed AREF, duplicate names, unknown records, Float32 precision).
+5. Minimap, Python editor, `LayoutSceneIndex` and the complete overview keep consuming the adapted `GDSDocument` until W2 lands; then `LayoutSceneIndex` is rebuilt on `LayoutGeometry` (hierarchical bboxes and references are already there) and the adapter's AREF expansion is dropped (`toLegacyDocument(geometry, {expandArrays: false})`).
+6. W2's renderer consumes `LayoutGeometry` directly: batches are upload-ready (`positions`, `triangles`, `edges`); `collectTransferables` lists the buffers if the geometry must move again (for example to a render worker).
+7. Remove the legacy parser only after W2 renders from the store and the E2E baseline passes; keep `tests/geometry/legacyEquivalence.test.ts` until then.
+
+## Open issues
+
+- Context-cell top-cell decision (above).
+- 40 B/vertex all-in exceeded on batch-heavy files (sg13g2 51.2, tt02 40.6).
+- Progress during the record loop is coarse for files under about 100 ms (two messages); acceptable, since the parse is short.
+- Absolute-width PATH and PATHTYPE 4 extensions remain unsupported (diagnostic), as in the main parser.
