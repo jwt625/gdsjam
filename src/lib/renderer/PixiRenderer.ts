@@ -86,6 +86,7 @@ export class PixiRenderer {
 	private overviewTelemetry: CompleteOverviewTelemetry | null = null;
 	private overviewOwnerDocument: GDSDocument | null = null;
 	private overviewOwnerScopeKey: string | null = null;
+	private renderProgressCallback: RenderProgressCallback | null = null;
 
 	// LOD metrics tracking
 	private visiblePolygonCount = 0;
@@ -692,6 +693,9 @@ export class PixiRenderer {
 		overrideScale?: number,
 		renderScope?: DocumentRenderScope,
 	): Promise<void> {
+		if (onProgress) this.renderProgressCallback = onProgress;
+		const progressCallback = onProgress ?? this.renderProgressCallback ?? undefined;
+
 		// Store document for incremental re-rendering
 		this.currentDocument = document;
 		this.currentRenderScope = renderScope
@@ -699,7 +703,7 @@ export class PixiRenderer {
 			: { topCellNames: [...document.topCells], bounds: { ...document.boundingBox } };
 		this.documentUnits = document.units;
 
-		onProgress?.(0, "Preparing to render...");
+		progressCallback?.(0, "Preparing to render...");
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		if (import.meta.env.VITE_ENABLE_COMPLETE_OVERVIEW === "true") {
 			const overviewScopeKey = this.overviewScopeKey(this.currentRenderScope);
@@ -790,7 +794,7 @@ export class PixiRenderer {
 					layerVisibility: this.layerVisibility,
 					rootCellNames: this.currentRenderScope.topCellNames,
 				},
-				onProgress,
+				progressCallback,
 			);
 
 			// Store results
@@ -798,7 +802,7 @@ export class PixiRenderer {
 			this.totalRenderedPolygons = result.totalPolygons;
 
 			if (!skipFitToView) {
-				onProgress?.(90, "Fitting to view...");
+				progressCallback?.(90, "Fitting to view...");
 				await new Promise((resolve) => setTimeout(resolve, 0));
 				this.fitToView();
 				// Initialize zoom thresholds after fitToView
@@ -812,7 +816,7 @@ export class PixiRenderer {
 				renderedPolygons: result.renderedPolygons,
 				polygonBudget: scaledBudget,
 			});
-			onProgress?.(100, renderStatusMessage(diagnostics), diagnostics);
+			progressCallback?.(100, renderStatusMessage(diagnostics), diagnostics);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			const isLikelyOOM =
@@ -823,7 +827,7 @@ export class PixiRenderer {
 			this.updateViewport();
 
 			if (isLikelyOOM) {
-				onProgress?.(
+				progressCallback?.(
 					100,
 					"Rendering paused (memory limit reached)",
 					failedRenderDiagnostics(error),
@@ -833,7 +837,7 @@ export class PixiRenderer {
 				);
 			}
 
-			onProgress?.(100, "Rendering failed", failedRenderDiagnostics(error));
+			progressCallback?.(100, "Rendering failed", failedRenderDiagnostics(error));
 			throw error;
 		}
 	}
