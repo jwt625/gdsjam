@@ -3,7 +3,7 @@
  *
  * This module consolidates all keyboard shortcuts in the application:
  * - Renderer shortcuts: Arrow keys (pan), Enter/Shift+Enter (zoom), F (fit), G (grid)
- * - Viewer shortcuts: P (panels), L (layers), M (minimap), O (fill/outline)
+ * - Viewer shortcuts: P (panels), L (layers), M (minimap), O (fill style: solid, pattern, outline)
  * - App shortcuts: Ctrl/Cmd+O (open file)
  *
  * Features:

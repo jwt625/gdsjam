@@ -162,7 +162,7 @@ function registerKeyboardShortcuts(): void {
 			callback: () => {
 				renderer?.toggleFill();
 			},
-			description: "Toggle fill/outline mode",
+			description: "Cycle fill: solid, pattern, outline",
 		},
 	]);
 }
