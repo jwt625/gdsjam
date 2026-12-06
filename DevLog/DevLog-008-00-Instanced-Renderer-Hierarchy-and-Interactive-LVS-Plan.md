@@ -1,7 +1,7 @@
 # DevLog-008-00: Instanced Renderer, Hierarchy Picking, and Interactive LVS (Master Plan)
 
 **Date**: 2026-12-05
-**Status**: Wave 0 mostly complete (W0, W5 done); Wave 1 starting
+**Status**: Wave 0 complete except W2; Wave 1 in progress (W4 and W1 wiring landed on trunk; W2, W3 running)
 **Base**: `main` at `29b8636`; unmerged DevLog-007 work on `feature/devlog-007-integration` at `84f14b5`
 **Role split**: the primary session is the orchestrator (plans, contracts, branch/worktree management, integration review, this tracker). All implementation is delegated to subagents, one workstream each, with exclusive file ownership.
 **Related**: [DevLog-007-00](DevLog-007-00-Semantic-Chipmap-and-EDA-Analysis-Roadmap.md), [DevLog-007-02](DevLog-007-02-Execution-Decisions-and-Plan.md)
@@ -207,19 +207,29 @@ An agent that needs a change in a file it does not own records the request in it
 ### Wave 0
 - [x] W0 integration landed on `main` (fast-forward to `209df0f`; bench `cf25489`, docs `258e4eb`; CI green). Vitest 26 files / 177 tests, check 0/0, biome 76 warnings (no new), build OK, Playwright 12/12, test-API audit 0 markers.
 - [x] W0 baseline perf captured: `DevLog/benchmarks/devlog-008/baseline-pixi-2026-12-05.md`, script `scripts/devlog-008/bench_viewer.mjs`
-- [ ] W1 geometry core (new files, tests, benchmark)
+- [x] W1 geometry core: `feature/devlog-008-geometry`.
+  - Golden paths match the Python exporter 60/60 (max bbox delta 0.0005 DBU); 543/543 manifest paths resolve.
+  - Node retained memory, legacy vs store: Infinera 73.8 vs 5.4 MiB; tt02 51.9 vs 7.0 MiB; 1000 x 100 AREF 71.1 vs 0.013 MiB.
+  - Parse: Infinera 187 vs 37 ms.
+  - 40 B/vertex budget met on large layouts; sg13g2 51.2 and tt02 40.6 accepted (per-batch overhead, small absolute size).
 - [ ] W2 WebGL2 core (new files, standalone harness page, tests)
 - [x] W5 manifest exporter, golden paths, HF upload (PlayGround commit `3696d20`, not pushed; HF dataset commit `76d2680`). 489 components: exact 97, alias 339, geometry 50, none 3; 543 paths all resolve; 406 layout-only paths; 257 nets; 451 schematic items, 15 groups. Manifest 566,238 B.
 - [x] W5 follow-up: hierarchy-node `layout` field on 16 nodes, re-uploaded (PlayGround `ec21ca2`, HF `0ffd53b`, 568,289 B)
-- [ ] W5 follow-up 2: hierarchy `color`/`desc`, `items[].kind`, C1 escaping in the Python path formatter, re-upload
+- [x] W5 follow-up 2: hierarchy `color`/`desc` (15 subsystems), `items[].kind` (device 181, wire 176, label 85, frame 9), C1 escaping in Python with unit checks, no path changes. PlayGround `ae42081`; HF `34eb30f`; manifest 577,692 B, sha256 `bc9f33d4...59ec`.
 - [x] W6 LVS core: commits `1d1fb93`, `e742b8b`, `b42a210` on `feature/devlog-008-lvs`.
   - Tests: 84 LVS tests, 255/255 suite. Two Playwright harness runs, on the mini fixture and the real Infinera manifest (489 components, 0 warnings, fetch to index in 33 ms).
   - Open for Wave 2: touch pan/zoom in the schematic, nested subsystem rows in the report, key-scope rules while LVS is open, and keeping LVS URL state out of collaboration sync.
 
 ### Wave 1
-- [ ] W1/W2 merged `main`, wired behind `VITE_RENDERER`
+- [x] W1 wired: the worker geometry parser is the default (`VITE_PARSER=legacy` escape hatch). `gdsStore.geometry` is available. A new load aborts the previous one. Context cells are no longer top cells. Landed on the trunk.
+  - Browser parse: Infinera 210 -> 86 ms; tt02 152 -> 66 ms.
+  - Heap is unchanged: Pixi dominates it.
+- [ ] W2 wired behind `VITE_RENDERER`
 - [ ] W3 minimap/overlays off pixi
-- [ ] W4 FE simplification and side panel
+- [x] W4 side panel and FE simplification, landed on the trunk `3759fe3`.
+  - Files and Examples tabs, a tab-registration API, a shared open path with collaboration sync, the Infinera example and its preview.
+  - Removed Tailwind, PostCSS, pako, puppeteer and the pnpm runtime dependency: 37 -> 30 direct dependencies, 416 -> 314 locked packages.
+  - Playwright 24/24.
 
 ### Wave 2
 - [ ] W6 LVS wired; Infinera example live
@@ -248,3 +258,12 @@ An agent that needs a change in a file it does not own records the request in it
 - W5 judgment call: TM modulator parts mapped with the die-label I/Q swap (88 of 92 confirmed by overlap; 4 are guesses). The UI shows match type and note for every component.
 - Open item for Wentao: the HF dataset `jwt625/gdsii` card says `license: mit`; the Infinera files carry the note "derived reconstruction, educational use" only in the gdsjam example metadata.
 - Trunk `feature/devlog-008-integration` created from `main`; W3/W4 started.
+- W6 schema questions resolved as amendments to C1 and C4 (root `/`, percent-escaping, bbox order, mirror nodes allowed, optional hierarchy color/desc, item kind, block-plus-outside-members highlight).
+- W1 decision: `$$$CONTEXT_INFO$$$` (KLayout/kfactory metadata) is never a top cell unless it is the only candidate. This fixes Infinera opening as a multi-top design. Document bounds now cover the design only.
+- W1: polygon ids are deterministic (`c<cellId>:p<ordinal>`), no longer UUIDs.
+- Deferred to W8:
+  - Tauri fs scope for the desktop Files tab: prefer dialog-granted scope over a blanket `$HOME/**`.
+  - The participant list overlaps the side-panel tab strip.
+  - `VITE_PARSER`/`VITE_RENDERER` are not declared in `vite-env.d.ts`.
+  - Start-up console errors are not asserted in e2e.
+  - Infinera e2e takes 23 s (desktop) and 66 s (iPad) to reach render idle under Pixi, the number to beat.

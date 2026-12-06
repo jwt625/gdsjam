@@ -1,0 +1,873 @@
+{
+	"schema": "gdsjam.golden-paths/1",
+	"generator": "gdsjam scripts/devlog-008/geometry-golden-paths.mjs (TypeScript geometry store)",
+	"generatedAt": "2026-12-05",
+	"source": {
+		"file": "outputs/layout.gds",
+		"bytes": 2136354,
+		"sha256": "3a6f54f5170fae569e4b2d7113c157d9528477e1241601f14581815fb963b670"
+	},
+	"topCell": "infinera_pic",
+	"metersPerDBU": 9.999999999999957e-10,
+	"conventions": {
+		"segment": "unique instance name | name@ordinal (duplicated name) | @ordinal (unnamed); ordinal = 0-based SREF/AREF record index in the parent cell",
+		"instanceName": "PROPVALUE of PROPATTR 0 on SREF/AREF (kfactory PROPID.NAME)",
+		"encoding": "instance names are percent-encoded in segments: % / [ ] @ as %25 %2F %5B %5D %40; nothing else is escaped",
+		"arrayElement": "[col,row], 0-based; an AREF segment without suffix addresses the whole array",
+		"level0": "/",
+		"worldBBox": "occurrence subtree bbox in top-cell DBU: shapes and TEXT origins, child bboxes transformed by the composed world transform; [minX, minY, maxX, maxY]"
+	},
+	"occurrenceCounts": {
+		"total": 9406,
+		"byLevel": {
+			"1": 26,
+			"2": 340,
+			"3": 7945,
+			"4": 774,
+			"5": 320,
+			"6": 1
+		}
+	},
+	"paths": [
+		{
+			"path": "/",
+			"level": 0,
+			"cellName": "infinera_pic",
+			"category": "top",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				272020,
+				272667.5027492268,
+				5284670,
+				5286120
+			]
+		},
+		{
+			"path": "/die_frame",
+			"level": 1,
+			"cellName": "ss_die_frame_FTrue_PTrue_WTrue_BTrue_LTrue",
+			"category": "level-1-named",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				272020,
+				272667.5027492268,
+				5284670,
+				5286120
+			]
+		},
+		{
+			"path": "/label_te1",
+			"level": 1,
+			"cellName": "label_TTE1_HP117_HUNone_WPNone_PPNone_SPNone_LTEXT_Jcenter",
+			"category": "level-1-named",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				822215,
+				4761344,
+				895165,
+				4795897
+			]
+		},
+		{
+			"path": "/label_tm2",
+			"level": 1,
+			"cellName": "label_TTM2_HP117_HUNone_WPNone_PPNone_SPNone_LTEXT_Jcenter",
+			"category": "level-1-named",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				2394450,
+				4760619,
+				2467400,
+				4795172
+			]
+		},
+		{
+			"path": "/lo1",
+			"level": 1,
+			"cellName": "ss_rx_lo_block_Ilo1",
+			"category": "required-mirrored",
+			"mirrored": true,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				3358635,
+				948042,
+				4128730,
+				5161420
+			]
+		},
+		{
+			"path": "/metal_tx2",
+			"level": 1,
+			"cellName": "ss_metal_tx2",
+			"category": "level-1-named",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				1653000,
+				1454930,
+				2084810,
+				4767600
+			]
+		},
+		{
+			"path": "/route_rx_te1",
+			"level": 1,
+			"cellName": "optical_route_PU2924p183_506p05_2924p2935_506p946_2924p_599c743d",
+			"category": "level-1-named",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				2908063,
+				504076,
+				3706432,
+				3828000
+			]
+		},
+		{
+			"path": "/route_rx_te2",
+			"level": 1,
+			"cellName": "optical_route_PU3796p242_506p05_3796p4248_507p5233_3796_ac448a5c",
+			"category": "level-1-named",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				3780122,
+				504076,
+				4390658,
+				3828000
+			]
+		},
+		{
+			"path": "/route_tx1_tm",
+			"level": 1,
+			"cellName": "optical_route_PU1381p85_1970p55_1381p85_1961p85_1381p85_32deb5dd",
+			"category": "level-1-named",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				1164177,
+				504076,
+				1486815,
+				1970550
+			]
+		},
+		{
+			"path": "/rxsig_te2",
+			"level": 1,
+			"cellName": "ss_rx_receiver_Irxsig_te2_NPNone_WTTrue_WFTrue",
+			"category": "level-1-named",
+			"mirrored": true,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				4279385,
+				3804365,
+				4655370,
+				5120530
+			]
+		},
+		{
+			"path": "/tx2",
+			"level": 1,
+			"cellName": "ss_tx_unit_Mauto",
+			"category": "level-1-named",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				1696500,
+				839264,
+				2894780,
+				5228990
+			]
+		},
+		{
+			"path": "/wll",
+			"level": 1,
+			"cellName": "ss_wll_path_WTTrue",
+			"category": "level-1-named",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				3817062,
+				504076,
+				5221595,
+				5181430
+			]
+		},
+		{
+			"path": "/die_frame/misc_die_outline",
+			"level": 2,
+			"cellName": "die_outline",
+			"category": "level-2",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				272020,
+				275210,
+				5284670,
+				5286120
+			]
+		},
+		{
+			"path": "/die_frame/misc_mark_fid_bl",
+			"level": 2,
+			"cellName": "fiducial_disk_frame_Nmisc_mark_fid_bl",
+			"category": "distinct-cell",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				363950,
+				587250,
+				565500,
+				787930
+			]
+		},
+		{
+			"path": "/die_frame/misc_test_mesa_array_b",
+			"level": 2,
+			"cellName": "test_mesa_array_Nmisc_test_mesa_array_b",
+			"category": "mirrored",
+			"mirrored": true,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				2951910,
+				2002885,
+				3252350,
+				2419325
+			]
+		},
+		{
+			"path": "/die_frame/trench_tx2_relay_frame",
+			"level": 2,
+			"cellName": "relay_frame_PP5996_14317_6343_14317_6343_15152_6182_151_2f19bcf7",
+			"category": "distinct-cell",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				1682290,
+				1135060,
+				1849330,
+				1657930
+			]
+		},
+		{
+			"path": "/lo1/channel_top",
+			"level": 2,
+			"cellName": "trench_channel_s_XEU20p3_XWTUm25p52_XWBUm16p53_YTU1432p_3a1eb8e2",
+			"category": "distinct-cell",
+			"mirrored": true,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				3794360,
+				4625500,
+				3840180,
+				5031500
+			]
+		},
+		{
+			"path": "/lo2/split_top",
+			"level": 2,
+			"cellName": "y_junction_Vmerge_ASPNone_LPNone_ARP470_AAD8_TRPNone_TA_632e3729",
+			"category": "distinct-cell",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				5106300,
+				3815754,
+				5146070,
+				3869325
+			]
+		},
+		{
+			"path": "/rxsig_te1/stripes_o1",
+			"level": 2,
+			"cellName": "feed_stripes_PUm194p01_814p03_m194p01_1023p7_OU7p105_WU2p03",
+			"category": "level-2",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				3479130,
+				4704380,
+				3495370,
+				4914050
+			]
+		},
+		{
+			"path": "/rxsig_te2/stripes_o2",
+			"level": 2,
+			"cellName": "feed_stripes_PUm178p06_814p03_m178p06_816p1699_m178p055_8b84a2f1",
+			"category": "mirrored",
+			"mirrored": true,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				4525740,
+				4704380,
+				4569530,
+				4914050
+			]
+		},
+		{
+			"path": "/rxsig_tm2/stripes_v1",
+			"level": 2,
+			"cellName": "feed_stripes_PUm19p1906_814p03_m19p2152_814p6439_m19p24_d10ccb32",
+			"category": "level-2",
+			"mirrored": true,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				4830297,
+				4704055,
+				4846625,
+				4914050
+			]
+		},
+		{
+			"path": "/tx1/mod_tm",
+			"level": 2,
+			"cellName": "ss_tx_iq_modulator_Vtm_NPtm_",
+			"category": "required-mirrored",
+			"mirrored": true,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				1001660,
+				1795100,
+				1597900,
+				5228990
+			]
+		},
+		{
+			"path": "/die_frame/misc_mark_left_column/@0",
+			"level": 3,
+			"cellName": "layer_mark_Vbox_bars4",
+			"category": "unnamed",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				296235,
+				3958065,
+				338285,
+				4000115
+			]
+		},
+		{
+			"path": "/die_frame/misc_pad_left_lower/@0",
+			"level": 3,
+			"cellName": "pad_array_gdsfactorypcomponentsppadsppad_PFpad_rect_Mpi_d42880f5",
+			"category": "distinct-cell",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				379320,
+				983970,
+				461680,
+				1131580
+			]
+		},
+		{
+			"path": "/fill/fill_dots/@1561",
+			"level": 3,
+			"cellName": "fill_dot",
+			"category": "unnamed",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				2460120,
+				4056665,
+				2468240,
+				4064785
+			]
+		},
+		{
+			"path": "/fill/fill_dots/@1566",
+			"level": 3,
+			"cellName": "fill_dot",
+			"category": "level-3",
+			"mirrored": false,
+			"wholeArray": true,
+			"worldBBoxDBU": [
+				2416693,
+				4001217,
+				2476977,
+				4013745
+			]
+		},
+		{
+			"path": "/fill/fill_dots/@1587",
+			"level": 3,
+			"cellName": "fill_dot",
+			"category": "aref-whole",
+			"mirrored": false,
+			"wholeArray": true,
+			"worldBBoxDBU": [
+				2739909,
+				4036063,
+				2774111,
+				4046387
+			]
+		},
+		{
+			"path": "/fill/fill_dots/@2809",
+			"level": 3,
+			"cellName": "fill_dot",
+			"category": "unnamed",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				1819570,
+				2245816,
+				1827690,
+				2253936
+			]
+		},
+		{
+			"path": "/fill/fill_dots/@3517",
+			"level": 3,
+			"cellName": "fill_dot",
+			"category": "aref-whole",
+			"mirrored": false,
+			"wholeArray": true,
+			"worldBBoxDBU": [
+				429031,
+				1362344,
+				450192,
+				1371566
+			]
+		},
+		{
+			"path": "/fill/fill_dots/@4214",
+			"level": 3,
+			"cellName": "fill_dot",
+			"category": "level-3",
+			"mirrored": false,
+			"wholeArray": true,
+			"worldBBoxDBU": [
+				1656511,
+				993382,
+				1782000,
+				1011420
+			]
+		},
+		{
+			"path": "/fill/fill_dots/@4326",
+			"level": 3,
+			"cellName": "fill_dot",
+			"category": "unnamed",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				1739713,
+				485128,
+				1747833,
+				493248
+			]
+		},
+		{
+			"path": "/fill/fill_dots/@5217",
+			"level": 3,
+			"cellName": "fill_dot",
+			"category": "aref-whole",
+			"mirrored": false,
+			"wholeArray": true,
+			"worldBBoxDBU": [
+				4419050,
+				1582847,
+				4492375,
+				1596477
+			]
+		},
+		{
+			"path": "/rxsig_te1/hyb/in_finger_1",
+			"level": 3,
+			"cellName": "taper_gdsfactorypcomponentsptapersptaper_L23p2_W3p19_W0_af19936a",
+			"category": "distinct-cell",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				3688597,
+				3867150,
+				3691787,
+				3890350
+			]
+		},
+		{
+			"path": "/tx1/laser/phase",
+			"level": 3,
+			"cellName": "heater_contact_array_Vlaser_phase_NR11_PPNone_ESNone_ESNone",
+			"category": "distinct-cell",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				977880,
+				2068425,
+				1020220,
+				2293755
+			]
+		},
+		{
+			"path": "/tx1/mod_te/pad_i1a",
+			"level": 3,
+			"cellName": "pad_rect_SP170_400_FIP27_CRPNone_RPNone_PONone_PO180_90_df866d87",
+			"category": "distinct-cell",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				506630,
+				4534730,
+				571590,
+				4666390
+			]
+		},
+		{
+			"path": "/tx1/mod_tm/c_soa",
+			"level": 3,
+			"cellName": "wg_route_Pm383p09_m2095p54_m383p09_m2314p49_R_TTrue",
+			"category": "mirrored",
+			"mirrored": true,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				1365610,
+				2863750,
+				1398090,
+				3082700
+			]
+		},
+		{
+			"path": "/tx2/mod_tm/tq_pd",
+			"level": 3,
+			"cellName": "wg_route_Pm278p6686_m1732p7789_m278p69_m1888p19_R_TTrue",
+			"category": "mirrored",
+			"mirrored": true,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				2558069,
+				3290048,
+				2590570,
+				3445463
+			]
+		},
+		{
+			"path": "/die_frame/misc_pad_jump_array/@0/@0",
+			"level": 4,
+			"cellName": "pad_rect_SP576_206_FIP19_CRPNone_RPNone_PO180_PONone_LNone",
+			"category": "aref-whole",
+			"mirrored": false,
+			"wholeArray": true,
+			"worldBBoxDBU": [
+				2906670,
+				914631,
+				3084730,
+				1896455
+			]
+		},
+		{
+			"path": "/die_frame/tx1_te_port/wedges/wedge_n_tip",
+			"level": 4,
+			"cellName": "taper_gdsfactorypcomponentsptapersptaper_L5p8_W0p58_W11_80d3ddb3",
+			"category": "level-4",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				700438.803542196,
+				319615.962942516,
+				712081.9629201185,
+				326712.1590554524
+			]
+		},
+		{
+			"path": "/lo1/laser/gain/taper_m1_11",
+			"level": 4,
+			"cellName": "taper_gdsfactorypcomponentsptapersptaper_L18p85_W2p9_W1_40458736",
+			"category": "mirrored",
+			"mirrored": true,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				3776960,
+				3236110,
+				3795810,
+				3250030
+			]
+		},
+		{
+			"path": "/rxsig_te1/bpd_o/top_contact_a/@4",
+			"level": 4,
+			"cellName": "via_gdsfactorypcomponentspviaspvia_S0p7_0p7_E1_LVIA2_BL_c51b5ebb",
+			"category": "level-4",
+			"mirrored": false,
+			"wholeArray": true,
+			"worldBBoxDBU": [
+				3481900,
+				5030600,
+				3492600,
+				5035300
+			]
+		},
+		{
+			"path": "/rxsig_te1/pads/@2/@0",
+			"level": 4,
+			"cellName": "pad_gdsfactorypcomponentsppadsppad_S59p160000000000004__297e38ed",
+			"category": "distinct-cell",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				3724905,
+				4914920,
+				3784065,
+				5034110
+			]
+		},
+		{
+			"path": "/rxsig_tm2/bpd_v/top_contact_b/@3",
+			"level": 4,
+			"cellName": "via_gdsfactorypcomponentspviaspvia_S0p7_0p7_E1_LVIA1_BL_0068d91e",
+			"category": "mirrored",
+			"mirrored": true,
+			"wholeArray": true,
+			"worldBBoxDBU": [
+				4789655,
+				5030600,
+				4800355,
+				5035300
+			]
+		},
+		{
+			"path": "/tx1/mod_te/hook_im/spiral",
+			"level": 4,
+			"cellName": "spiral_taper_RU11p02_4p64_2p61_AD110_150_120_T1_WU0p5_TU0p1",
+			"category": "distinct-cell",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				448380,
+				3076739,
+				466584,
+				3087920
+			]
+		},
+		{
+			"path": "/tx1/mod_te/mmi/out_taper_p",
+			"level": 4,
+			"cellName": "taper_gdsfactorypcomponentsptapersptaper_L17p4_W4p64_W0_85470929",
+			"category": "distinct-cell",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				937860,
+				4657400,
+				942500,
+				4674800
+			]
+		},
+		{
+			"path": "/tx1/mod_tm/mpd_qm/taper_iiiv",
+			"level": 4,
+			"cellName": "taper_gdsfactorypcomponentsptapersptaper_L39p15_W32p48__9458a6b7",
+			"category": "level-4",
+			"mirrored": true,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				1258600,
+				3250900,
+				1296300,
+				3290050
+			]
+		},
+		{
+			"path": "/tx2/mod_tm/mmi/dummy_curl",
+			"level": 4,
+			"cellName": "curl_terminator_Vlong_curl_SLP590_RPNone_ADNone_Tm1_WTU_45b54d29",
+			"category": "mirrored",
+			"mirrored": true,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				2328740,
+				4358303,
+				2376614,
+				4573590
+			]
+		},
+		{
+			"path": "/die_frame/misc_pad_jump_array/@0/@0[0,0]/@0",
+			"level": 5,
+			"cellName": "pad_gdsfactorypcomponentsppadsppad_S178p06_70p76_L49_0__4c8260e2",
+			"category": "deep",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				2906670,
+				914631,
+				3084730,
+				985391
+			]
+		},
+		{
+			"path": "/lo2/laser/dbr_s/@2/@1",
+			"level": 5,
+			"cellName": "compass_gdsfactorypcomponentspshapespcompass_S4p06_4p06_2d9e741e",
+			"category": "unnamed",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				4684370,
+				2491448,
+				4688430,
+				2495508
+			]
+		},
+		{
+			"path": "/tx1/mod_te/soa/electrode/@3[0,0]",
+			"level": 5,
+			"cellName": "via_gdsfactorypcomponentspviaspvia_S0p7_0p7_E1_LVIA1_BL_0068d91e",
+			"category": "aref-element",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				599320,
+				2822525,
+				600020,
+				2823225
+			]
+		},
+		{
+			"path": "/tx1/mod_te/soa/electrode/@3[203,8]",
+			"level": 5,
+			"cellName": "via_gdsfactorypcomponentspviaspvia_S0p7_0p7_E1_LVIA1_BL_0068d91e",
+			"category": "aref-element",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				615320,
+				2416525,
+				616020,
+				2417225
+			]
+		},
+		{
+			"path": "/tx1/mod_te/soa/electrode/@3[405,16]",
+			"level": 5,
+			"cellName": "via_gdsfactorypcomponentspviaspvia_S0p7_0p7_E1_LVIA1_BL_0068d91e",
+			"category": "aref-element",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				631320,
+				2012525,
+				632020,
+				2013225
+			]
+		},
+		{
+			"path": "/tx1/mod_te/soa/electrode/@4[0,0]",
+			"level": 5,
+			"cellName": "via_gdsfactorypcomponentspviaspvia_S0p7_0p7_E1_LVIA2_BL_c51b5ebb",
+			"category": "aref-element",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				599320,
+				2822525,
+				600020,
+				2823225
+			]
+		},
+		{
+			"path": "/tx1/mod_te/soa/electrode/@4[203,8]",
+			"level": 5,
+			"cellName": "via_gdsfactorypcomponentspviaspvia_S0p7_0p7_E1_LVIA2_BL_c51b5ebb",
+			"category": "aref-element",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				615320,
+				2416525,
+				616020,
+				2417225
+			]
+		},
+		{
+			"path": "/tx1/mod_te/soa/electrode/@4[405,16]",
+			"level": 5,
+			"cellName": "via_gdsfactorypcomponentspviaspvia_S0p7_0p7_E1_LVIA2_BL_c51b5ebb",
+			"category": "aref-element",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				631320,
+				2012525,
+				632020,
+				2013225
+			]
+		},
+		{
+			"path": "/tx1/mod_tm/mmi/dummy_curl/lead",
+			"level": 5,
+			"cellName": "straight_gdsfactorypcomponentspwaveguidespstraight_L171_bfa67955",
+			"category": "mirrored",
+			"mirrored": true,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				1048100,
+				4386250,
+				1048600,
+				4557350
+			]
+		},
+		{
+			"path": "/tx1/mod_tm/ph_Q1/@1/@1",
+			"level": 5,
+			"cellName": "compass_gdsfactorypcomponentspshapespcompass_S4p06_4p06_2d9e741e",
+			"category": "deep",
+			"mirrored": true,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				1211475,
+				4030333,
+				1215535,
+				4034393
+			]
+		},
+		{
+			"path": "/tx2/mod_te/ph_I1/@2/@0",
+			"level": 5,
+			"cellName": "compass_gdsfactorypcomponentspshapespcompass_S4p06_4p06_23d5ac27",
+			"category": "unnamed",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				1784805,
+				4460577,
+				1788865,
+				4464637
+			]
+		},
+		{
+			"path": "/tx2/mod_tm/ph_I1/@1/@0",
+			"level": 5,
+			"cellName": "compass_gdsfactorypcomponentspshapespcompass_S4p06_4p06_23d5ac27",
+			"category": "deep",
+			"mirrored": true,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				2802415,
+				4030333,
+				2806475,
+				4034393
+			]
+		},
+		{
+			"path": "/die_frame/misc_pad_left_upper/@0/@0/@0[0,0]/@0",
+			"level": 6,
+			"cellName": "pad_gdsfactorypcomponentsppadsppad_S69p60000000000001_8_de6f7dd5",
+			"category": "deepest",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				354090,
+				4345505,
+				423690,
+				4429315
+			]
+		}
+	]
+}

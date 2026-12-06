@@ -5,6 +5,18 @@
 import { gdsStore } from "../../stores/gdsStore";
 import { convertDxfToGds } from "../converters/DxfToGdsConverter";
 import { parseGDSII } from "../gds/GDSParser";
+import { parseGDSIIGeometry } from "../gds/geometryParse";
+
+/**
+ * GDSII parse path. Default: typed-array geometry store parsed in a Web Worker plus the legacy
+ * document adapter (DevLog-008-01). Escape hatch: build or serve with `VITE_PARSER=legacy`.
+ */
+export function selectedGDSParser(): "geometry" | "legacy" {
+	return import.meta.env.VITE_PARSER === "legacy" ? "legacy" : "geometry";
+}
+
+/** The load in flight; a newer load aborts it and its result is discarded. */
+let activeLoad: AbortController | null = null;
 
 /**
  * Load a GDSII file from an ArrayBuffer
@@ -32,6 +44,11 @@ export async function loadGDSIIFromBuffer(
 	arrayBuffer: ArrayBuffer,
 	fileName: string,
 ): Promise<void> {
+	activeLoad?.abort();
+	const controller = new AbortController();
+	activeLoad = controller;
+	const isCurrent = () => activeLoad === controller;
+
 	const lowerFileName = fileName.toLowerCase();
 	const isDxfByExtension = lowerFileName.endsWith(".dxf");
 	const isDxfByContent = isDxfFile(arrayBuffer);
@@ -121,8 +138,9 @@ export async function loadGDSIIFromBuffer(
 				layoutHeight,
 			};
 
+			if (!isCurrent()) return;
 			gdsStore.setDocument(document, fileName, statistics);
-		} else {
+		} else if (selectedGDSParser() === "legacy") {
 			// Parse GDSII file
 			gdsStore.setLoading(true, "Parsing GDSII file...", 5);
 
@@ -130,16 +148,34 @@ export async function loadGDSIIFromBuffer(
 				arrayBuffer,
 				fileName,
 				(progress, message) => {
-					gdsStore.updateProgress(progress, message);
+					if (isCurrent()) gdsStore.updateProgress(progress, message);
 				},
 			);
 
+			if (!isCurrent()) return;
 			gdsStore.setDocument(document, fileName, statistics);
+		} else {
+			// Parse GDSII into the geometry store (worker), adapted for legacy consumers
+			gdsStore.setLoading(true, "Parsing GDSII file...", 5);
+
+			const { document, geometry, statistics } = await parseGDSIIGeometry(arrayBuffer, fileName, {
+				signal: controller.signal,
+				onProgress: (progress, message) => {
+					if (isCurrent()) gdsStore.updateProgress(progress, message);
+				},
+			});
+
+			if (!isCurrent()) return;
+			gdsStore.setDocument(document, fileName, statistics, geometry);
 		}
 	} catch (error) {
+		// A newer load replaced this one: its outcome is irrelevant.
+		if (!isCurrent()) return;
 		console.error("[gdsLoader] Failed to load file:", error);
 		gdsStore.setError(
 			`Failed to load file: ${error instanceof Error ? error.message : String(error)}`,
 		);
+	} finally {
+		if (activeLoad === controller) activeLoad = null;
 	}
 }
