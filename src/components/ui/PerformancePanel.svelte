@@ -157,7 +157,7 @@ function handleTouchEnd(e: TouchEvent) {
 }
 
 // biome-ignore lint/correctness/noUnusedVariables: metrics is used in template
-let metrics = $state({
+let metrics = $state<ReturnType<ViewerRenderer["getPerformanceMetrics"]>>({
 	fps: 0,
 	visiblePolygons: 0,
 	totalPolygons: 0,
@@ -203,6 +203,13 @@ onDestroy(() => {
 // biome-ignore lint/correctness/noUnusedVariables: formatNumber is used in template
 function formatNumber(num: number): string {
 	return num.toLocaleString();
+}
+
+// WebGL2 renderer metrics (absent on the Pixi renderer)
+// biome-ignore lint/correctness/noUnusedVariables: metricNumber is used in template
+function metricNumber(key: string): number {
+	const value = (metrics as Record<string, unknown>)[key];
+	return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
 // Format percentage
@@ -294,6 +301,32 @@ function formatDimension(um: number): string {
 				<span class="value">{formatNumber(metrics.totalPolygons)}</span>
 			</div>
 
+			{#if metrics.renderer === "webgl2"}
+			<div class="metric">
+				<span class="label">Instances / Proxies:</span>
+				<span class="value">{formatNumber(metricNumber("instances"))} / {formatNumber(metricNumber("proxies"))}</span>
+			</div>
+
+			<div class="metric">
+				<span class="label">Draw Calls:</span>
+				<span class="value">{formatNumber(metricNumber("drawCalls"))}</span>
+			</div>
+
+			<div class="metric">
+				<span class="label">CPU / GPU Frame:</span>
+				<span class="value">{metricNumber("cpuFrameMs").toFixed(1)} / {metrics.gpuFrameMs === null ? "N/A" : `${metricNumber("gpuFrameMs").toFixed(1)}`} ms</span>
+			</div>
+
+			<div class="metric">
+				<span class="label">GPU Memory:</span>
+				<span class="value">{formatFileSize(metricNumber("gpuBytes") + metricNumber("gpuStreamBytes"))}</span>
+			</div>
+
+			<div class="metric">
+				<span class="label">Zoom Level:</span>
+				<span class="value">{formatZoom(metrics.zoomLevel)}</span>
+			</div>
+			{:else}
 			<div class="metric">
 				<span class="label">Polygon Budget:</span>
 				<span class="value">{formatNumber(metrics.polygonBudget)}</span>
@@ -326,6 +359,7 @@ function formatDimension(um: number): string {
 					{formatZoom(metrics.zoomThresholdLow)} / {formatZoom(metrics.zoomThresholdHigh)}
 				</span>
 			</div>
+			{/if}
 
 			<div class="metric viewport-info">
 				<span class="label">Viewport Size:</span>
