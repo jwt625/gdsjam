@@ -4,8 +4,8 @@
  *
  * No network: the Hugging Face GDS and manifest URLs are served from the git-ignored cache
  * (`artifacts/devlog-008/cache/`, override with GDSJAM_E2E_CACHE). Skipped when the files are absent.
- * Runs with the default Pixi renderer (box highlight) and with `VITE_RENDERER=webgl` when the
- * WebGL2 renderer is wired in (exact highlight). Screenshots go to LVS_SCREENSHOT_DIR when set.
+ * Runs with either renderer: WebGL2 (exact highlight) or the Pixi fallback (box highlight); the
+ * mode is read from the app. Screenshots go to LVS_SCREENSHOT_DIR when set.
  */
 import { existsSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
@@ -23,7 +23,8 @@ const manifestPath = path.resolve(cacheDir, "infinera_pic.lvs.json");
 const HF = "https://huggingface.co/datasets/jwt625/gdsii/resolve/main";
 const GDS_URL = `${HF}/infinera_pic_layout_20261205.gds`;
 const LVS_URL = `${HF}/infinera_pic_layout_20261205.lvs.json`;
-const rendererKind = process.env.VITE_RENDERER === "webgl" ? "webgl" : "pixi";
+/** Renderer of the running app (read once the page is up). */
+let rendererKind: "webgl" | "pixi" = "pixi";
 const screenshotDir = process.env.LVS_SCREENSHOT_DIR;
 
 test.skip(
@@ -101,8 +102,9 @@ test("Infinera example: LVS tab, split view, tree to layout and layout to tree",
 	page,
 	consoleMessages,
 }, testInfo) => {
-	// The Pixi renderer needs 20-70 s to reach render idle on this layout under the dev server.
-	test.setTimeout(240_000);
+	// The Pixi fallback needs 20-70 s to reach render idle on this layout under the dev server, and
+	// re-renders it after each split resize (iPad runs took up to 4 min); WebGL2 runs take about 10 s.
+	test.setTimeout(420_000);
 	const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as ManifestLite;
 	const matched = manifest.components.filter(
 		(c) => c.layout.match !== "none" && c.layout.paths.length > 0,
@@ -110,6 +112,9 @@ test("Infinera example: LVS tab, split view, tree to layout and layout to tree",
 
 	await page.goto("/");
 	await page.waitForFunction(() => window.__GDSJAM_TEST__?.version === 1);
+	rendererKind = await page.evaluate(() =>
+		(window.__GDSJAM_TEST__ as GDSJamTestApi).getRendererKind(),
+	);
 
 	// 1. Open the example from the Examples tab.
 	await page.getByTestId("side-panel-example-infinera-pic").click();
