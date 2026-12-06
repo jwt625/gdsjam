@@ -31,6 +31,7 @@ const LVS_URL = `${HF}/infinera_pic_layout_20261205.lvs.json`;
 const LYP_URL = `${HF}/infinera_pic_layout_20261205.lyp`;
 const PAD = "/tx1/mod_te/pad_q2p";
 const COLUMN_WIDTH = 300;
+const RAIL_WIDTH = 32;
 
 const screenshotDir = process.env.LAYER_DOCK_SCREENSHOT_DIR;
 
@@ -209,15 +210,31 @@ test("dock, reload, L while docked, undock to the floating position, snap by dra
 		.poll(async () => (await geometry(page)).canvas.width)
 		.toBeCloseTo(floating.canvas.width - COLUMN_WIDTH, 0);
 
-	// Collapse while docked: a narrow strip; expand again.
+	// Collapse while docked: a rail like the side panel's (32 px + 1 px divider) with one icon
+	// button and no title; the canvas takes the rest; the button expands the column again.
 	await panel.locator(".panel-header h3").click();
+	const expand = page.getByTestId("layer-dock-expand");
+	await expect(expand).toBeVisible();
+	await expect(expand).toHaveAttribute("title", /^Layers \(\d+\)$/);
+	await expect(panel.locator(".panel-header")).toHaveCount(0);
+	const railButton = await expand.boundingBox();
+	expect(Math.round(railButton?.width ?? 0)).toBe(RAIL_WIDTH);
+	expect(Math.round(railButton?.height ?? 0)).toBe(RAIL_WIDTH);
 	await expect
 		.poll(async () => Math.round((await panel.boundingBox())?.width ?? 0))
-		.toBeLessThan(40);
-	await panel.locator(".panel-header h3").click();
+		.toBe(RAIL_WIDTH + 1);
+	await expect
+		.poll(async () => (await geometry(page)).canvas.width)
+		.toBeCloseTo(floating.canvas.width - RAIL_WIDTH - 1, 0);
+	const railRight = (await panel.boundingBox())?.x ?? 0;
+	expect(Math.abs(railRight + RAIL_WIDTH + 1 - floating.innerWidth)).toBeLessThanOrEqual(1);
+	await shot(page, testInfo, "dock-01b-collapsed-rail");
+	await expand.click();
+	await expect(page.getByTestId("layer-dock-expand")).toHaveCount(0);
 	await expect
 		.poll(async () => Math.round((await panel.boundingBox())?.width ?? 0))
 		.toBe(COLUMN_WIDTH);
+	await expect(page.getByTestId("layer-dock-toggle")).toBeVisible();
 
 	// Undock: back to the floating position, full canvas width.
 	await page.getByTestId("layer-dock-toggle").click();
