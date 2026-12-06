@@ -13,7 +13,7 @@
 import { type PreparedScene, parseHexColor } from "./prepareScene";
 import type { RenderBatch, RenderCell } from "./renderSource";
 import { COLOR_FS, FILL_VS, OUTLINE_VS, PROXY_VS, SCREEN_VS } from "./shaders";
-import { type Camera, type FrameBuilder, INSTANCE_STRIDE } from "./traversal";
+import { type Camera, type FrameBuilder, INSTANCE_STRIDE, PROXY_STRIDE } from "./traversal";
 
 export interface DrawTarget {
 	framebuffer: WebGLFramebuffer | null;
@@ -88,6 +88,7 @@ interface Programs {
 type UniformMap = Map<string, WebGLUniformLocation | null>;
 
 const EDGE_TEX_WIDTH = 2048;
+const PROXY_BYTES = PROXY_STRIDE * 4;
 
 export const DEFAULT_STYLE: DrawStyle = {
 	fill: true,
@@ -198,9 +199,11 @@ export class GLBackend {
 		this.proxyBuffer = gl.createBuffer() as WebGLBuffer;
 		this.proxyCapacity = 0;
 		gl.bindBuffer(gl.ARRAY_BUFFER, this.proxyBuffer);
-		gl.enableVertexAttribArray(1);
-		gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 16, 0);
-		gl.vertexAttribDivisor(1, 1);
+		for (const location of [1, 2]) {
+			gl.enableVertexAttribArray(location);
+			gl.vertexAttribPointer(location, 4, gl.FLOAT, false, PROXY_BYTES, (location - 1) * 16);
+			gl.vertexAttribDivisor(location, 1);
+		}
 		gl.bindVertexArray(null);
 		this.instanceBuffers = [];
 		this.instanceCapacity = [];
@@ -633,10 +636,10 @@ export class GLBackend {
 				const count = frame.proxyRuns[3 * proxyRun + 2] as number;
 				this.setCommonUniforms(proxyProgram, camera, target);
 				this.setColor(proxyProgram, color, colorOffset, style.proxyAlpha);
-				gl.uniform1f(this.uniform(proxyProgram, "u_minHalf"), 0.5 / target.dpr);
 				gl.bindVertexArray(this.proxyVao);
 				gl.bindBuffer(gl.ARRAY_BUFFER, this.proxyBuffer);
-				gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 16, first * 16);
+				gl.vertexAttribPointer(1, 4, gl.FLOAT, false, PROXY_BYTES, first * PROXY_BYTES);
+				gl.vertexAttribPointer(2, 4, gl.FLOAT, false, PROXY_BYTES, first * PROXY_BYTES + 16);
 				gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
 				stats.drawCalls++;
 				stats.proxyDraws++;
@@ -653,7 +656,7 @@ export class GLBackend {
 	private proxyFloats(frame: FrameBuilder): number {
 		let total = 0;
 		for (let r = 0; r < frame.proxyRunCount; r++) total += frame.proxyRuns[3 * r + 2] as number;
-		return total * 4;
+		return total * PROXY_STRIDE;
 	}
 
 	private evictIfNeeded(): void {

@@ -13,8 +13,17 @@ import {
 	tinyCellsScene,
 	transformsScene,
 } from "../../src/lib/gl/syntheticScenes";
-import { type Camera, FrameBuilder, INSTANCE_STRIDE } from "../../src/lib/gl/traversal";
-import { bboxIntersect, coveredByUnion, flattenOccurrences } from "./helpers";
+import {
+	type Camera,
+	composeChildFrame,
+	FrameBuilder,
+	INSTANCE_STRIDE,
+} from "../../src/lib/gl/traversal";
+import {
+	composeGDSHierarchyTransform,
+	fromGDSReferenceTransform,
+} from "../../src/lib/layout/AffineTransform";
+import { bboxIntersect, coveredByQuads, flattenOccurrences } from "./helpers";
 
 function fitCamera(source: RenderSource, rootCellId: number, width = 1440, height = 900): Camera {
 	const hb = source.cells[rootCellId]?.hierarchicalBBox as Float64Array;
@@ -80,12 +89,7 @@ function checkCoverage(
 			instances.set(k2, (instances.get(k2) ?? 0) + 1);
 		}
 	}
-	const proxies = frame.proxyWorldBoxes(camera).map((proxy) => ({
-		minX: proxy.box[0],
-		minY: proxy.box[1],
-		maxX: proxy.box[2],
-		maxY: proxy.box[3],
-	}));
+	const proxies = frame.proxyWorldQuads(camera).map((proxy) => proxy.quad);
 	const report: CoverageReport = {
 		occurrencesInView: 0,
 		exact: 0,
@@ -119,7 +123,7 @@ function checkCoverage(
 			continue;
 		}
 		const tolerance = 1e-6 * Math.max(1, Math.abs(clipped.maxX), Math.abs(clipped.maxY));
-		if (coveredByUnion(clipped, proxies, tolerance)) {
+		if (coveredByQuads(clipped, proxies, tolerance)) {
 			report.proxied++;
 			continue;
 		}
@@ -199,6 +203,17 @@ describe("frame traversal completeness", () => {
 			expect(report.missing, `trial ${trial} zoom ${zoom}`).toBe(0);
 			expect(report.spurious, `trial ${trial}`).toBe(0);
 		}
+		// At fit the lattices collapse to lattice-aligned parallelograms, not AABBs.
+		const report = checkCoverage(source, fit);
+		expect(report.missing).toBe(0);
+		expect(report.telemetry.latticeProxies).toBeGreaterThan(0);
+		const quads = report.frame.proxyWorldQuads(fit).map((proxy) => proxy.quad);
+		const skewed = quads.filter((q) => {
+			const ex = (q[2] as number) - (q[0] as number);
+			const ey = (q[3] as number) - (q[1] as number);
+			return Math.abs(ex) > 1 && Math.abs(ey) > 1;
+		});
+		expect(skewed.length).toBeGreaterThan(0);
 	});
 
 	it("proxies many tiny cells and never misses one", () => {
@@ -361,5 +376,83 @@ describe("hierarchy guards", () => {
 			{ proxyPx: 0, maxFrameItems: 1e6, visible: visibilityMask(scene, () => true) },
 		);
 		expect(telemetry.instances).toBe(2);
+	});
+});
+
+describe("canonical GDS hierarchy composition", () => {
+	it("composeChildFrame matches composeGDSHierarchyTransform (incl. absolute STRANS)", () => {
+		const random = prng(2026);
+		for (let trial = 0; trial < 500; trial++) {
+			const b = new RenderSourceBuilder("compose");
+			const layer = b.layer(1, 0);
+			const leaf = b.cell("leaf");
+			b.rect(leaf, layer, 0, 0, 10, 10);
+			const top = b.cell("top");
+			const pick = <T>(values: T[]) => values[Math.floor(random() * values.length)] as T;
+			const ref = {
+				x: Math.round((random() - 0.5) * 1e6),
+				y: Math.round((random() - 0.5) * 1e6),
+				rotation: pick([0, 90, 180, 270, 30, 45, 123.5]),
+				mirror: random() < 0.5,
+				magnification: pick([1, 2, 0.5, 3.25]),
+				absoluteRotation: random() < 0.3,
+				absoluteMagnification: random() < 0.3,
+			};
+			b.sref(top, leaf, ref);
+			const source = b.build();
+			const parent = {
+				rotationDegrees: pick([0, 90, 180, 270, 60]),
+				reflectAcrossX: random() < 0.5,
+				magnification: pick([1, 2, 0.25]),
+			};
+			const px = (random() - 0.5) * 1e7;
+			const py = (random() - 0.5) * 1e7;
+			const parentAffine = fromGDSReferenceTransform({ x: px, y: py, ...parent });
+			const canonical = composeGDSHierarchyTransform(
+				{ affine: parentAffine, ...parent },
+				{
+					x: ref.x,
+					y: ref.y,
+					rotationDegrees: ref.rotation,
+					reflectAcrossX: ref.mirror,
+					magnification: ref.magnification,
+					absoluteRotation: ref.absoluteRotation,
+					absoluteMagnification: ref.absoluteMagnification,
+				},
+			);
+			const frame = new Float64Array([
+				parentAffine.a,
+				parentAffine.b,
+				parentAffine.c,
+				parentAffine.d,
+				parentAffine.e,
+				parentAffine.f,
+				parent.rotationDegrees,
+				parent.magnification,
+				parent.reflectAcrossX ? 1 : 0,
+			]);
+			const out = new Float64Array(9);
+			composeChildFrame(frame, 0, source.cells[top]?.refs as never, 0, 0, 0, out, 0);
+			const c = canonical.affine;
+			const expected = [c.a, c.b, c.c, c.d, c.e, c.f];
+			for (let k = 0; k < 6; k++) {
+				const tolerance = 1e-9 * Math.max(1, Math.abs(expected[k] as number));
+				expect(
+					Math.abs((out[k] as number) - (expected[k] as number)),
+					`trial ${trial} k ${k}`,
+				).toBeLessThan(k < 4 ? 1e-12 * 4 : tolerance * 10);
+			}
+		}
+	});
+
+	it("covers the mirrored/rotated/magnified and absolute-STRANS scene", () => {
+		const source = transformsScene();
+		const root = source.topCellIds[0] as number;
+		const fit = fitCamera(source, root);
+		for (const zoom of [1, 3, 10]) {
+			const report = checkCoverage(source, { ...fit, scale: fit.scale * zoom });
+			expect(report.missing, `zoom ${zoom}`).toBe(0);
+			expect(report.spurious, `zoom ${zoom}`).toBe(0);
+		}
 	});
 });

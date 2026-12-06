@@ -32,6 +32,9 @@ export const DEFAULT_MAX_FRAME_ITEMS = 400_000;
  */
 export const INSTANCE_STRIDE = 8;
 
+/** Packed proxy stride in float32: 4 corners (x, y) of a convex quad, ring order. */
+export const PROXY_STRIDE = 8;
+
 /** Camera in world DBU; `scale` is CSS px per DBU. */
 export interface Camera {
 	centerX: number;
@@ -67,6 +70,8 @@ export interface TraversalOptions {
 	marginPx?: number;
 	/** Doubling attempts before the cap is ignored. */
 	maxCapRetries?: number;
+	/** One device pixel in CSS px (1 / DPR); proxies are at least this large. Default 0.5. */
+	devicePixelCss?: number;
 }
 
 export interface FrameTelemetry {
@@ -170,7 +175,10 @@ export class FrameBuilder {
 	private instCell = new Uint32Array(1024);
 	private instW = new Float64Array(1024 * 6);
 	private proxyLayerScratch = new Int32Array(1024);
-	private proxyBoxScratch = new Float64Array(1024 * 4);
+	private proxyBoxScratch = new Float64Array(1024 * PROXY_STRIDE);
+	protected readonly latticeScratch = new Float64Array(8);
+	/** World size of one device pixel for the current frame (minimum proxy extent). */
+	private pixelWorld = 0;
 	private instCount = 0;
 	private proxyCount = 0;
 	private aborted = false;
@@ -185,8 +193,8 @@ export class FrameBuilder {
 	/** Triples (cellId, firstInstance, instanceCount). */
 	cellRuns = new Int32Array(1024 * 3);
 	runCount = 0;
-	/** Packed proxy boxes: 4 float32 per proxy, relative to the camera center. */
-	proxyData = new Float32Array(1024 * 4);
+	/** Packed proxy quads: PROXY_STRIDE float32 (4 corners) per proxy, relative to the camera center. */
+	proxyData = new Float32Array(1024 * PROXY_STRIDE);
 	/** Triples (layerId, firstProxy, proxyCount). */
 	proxyRuns = new Int32Array(64 * 3);
 	proxyRunCount = 0;
@@ -232,6 +240,7 @@ export class FrameBuilder {
 			this.cellOffsets = new Uint32Array(scene.cellCount);
 		}
 		const margin = (options.marginPx ?? 1) / camera.scale;
+		this.pixelWorld = (options.devicePixelCss ?? 0.5) / camera.scale;
 		const halfW = camera.widthCss / (2 * camera.scale);
 		const halfH = camera.heightCss / (2 * camera.scale);
 		this.view[0] = camera.centerX - halfW - margin;
@@ -293,6 +302,7 @@ export class FrameBuilder {
 		if (this.instCount + this.proxyCount > cap) this.aborted = true;
 	}
 
+	/** Axis-aligned proxy, clipped to the view and grown to at least one device pixel. */
 	private emitProxy(
 		layerId: number,
 		minX: number,
@@ -302,6 +312,17 @@ export class FrameBuilder {
 		cap: number,
 	): void {
 		if (layerId < 0) return;
+		const pixel = this.pixelWorld;
+		if (maxX - minX < pixel) {
+			const cx = (minX + maxX) / 2;
+			minX = cx - pixel / 2;
+			maxX = cx + pixel / 2;
+		}
+		if (maxY - minY < pixel) {
+			const cy = (minY + maxY) / 2;
+			minY = cy - pixel / 2;
+			maxY = cy + pixel / 2;
+		}
 		const view = this.view;
 		const x0 = Math.max(minX, view[0] as number);
 		const y0 = Math.max(minY, view[1] as number);
@@ -316,17 +337,125 @@ export class FrameBuilder {
 		if (this.instCount + this.proxyCount > cap) this.aborted = true;
 	}
 
+	/**
+	 * Lattice-aligned proxy covering elements [i0..i1] x [j0..j1] (world
+	 * vectors and element [0,0] AABB in latticeScratch). The quad is the
+	 * index parallelogram expanded by the element box support, so it contains
+	 * every element box; it degrades to an AABB for degenerate directions.
+	 */
+	private emitLatticeQuad(
+		layerId: number,
+		i0: number,
+		i1: number,
+		j0: number,
+		j1: number,
+		cap: number,
+	): void {
+		if (layerId < 0) return;
+		const L = this.latticeScratch;
+		const cpx = L[0] as number;
+		const cpy = L[1] as number;
+		const rpx = L[2] as number;
+		const rpy = L[3] as number;
+		const pixel = this.pixelWorld / 2;
+		const hx = ((L[6] as number) - (L[4] as number)) / 2 + pixel;
+		const hy = ((L[7] as number) - (L[5] as number)) / 2 + pixel;
+		const cx = ((L[4] as number) + (L[6] as number)) / 2 + i0 * cpx + j0 * rpx;
+		const cy = ((L[5] as number) + (L[7] as number)) / 2 + i0 * cpy + j0 * rpy;
+		// Basis directions: lattice vectors (unit); substitute a perpendicular for a missing one.
+		const cLen = Math.hypot(cpx, cpy);
+		const rLen = Math.hypot(rpx, rpy);
+		let ux = cLen > 0 ? cpx / cLen : 1;
+		let uy = cLen > 0 ? cpy / cLen : 0;
+		const vx = rLen > 0 ? rpx / rLen : -uy;
+		const vy = rLen > 0 ? rpy / rLen : ux;
+		if (cLen === 0 && rLen > 0) {
+			ux = vy;
+			uy = -vx;
+		}
+		const det = ux * vy - uy * vx;
+		const lu = (i1 - i0) * cLen;
+		const lv = (j1 - j0) * rLen;
+		if (Math.abs(det) < 0.05) {
+			// Nearly collinear lattice: axis-aligned cover.
+			const ex = [0, (i1 - i0) * cpx, (j1 - j0) * rpx, (i1 - i0) * cpx + (j1 - j0) * rpx];
+			const ey = [0, (i1 - i0) * cpy, (j1 - j0) * rpy, (i1 - i0) * cpy + (j1 - j0) * rpy];
+			this.emitProxy(
+				layerId,
+				cx - hx + Math.min(...ex),
+				cy - hy + Math.min(...ey),
+				cx + hx + Math.max(...ex),
+				cy + hy + Math.max(...ey),
+				cap,
+			);
+			return;
+		}
+		// Element half-box support in (s, t) coordinates of the (u, v) basis.
+		const sHalf = (Math.abs(vy * hx) + Math.abs(vx * hy)) / Math.abs(det);
+		const tHalf = (Math.abs(uy * hx) + Math.abs(ux * hy)) / Math.abs(det);
+		const s0 = -sHalf;
+		const s1 = lu + sHalf;
+		const t0 = -tHalf;
+		const t1 = lv + tHalf;
+		const q = this.quadScratch;
+		q[0] = cx + s0 * ux + t0 * vx;
+		q[1] = cy + s0 * uy + t0 * vy;
+		q[2] = cx + s1 * ux + t0 * vx;
+		q[3] = cy + s1 * uy + t0 * vy;
+		q[4] = cx + s1 * ux + t1 * vx;
+		q[5] = cy + s1 * uy + t1 * vy;
+		q[6] = cx + s0 * ux + t1 * vx;
+		q[7] = cy + s0 * uy + t1 * vy;
+		const view = this.view;
+		const minX = Math.min(q[0] as number, q[2] as number, q[4] as number, q[6] as number);
+		const maxX = Math.max(q[0] as number, q[2] as number, q[4] as number, q[6] as number);
+		const minY = Math.min(q[1] as number, q[3] as number, q[5] as number, q[7] as number);
+		const maxY = Math.max(q[1] as number, q[3] as number, q[5] as number, q[7] as number);
+		if (
+			minX > (view[2] as number) ||
+			maxX < (view[0] as number) ||
+			minY > (view[3] as number) ||
+			maxY < (view[1] as number)
+		) {
+			return;
+		}
+		if (this.coalesce) {
+			this.markBins(
+				layerId,
+				Math.max(minX, view[0] as number),
+				Math.max(minY, view[1] as number),
+				Math.min(maxX, view[2] as number),
+				Math.min(maxY, view[3] as number),
+			);
+			return;
+		}
+		this.pushQuad(layerId, q);
+		if (this.instCount + this.proxyCount > cap) this.aborted = true;
+	}
+
+	protected readonly quadScratch = new Float64Array(8);
+
 	private pushProxy(layerId: number, x0: number, y0: number, x1: number, y1: number): void {
+		const q = this.quadScratch;
+		q[0] = x0;
+		q[1] = y0;
+		q[2] = x1;
+		q[3] = y0;
+		q[4] = x1;
+		q[5] = y1;
+		q[6] = x0;
+		q[7] = y1;
+		this.pushQuad(layerId, q);
+	}
+
+	private pushQuad(layerId: number, q: Float64Array): void {
 		const n = this.proxyCount;
 		if (n >= this.proxyLayerScratch.length) {
 			this.proxyLayerScratch = grow(this.proxyLayerScratch, n + 1);
-			this.proxyBoxScratch = grow(this.proxyBoxScratch, (n + 1) * 4);
+			this.proxyBoxScratch = grow(this.proxyBoxScratch, (n + 1) * PROXY_STRIDE);
 		}
 		this.proxyLayerScratch[n] = layerId;
-		this.proxyBoxScratch[4 * n] = x0;
-		this.proxyBoxScratch[4 * n + 1] = y0;
-		this.proxyBoxScratch[4 * n + 2] = x1;
-		this.proxyBoxScratch[4 * n + 3] = y1;
+		this.proxyBoxScratch.set(q, n * PROXY_STRIDE);
 		this.proxyCount = n + 1;
 	}
 
@@ -661,26 +790,27 @@ export class FrameBuilder {
 			return;
 		}
 
-		// Elements are proxy-sized.
+		// Elements are proxy-sized: collapse dense directions into lattice-aligned quads.
+		const lattice = this.latticeScratch;
+		lattice[0] = cpx;
+		lattice[1] = cpy;
+		lattice[2] = rpx;
+		lattice[3] = rpy;
+		lattice[4] = boxMinX;
+		lattice[5] = boxMinY;
+		lattice[6] = boxMaxX;
+		lattice[7] = boxMaxY;
 		if (colPx < proxyPx && rowPx < proxyPx) {
-			let minX = Number.POSITIVE_INFINITY;
-			let minY = Number.POSITIVE_INFINITY;
-			let maxX = Number.NEGATIVE_INFINITY;
-			let maxY = Number.NEGATIVE_INFINITY;
+			let iMin = Number.POSITIVE_INFINITY;
+			let iMax = Number.NEGATIVE_INFINITY;
 			for (let j = j0; j <= j1; j++) {
 				const [i0, i1] = intervalAt(region, "v", j, cols);
 				if (i0 > i1) continue;
-				const sx0 = i0 * cpx + j * rpx;
-				const sy0 = i0 * cpy + j * rpy;
-				const sx1 = i1 * cpx + j * rpx;
-				const sy1 = i1 * cpy + j * rpy;
-				minX = Math.min(minX, boxMinX + Math.min(sx0, sx1));
-				minY = Math.min(minY, boxMinY + Math.min(sy0, sy1));
-				maxX = Math.max(maxX, boxMaxX + Math.max(sx0, sx1));
-				maxY = Math.max(maxY, boxMaxY + Math.max(sy0, sy1));
+				iMin = Math.min(iMin, i0);
+				iMax = Math.max(iMax, i1);
 			}
-			if (minX <= maxX) {
-				this.emitProxy(proxyLayer, minX, minY, maxX, maxY, cap);
+			if (iMin <= iMax) {
+				this.emitLatticeQuad(proxyLayer, iMin, iMax, j0, j1, cap);
 				telemetry.latticeProxies++;
 			}
 			return;
@@ -690,18 +820,7 @@ export class FrameBuilder {
 			for (let j = j0; j <= j1 && !this.aborted; j++) {
 				const [i0, i1] = intervalAt(region, "v", j, cols);
 				if (i0 > i1) continue;
-				const sx0 = i0 * cpx + j * rpx;
-				const sy0 = i0 * cpy + j * rpy;
-				const sx1 = i1 * cpx + j * rpx;
-				const sy1 = i1 * cpy + j * rpy;
-				this.emitProxy(
-					proxyLayer,
-					boxMinX + Math.min(sx0, sx1),
-					boxMinY + Math.min(sy0, sy1),
-					boxMaxX + Math.max(sx0, sx1),
-					boxMaxY + Math.max(sy0, sy1),
-					cap,
-				);
+				this.emitLatticeQuad(proxyLayer, i0, i1, j, j, cap);
 				telemetry.latticeProxies++;
 			}
 			return;
@@ -712,18 +831,7 @@ export class FrameBuilder {
 			for (let i = i0; i <= i1 && !this.aborted; i++) {
 				const [jj0, jj1] = intervalAt(region, "u", i, rows);
 				if (jj0 > jj1) continue;
-				const sx0 = i * cpx + jj0 * rpx;
-				const sy0 = i * cpy + jj0 * rpy;
-				const sx1 = i * cpx + jj1 * rpx;
-				const sy1 = i * cpy + jj1 * rpy;
-				this.emitProxy(
-					proxyLayer,
-					boxMinX + Math.min(sx0, sx1),
-					boxMinY + Math.min(sy0, sy1),
-					boxMaxX + Math.max(sx0, sx1),
-					boxMaxY + Math.max(sy0, sy1),
-					cap,
-				);
+				this.emitLatticeQuad(proxyLayer, i, i, jj0, jj1, cap);
 				telemetry.latticeProxies++;
 			}
 			return;
@@ -825,16 +933,17 @@ export class FrameBuilder {
 			proxyOffset += count;
 		}
 		this.proxyRunCount = runs;
-		this.proxyData = grow(this.proxyData, p * 4);
+		this.proxyData = grow(this.proxyData, p * PROXY_STRIDE);
 		const pd = this.proxyData;
 		for (let k = 0; k < p; k++) {
 			const layer = this.proxyLayerScratch[k] as number;
 			const slot = layerOffsets[layer] as number;
 			layerOffsets[layer] = slot + 1;
-			pd[4 * slot] = (this.proxyBoxScratch[4 * k] as number) - camX;
-			pd[4 * slot + 1] = (this.proxyBoxScratch[4 * k + 1] as number) - camY;
-			pd[4 * slot + 2] = (this.proxyBoxScratch[4 * k + 2] as number) - camX;
-			pd[4 * slot + 3] = (this.proxyBoxScratch[4 * k + 3] as number) - camY;
+			for (let c = 0; c < PROXY_STRIDE; c += 2) {
+				pd[PROXY_STRIDE * slot + c] = (this.proxyBoxScratch[PROXY_STRIDE * k + c] as number) - camX;
+				pd[PROXY_STRIDE * slot + c + 1] =
+					(this.proxyBoxScratch[PROXY_STRIDE * k + c + 1] as number) - camY;
+			}
 		}
 
 		telemetry.instances = n;
@@ -857,23 +966,22 @@ export class FrameBuilder {
 		];
 	}
 
-	/** World-space proxy boxes of the last frame (for tests and picking). */
-	proxyWorldBoxes(camera: Camera): { layerId: number; box: [number, number, number, number] }[] {
-		const out: { layerId: number; box: [number, number, number, number] }[] = [];
+	/** World-space proxy quads (4 corners, ring order) of the last frame, for tests. */
+	proxyWorldQuads(camera: Camera): { layerId: number; quad: number[] }[] {
+		const out: { layerId: number; quad: number[] }[] = [];
 		for (let r = 0; r < this.proxyRunCount; r++) {
 			const layerId = this.proxyRuns[3 * r] as number;
 			const first = this.proxyRuns[3 * r + 1] as number;
 			const count = this.proxyRuns[3 * r + 2] as number;
 			for (let k = first; k < first + count; k++) {
-				out.push({
-					layerId,
-					box: [
-						(this.proxyData[4 * k] as number) + camera.centerX,
-						(this.proxyData[4 * k + 1] as number) + camera.centerY,
-						(this.proxyData[4 * k + 2] as number) + camera.centerX,
-						(this.proxyData[4 * k + 3] as number) + camera.centerY,
-					],
-				});
+				const quad: number[] = [];
+				for (let c = 0; c < PROXY_STRIDE; c += 2) {
+					quad.push(
+						(this.proxyData[PROXY_STRIDE * k + c] as number) + camera.centerX,
+						(this.proxyData[PROXY_STRIDE * k + c + 1] as number) + camera.centerY,
+					);
+				}
+				out.push({ layerId, quad });
 			}
 		}
 		return out;

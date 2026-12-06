@@ -59,18 +59,20 @@ void main() {
 }
 `;
 
-/** Proxy boxes: eye-space DBU boxes, inflated to at least u_minHalf CSS px per side. */
+/**
+ * Proxy quads: 4 eye-space DBU corners in ring order (q0 = c0 c1, q1 = c2 c3).
+ * Minimum size is applied on the CPU (traversal devicePixelCss).
+ */
 export const PROXY_VS = /* glsl */ `#version 300 es
 precision highp float;
-layout(location = 1) in vec4 i_box;
+layout(location = 1) in vec4 i_q0;
+layout(location = 2) in vec4 i_q1;
 uniform float u_scale;
 uniform vec2 u_cssToClip;
-uniform float u_minHalf;
 void main() {
-	vec2 c = (i_box.xy + i_box.zw) * 0.5 * u_scale;
-	vec2 h = max((i_box.zw - i_box.xy) * 0.5 * u_scale, vec2(u_minHalf));
-	vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
-	gl_Position = vec4((c + corner * h) * u_cssToClip, 0.0, 1.0);
+	// Strip order 0, 1, 3, 2 of the ring c0 c1 c2 c3.
+	vec2 p = gl_VertexID == 0 ? i_q0.xy : gl_VertexID == 1 ? i_q0.zw : gl_VertexID == 2 ? i_q1.zw : i_q1.xy;
+	gl_Position = vec4(p * u_scale * u_cssToClip, 0.0, 1.0);
 }
 `;
 

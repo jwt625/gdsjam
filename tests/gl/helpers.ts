@@ -14,8 +14,8 @@ import {
 } from "../../src/lib/gl/renderSource";
 import {
 	type AffineTransform,
-	composeAffine,
-	fromGDSReferenceTransform,
+	composeGDSHierarchyTransform,
+	type GDSHierarchyTransform,
 	IDENTITY_TRANSFORM,
 	transformBoundingBox,
 } from "../../src/lib/layout/AffineTransform";
@@ -34,7 +34,8 @@ export function flattenOccurrences(
 	limit = 2_000_000,
 ): Occurrence[] {
 	const out: Occurrence[] = [];
-	const visit = (cellId: number, transform: AffineTransform, depth: number) => {
+	const visit = (cellId: number, hierarchy: GDSHierarchyTransform, depth: number) => {
+		const transform = hierarchy.affine;
 		if (depth > 64) throw new Error("depth guard");
 		if (out.length > limit) throw new Error("flatten limit");
 		const cell = source.cells[cellId];
@@ -57,9 +58,6 @@ export function flattenOccurrences(
 			const child = refs.child[r] as number;
 			if (child === NO_CELL) continue;
 			const flags = refs.flags[r] as number;
-			if (flags & (REF_FLAG_ABS_ROTATION | REF_FLAG_ABS_MAGNIFICATION)) {
-				throw new Error("oracle does not model absolute STRANS");
-			}
 			const cols = refs.kind[r] === REF_KIND_AREF ? (refs.cols[r] as number) : 1;
 			const rows = refs.kind[r] === REF_KIND_AREF ? (refs.rows[r] as number) : 1;
 			for (let j = 0; j < rows; j++) {
@@ -72,19 +70,31 @@ export function flattenOccurrences(
 						(refs.affine[6 * r + 5] as number) +
 						i * (refs.colPitch[2 * r + 1] as number) +
 						j * (refs.rowPitch[2 * r + 1] as number);
-					const local = fromGDSReferenceTransform({
+					// Canonical parser/GDSRenderer semantics, including absolute STRANS.
+					const next = composeGDSHierarchyTransform(hierarchy, {
 						x,
 						y,
 						rotationDegrees: refs.rotation[r] as number,
 						reflectAcrossX: (flags & REF_FLAG_MIRROR_X) !== 0,
 						magnification: refs.magnification[r] as number,
+						absoluteRotation: (flags & REF_FLAG_ABS_ROTATION) !== 0,
+						absoluteMagnification: (flags & REF_FLAG_ABS_MAGNIFICATION) !== 0,
 					});
-					visit(child, composeAffine(transform, local), depth + 1);
+					visit(child, next, depth + 1);
 				}
 			}
 		}
 	};
-	visit(rootCellId, { ...IDENTITY_TRANSFORM }, 0);
+	visit(
+		rootCellId,
+		{
+			affine: { ...IDENTITY_TRANSFORM },
+			rotationDegrees: 0,
+			reflectAcrossX: false,
+			magnification: 1,
+		},
+		0,
+	);
 	return out;
 }
 
@@ -146,4 +156,69 @@ export function coveredByUnion(
 		}
 	}
 	return true;
+}
+
+/** Convex quad (4 corners, ring order) contains the point, with a distance tolerance. */
+export function quadContains(
+	quad: readonly number[],
+	x: number,
+	y: number,
+	tolerance = 1e-6,
+): boolean {
+	let sign = 0;
+	for (let k = 0; k < 4; k++) {
+		const ax = quad[2 * k] as number;
+		const ay = quad[2 * k + 1] as number;
+		const bx = quad[(2 * k + 2) % 8] as number;
+		const by = quad[(2 * k + 3) % 8] as number;
+		const len = Math.hypot(bx - ax, by - ay);
+		if (len === 0) continue;
+		const cross = ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / len;
+		if (sign === 0 && Math.abs(cross) > tolerance) sign = Math.sign(cross);
+		if (sign !== 0 && cross * sign < -tolerance) return false;
+	}
+	return true;
+}
+
+/**
+ * Target box covered by proxy quads: contained in one quad (all 4 corners),
+ * or covered by the union of the axis-aligned quads.
+ */
+export function coveredByQuads(
+	target: BoundingBox,
+	quads: readonly (readonly number[])[],
+	tolerance = 1e-6,
+): boolean {
+	const corners = [
+		[target.minX, target.minY],
+		[target.maxX, target.minY],
+		[target.maxX, target.maxY],
+		[target.minX, target.maxY],
+	] as const;
+	const boxes: BoundingBox[] = [];
+	for (const quad of quads) {
+		const xs = [quad[0], quad[2], quad[4], quad[6]] as number[];
+		const ys = [quad[1], quad[3], quad[5], quad[7]] as number[];
+		if (
+			Math.min(...xs) > target.maxX + tolerance ||
+			Math.max(...xs) < target.minX - tolerance ||
+			Math.min(...ys) > target.maxY + tolerance ||
+			Math.max(...ys) < target.minY - tolerance
+		) {
+			continue;
+		}
+		if (corners.every(([x, y]) => quadContains(quad, x, y, tolerance))) return true;
+		const axisAligned =
+			(xs[0] === xs[3] && xs[1] === xs[2] && ys[0] === ys[1] && ys[2] === ys[3]) ||
+			(xs[0] === xs[1] && xs[2] === xs[3] && ys[0] === ys[3] && ys[1] === ys[2]);
+		if (axisAligned) {
+			boxes.push({
+				minX: Math.min(...xs),
+				minY: Math.min(...ys),
+				maxX: Math.max(...xs),
+				maxY: Math.max(...ys),
+			});
+		}
+	}
+	return boxes.length > 0 && coveredByUnion(target, boxes, tolerance);
 }
