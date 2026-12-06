@@ -48,9 +48,11 @@ test.describe("WebGL2 renderer harness", () => {
 			await shot("zoom");
 			await page.evaluate(() => window.__GL_HARNESS__?.panBy(-300, 180));
 			await shot("pan");
-			await page.evaluate(() => window.__GL_HARNESS__?.toggleFill());
+			await page.evaluate(() => window.__GL_HARNESS__?.setFillMode("outline"));
 			await shot("outline");
-			await page.evaluate(() => window.__GL_HARNESS__?.toggleFill());
+			await page.evaluate(() => window.__GL_HARNESS__?.setFillMode("pattern"));
+			await shot("pattern");
+			await page.evaluate(() => window.__GL_HARNESS__?.setFillMode("solid"));
 			const unresolved = await page.evaluate((path) => {
 				const h = window.__GL_HARNESS__;
 				h?.fit();

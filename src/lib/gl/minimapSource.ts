@@ -5,6 +5,13 @@
  */
 
 import type { BoundingBox } from "../../types/gds";
+import {
+	createPatternTile,
+	getPattern,
+	patternRegistryVersion,
+	SOLID_PATTERN_ID,
+} from "../layers/patterns";
+import { type LayerStyleArrays, rgbToHex } from "./layerStyle";
 import { type PreparedScene, visibilityMask } from "./prepareScene";
 import { layerKeyOf, type RenderBatch } from "./renderSource";
 import { type Camera, FrameBuilder, INSTANCE_STRIDE, PROXY_STRIDE } from "./traversal";
@@ -28,6 +35,14 @@ export interface MinimapSourceOptions {
 	proxyPx?: number;
 	maxFrameItems?: number;
 	fillAlpha?: number;
+	/** Alpha of set pattern bits in pattern mode (default 0.9, as the main view). */
+	patternAlpha?: number;
+	/**
+	 * Resolved layer styles and fill mode (WebGLRenderer.getLayerStyleArrays).
+	 * Colors apply in every mode; patterns and frames in pattern mode
+	 * (DevLog-008-08). Default: scene layer colors, solid.
+	 */
+	getStyle?: () => LayerStyleArrays | null;
 }
 
 function visibilityLookup(
@@ -45,6 +60,27 @@ export function createMinimapSource(
 	options: MinimapSourceOptions = {},
 ): MinimapSource {
 	const frame = new FrameBuilder();
+	const patternCache = new Map<string, CanvasPattern | null>();
+	let patternCacheVersion = -1;
+	const canvasPattern = (
+		ctx: CanvasRenderingContext2D,
+		id: string,
+		color: string,
+	): CanvasPattern | null => {
+		if (patternCacheVersion !== patternRegistryVersion()) {
+			patternCache.clear();
+			patternCacheVersion = patternRegistryVersion();
+		}
+		const key = `${id}|${color}`;
+		let entry = patternCache.get(key);
+		if (entry === undefined) {
+			const pattern = getPattern(id);
+			const tile = pattern ? createPatternTile(pattern, color) : null;
+			entry = tile ? ctx.createPattern(tile, "repeat") : null;
+			patternCache.set(key, entry);
+		}
+		return entry;
+	};
 	return {
 		drawInto(ctx, worldBBox, width, height, layerVisibility) {
 			const start = performance.now();
@@ -76,12 +112,30 @@ export function createMinimapSource(
 			);
 			const alpha = options.fillAlpha ?? 0.7;
 			const unitBatches = scene.unitBatches;
+			const style = options.getStyle?.() ?? null;
+			const patternMode = style?.mode === "pattern";
 			ctx.save();
 			ctx.globalAlpha = alpha;
 			for (let k = 0; k < scene.layerDrawOrder.length; k++) {
 				const layerId = scene.layerDrawOrder[k] as number;
 				if (((visible[layerId >>> 5] as number) & (1 << (layerId & 31))) === 0) continue;
-				ctx.fillStyle = (layers[layerId] as { color: string }).color;
+				const fillColor = style
+					? rgbToHex(style.fillRGB, 3 * layerId)
+					: (layers[layerId] as { color: string }).color;
+				ctx.fillStyle = fillColor;
+				// Pattern mode: pattern fill (or none for hollow) plus a 1 px frame.
+				let layerPattern: CanvasPattern | null = null;
+				let frameColor: string | null = null;
+				let fillLayer = true;
+				if (patternMode && style) {
+					const id = style.patterns[layerId] as string;
+					fillLayer = style.patternFill[layerId] === 1;
+					if (id !== SOLID_PATTERN_ID) layerPattern = canvasPattern(ctx, id, fillColor);
+					frameColor = rgbToHex(style.frameRGB, 3 * layerId);
+					ctx.lineWidth = 1;
+					ctx.strokeStyle = frameColor;
+				}
+				const layerAlpha = layerPattern ? (options.patternAlpha ?? 0.9) : alpha;
 				for (let run = 0; run < frame.runCount; run++) {
 					const cellId = frame.cellRuns[3 * run] as number;
 					// cellId is a draw-unit id; a unit holds at most one batch per layer.
@@ -102,7 +156,11 @@ export function createMinimapSource(
 							width / 2 + scale * tx,
 							height / 2 - scale * ty,
 						);
-						fillBatch(ctx, batch);
+						if (patternMode) {
+							drawPatternBatch(ctx, batch, layerPattern, fillLayer, frameColor, layerAlpha);
+						} else {
+							fillBatch(ctx, batch);
+						}
 					}
 				}
 				ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -122,7 +180,18 @@ export function createMinimapSource(
 						}
 						ctx.closePath();
 					}
-					ctx.fill("nonzero");
+					if (!patternMode) {
+						ctx.fill("nonzero");
+					} else {
+						if (fillLayer) {
+							ctx.globalAlpha = layerAlpha;
+							ctx.fillStyle = layerPattern ?? fillColor;
+							ctx.fill("nonzero");
+						}
+						ctx.globalAlpha = 1;
+						ctx.stroke();
+						ctx.globalAlpha = alpha;
+					}
 				}
 			}
 			ctx.restore();
@@ -148,4 +217,48 @@ function fillBatch(ctx: CanvasRenderingContext2D, batch: RenderBatch): void {
 		ctx.closePath();
 	}
 	ctx.fill("nonzero");
+}
+
+/**
+ * Pattern mode: build the path under the instance transform, then fill and
+ * stroke under the identity transform so the pattern stays anchored to the
+ * thumbnail (one bit per target pixel) and frames are 1 px.
+ */
+function drawPatternBatch(
+	ctx: CanvasRenderingContext2D,
+	batch: RenderBatch,
+	pattern: CanvasPattern | null,
+	fill: boolean,
+	frameColor: string | null,
+	fillAlpha: number,
+): void {
+	const pos = batch.positions;
+	const starts = batch.polygonVertexStart;
+	const restoreAlpha = ctx.globalAlpha;
+	ctx.beginPath();
+	let closed = 0;
+	for (let p = 0; p + 1 < starts.length; p++) {
+		const vs = starts[p] as number;
+		const ve = starts[p + 1] as number;
+		if (ve - vs < 2) continue;
+		ctx.moveTo(pos[2 * vs] as number, pos[2 * vs + 1] as number);
+		for (let v = vs + 1; v < ve; v++) ctx.lineTo(pos[2 * v] as number, pos[2 * v + 1] as number);
+		if (ve - vs >= 3) {
+			ctx.closePath();
+			closed++;
+		}
+	}
+	ctx.setTransform(1, 0, 0, 1, 0, 0);
+	if (fill && closed > 0) {
+		const style = ctx.fillStyle;
+		ctx.globalAlpha = fillAlpha;
+		if (pattern) ctx.fillStyle = pattern;
+		ctx.fill("nonzero");
+		ctx.fillStyle = style;
+	}
+	if (frameColor) {
+		ctx.globalAlpha = 1;
+		ctx.stroke();
+	}
+	ctx.globalAlpha = restoreAlpha;
 }

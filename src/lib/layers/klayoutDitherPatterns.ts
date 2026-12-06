@@ -3,7 +3,7 @@
  * fidelity with KLayout layer properties files (DevLog-008-08).
  *
  * Source: KLayout project (https://github.com/KLayout/klayout),
- * src/laybasic/laybasic/layDitherPattern.cc, Copyright (C) 2006-2026
+ * src/laybasic/laybasic/layDitherPattern.cc at tag v0.30.5, Copyright (C) 2006-2026
  * Matthias Koefferlein, licensed GPL-2.0-or-later (compatible with this
  * project's GPL-3.0-only). Names are the names in that file; bitmaps were
  * extracted with the klayout Python module 0.30.5 (`LayoutView.get_stipple`).

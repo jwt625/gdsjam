@@ -53,7 +53,15 @@ type WebGLOnlyMethods =
 	| "setOverlayHost"
 	| "getPreparedScene"
 	| "getRootCellIds"
-	| "getFrameTelemetry";
+	| "getFrameTelemetry"
+	// Layer styles and fill patterns (DevLog-008-08).
+	| "setLayerStyles"
+	| "getLayerStyles"
+	| "getEffectiveLayerStyles"
+	| "getLayerStyleArrays"
+	| "setFillMode"
+	| "getFillMode"
+	| "subscribeStyle";
 
 /**
  * Shared renderer type for viewer consumers. `getPerformanceMetrics` is typed

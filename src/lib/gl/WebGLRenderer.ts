@@ -17,6 +17,7 @@ import {
 	failedRenderDiagnostics,
 	renderStatusMessage,
 } from "../diagnostics/renderDiagnostics";
+import { subscribePatterns } from "../layers/patterns";
 import type { ActiveMeasurement, DistanceMeasurement } from "../measurements/types";
 import { InputController } from "../renderer/controls/InputController";
 import { ZoomLimits } from "../renderer/lod/ZoomLimits";
@@ -30,6 +31,15 @@ import {
 	GLBackend,
 	type HighlightDraw,
 } from "./glBackend";
+import {
+	FILL_MODES,
+	type FillMode,
+	type LayerStyle,
+	type LayerStyleArrays,
+	type ResolvedLayerStyle,
+	resolvedStyleMap,
+	resolveLayerStyles,
+} from "./layerStyle";
 import { resolvedOccurrenceBBox, resolvePath, type WorldBBox } from "./paths";
 import { type PickHit, type PickOptions, pickAll } from "./picking";
 import { type PreparedScene, prepareScene, visibilityMask } from "./prepareScene";
@@ -43,6 +53,7 @@ import {
 	type TraversalRoot,
 } from "./traversal";
 
+export type { FillMode, LayerStyle, ResolvedLayerStyle } from "./layerStyle";
 export type { PickHit, PickOptions } from "./picking";
 
 export interface HighlightStyle {
@@ -156,6 +167,13 @@ export class WebGLRenderer {
 	private proxyPx: number;
 	private maxFrameItems: number;
 	private gridVisible = true;
+	private fillMode: FillMode = "solid";
+	private layerStyles = new Map<string, LayerStyle>();
+	private styleArrays: LayerStyleArrays | null = null;
+	private styleArraysScene: PreparedScene | null = null;
+	private styleVersion = 0;
+	private styleListeners = new Set<() => void>();
+	private unsubscribePatterns: (() => void) | null = null;
 
 	// Frame state.
 	private readonly frame = new FrameBuilder();
@@ -245,6 +263,7 @@ export class WebGLRenderer {
 			});
 		}
 		window.addEventListener("layer-visibility-changed", this.layerVisibilityChangeHandler);
+		this.unsubscribePatterns = subscribePatterns(() => this.styleChanged());
 		this.isInitialized = true;
 		this.rafHandle = requestAnimationFrame(this.tick);
 	}
@@ -257,6 +276,9 @@ export class WebGLRenderer {
 		this.resizeObserver?.disconnect();
 		this.resizeObserver = null;
 		window.removeEventListener("layer-visibility-changed", this.layerVisibilityChangeHandler);
+		this.unsubscribePatterns?.();
+		this.unsubscribePatterns = null;
+		this.styleListeners.clear();
 		this.canvas?.removeEventListener("webglcontextlost", this.contextLostHandler);
 		this.canvas?.removeEventListener("webglcontextrestored", this.contextRestoredHandler);
 		this.overlayHost?.destroy?.();
@@ -389,6 +411,7 @@ export class WebGLRenderer {
 			this.scene = scene;
 			this.backend?.setScene(scene);
 			this.highlightSets = [];
+			this.styleChanged();
 		}
 		const scene = this.scene as PreparedScene;
 		if (!this.currentDocument) {
@@ -481,13 +504,100 @@ export class WebGLRenderer {
 
 	// ------------------------------------------------------------------ style and layers
 
+	/** Cycle the fill mode: solid -> pattern -> outline -> solid (the `O` key). */
 	toggleFill(): void {
-		this.style = { ...this.style, fill: !this.style.fill };
-		this.requestRender();
+		const next = FILL_MODES[(FILL_MODES.indexOf(this.fillMode) + 1) % FILL_MODES.length];
+		this.setFillMode(next as FillMode);
 	}
 
+	/** Legacy meaning: true unless in outline mode. */
 	isFillMode(): boolean {
-		return this.style.fill;
+		return this.fillMode !== "outline";
+	}
+
+	setFillMode(mode: FillMode): void {
+		if (!FILL_MODES.includes(mode)) throw new Error(`Unknown fill mode "${mode}"`);
+		if (mode === this.fillMode) return;
+		this.fillMode = mode;
+		this.style = { ...this.style, fill: mode !== "outline" };
+		this.styleChanged();
+	}
+
+	getFillMode(): FillMode {
+		return this.fillMode;
+	}
+
+	/**
+	 * Replace all layer styles, keyed by "layer:datatype" (DevLog-008-08).
+	 * Missing keys and fields get defaults (layer color, auto pattern). A
+	 * `visible` field also updates layer visibility.
+	 */
+	setLayerStyles(
+		styles: ReadonlyMap<string, LayerStyle> | Readonly<Record<string, LayerStyle>>,
+	): void {
+		const entries = styles instanceof Map ? [...styles.entries()] : Object.entries(styles);
+		this.layerStyles = new Map(entries.map(([key, style]) => [key, { ...style }]));
+		let visibilityChanged = false;
+		for (const [key, style] of this.layerStyles) {
+			if (style.visible === undefined) continue;
+			if (this.layerVisibility.get(key) !== style.visible) visibilityChanged = true;
+			this.layerVisibility.set(key, style.visible);
+		}
+		if (visibilityChanged && this.scene) this.updateVisibleMask(this.scene);
+		this.styleChanged();
+	}
+
+	getLayerStyles(): Map<string, LayerStyle> {
+		return new Map([...this.layerStyles].map(([key, style]) => [key, { ...style }]));
+	}
+
+	/** Per loaded layer: colors, pattern and frame width after defaults and auto patterns. */
+	getEffectiveLayerStyles(): Map<string, ResolvedLayerStyle> {
+		const arrays = this.getLayerStyleArrays();
+		if (!arrays || !this.scene) return new Map();
+		return resolvedStyleMap(this.scene, arrays, this.layerStyles);
+	}
+
+	/** Resolved per-layer-id arrays (minimap); null without a scene. */
+	getLayerStyleArrays(): LayerStyleArrays | null {
+		const scene = this.scene;
+		if (!scene) return null;
+		if (!this.styleArrays || this.styleArraysScene !== scene) {
+			this.styleArrays = resolveLayerStyles(
+				scene,
+				this.layerStyles,
+				this.fillMode,
+				this.styleVersion,
+			);
+			this.styleArraysScene = scene;
+		}
+		return this.styleArrays;
+	}
+
+	/** Called on fill mode, style, pattern registry or scene changes. */
+	subscribeStyle(listener: () => void): () => void {
+		this.styleListeners.add(listener);
+		return () => this.styleListeners.delete(listener);
+	}
+
+	getStyleVersion(): number {
+		return this.styleVersion;
+	}
+
+	private styleChanged(): void {
+		this.styleVersion++;
+		this.styleArrays = null;
+		this.requestRender();
+		for (const listener of this.styleListeners) listener();
+	}
+
+	/** DrawStyle for the backend, with the fill mode and resolved layer styles. */
+	private drawStyle(): DrawStyle {
+		return {
+			...this.style,
+			pattern: this.fillMode === "pattern",
+			layerStyles: this.getLayerStyleArrays(),
+		};
 	}
 
 	/** Grid drawing is W3's OverlayLayer; this keeps the state and forwards it. */
@@ -502,6 +612,10 @@ export class WebGLRenderer {
 
 	setStyle(style: Partial<DrawStyle>): void {
 		this.style = { ...this.style, ...style };
+		if (style.fill !== undefined && style.fill !== (this.fillMode !== "outline")) {
+			this.fillMode = style.fill ? "solid" : "outline";
+			this.styleChanged();
+		}
 		this.requestRender();
 	}
 
@@ -947,7 +1061,7 @@ export class WebGLRenderer {
 			},
 			this.frame,
 			camera,
-			this.style,
+			this.drawStyle(),
 			this.visibleMask,
 			highlights,
 			this.spotlight,
@@ -1066,7 +1180,7 @@ export class WebGLRenderer {
 			},
 		);
 		// Readbacks are opaque even when the on-screen canvas is transparent.
-		const style = { ...this.style, backgroundAlpha: 1, ...options.style };
+		const style = { ...this.drawStyle(), backgroundAlpha: 1, ...options.style };
 		const pixels = backend.renderToPixels(width, height, options.samples ?? 0, (target) => {
 			backend.draw(target, frame, camera, style, this.visibleMask);
 		});

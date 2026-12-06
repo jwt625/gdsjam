@@ -16,7 +16,13 @@ import {
 	SYNTHETIC_SCENES,
 	type SyntheticSceneName,
 } from "../lib/gl/syntheticScenes";
-import { type PickHit, WebGLRenderer } from "../lib/gl/WebGLRenderer";
+import {
+	type FillMode,
+	type LayerStyle,
+	type PickHit,
+	WebGLRenderer,
+} from "../lib/gl/WebGLRenderer";
+import { getPattern, registerCustomPattern } from "../lib/layers/patterns";
 import type { ViewportState } from "../lib/renderer/PixiRenderer";
 import { rasterizeReference } from "../lib/testing/referenceRasterizer";
 import type { BoundingBox } from "../types/gds";
@@ -384,6 +390,33 @@ const api = {
 	},
 	flyTo: (bbox: BoundingBox, animate = false) => renderer.flyTo(bbox, { animate }),
 	toggleFill: () => renderer.toggleFill(),
+	// Fill patterns (DevLog-008-08).
+	setFillMode: (mode: FillMode) => renderer.setFillMode(mode),
+	getFillMode: () => renderer.getFillMode(),
+	setLayerStyles: (styles: Record<string, LayerStyle>) => renderer.setLayerStyles(styles),
+	effectiveLayerStyles: () => Object.fromEntries(renderer.getEffectiveLayerStyles()),
+	patternBits: (id: string) => {
+		const pattern = getPattern(id);
+		return pattern
+			? { width: pattern.width, height: pattern.height, bits: Array.from(pattern.bits) }
+			: null;
+	},
+	registerCustomPattern: (id: string, rows: string[]) => {
+		registerCustomPattern(id, rows);
+	},
+	readbackStyled: (
+		crop: BoundingBox,
+		width: number,
+		height: number,
+		mode: FillMode,
+		samples = 0,
+	) => {
+		const previous = renderer.getFillMode();
+		renderer.setFillMode(mode);
+		const pixels = Array.from(renderer.readbackRegion(crop, width, height, { samples }));
+		renderer.setFillMode(previous);
+		return pixels;
+	},
 	setProxyPx: (px: number) => renderer.setProxyPx(px),
 	setLayerVisible: (key: string, visible: boolean) => {
 		visibility[key] = visible;

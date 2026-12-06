@@ -10,9 +10,25 @@
  * - Context loss drops GPU objects; they are re-created lazily on restore.
  */
 
+import {
+	type FillPattern,
+	listPatterns,
+	MAX_PATTERN_SIZE,
+	patternRegistryVersion,
+	SOLID_PATTERN_ID,
+} from "../layers/patterns";
+import type { LayerStyleArrays } from "./layerStyle";
 import { type PreparedScene, parseHexColor } from "./prepareScene";
 import type { RenderBatch } from "./renderSource";
-import { COLOR_FS, FILL_VS, OUTLINE_VS, PROXY_VS, SCREEN_VS } from "./shaders";
+import {
+	COLOR_FS,
+	FILL_VS,
+	OUTLINE_VS,
+	PATTERN_FS,
+	PROXY_FRAME_VS,
+	PROXY_VS,
+	SCREEN_VS,
+} from "./shaders";
 import { type Camera, type FrameBuilder, INSTANCE_STRIDE, PROXY_STRIDE } from "./traversal";
 
 export interface DrawTarget {
@@ -35,6 +51,15 @@ export interface DrawStyle {
 	background: [number, number, number];
 	/** Clear alpha: 1 = opaque background; 0 = transparent (an overlay underlay paints it). */
 	backgroundAlpha: number;
+	/**
+	 * Pattern mode (with `fill`): per-layer pattern fill, then the frame
+	 * (DevLog-008-08). Needs `layerStyles`.
+	 */
+	pattern?: boolean;
+	/** Alpha of set pattern bits in pattern mode. */
+	patternAlpha?: number;
+	/** Per-layer fill/frame colors, patterns and frame widths; null = scene layer colors. */
+	layerStyles?: LayerStyleArrays | null;
 }
 
 export interface HighlightDraw {
@@ -88,6 +113,15 @@ interface Programs {
 	outline: WebGLProgram;
 	proxy: WebGLProgram;
 	screen: WebGLProgram;
+	patternFill: WebGLProgram;
+	patternProxy: WebGLProgram;
+	proxyFrame: WebGLProgram;
+}
+
+interface PatternSlot {
+	layer: number;
+	width: number;
+	height: number;
 }
 
 type UniformMap = Map<string, WebGLUniformLocation | null>;
@@ -103,6 +137,9 @@ export const DEFAULT_STYLE: DrawStyle = {
 	proxyAlpha: 0.7,
 	background: [0x1a / 255, 0x1a / 255, 0x1a / 255],
 	backgroundAlpha: 1,
+	pattern: false,
+	patternAlpha: 0.9,
+	layerStyles: null,
 };
 
 function compile(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
@@ -158,6 +195,9 @@ export class GLBackend {
 	gpuMemoryBudgetBytes = 1536 * 1024 * 1024;
 	private maxTextureSize = 4096;
 	private layerBuckets: number[][] = [];
+	private patternTexture: WebGLTexture | null = null;
+	private patternSlots = new Map<string, PatternSlot>();
+	private patternVersion = -1;
 
 	constructor(gl: WebGL2RenderingContext) {
 		this.gl = gl;
@@ -178,6 +218,8 @@ export class GLBackend {
 		this.instanceCapacity = [];
 		this.proxyCapacity = 0;
 		this.uniforms.clear();
+		this.patternTexture = null;
+		this.patternVersion = -1;
 	}
 
 	/** Call from the canvas `webglcontextrestored` handler. */
@@ -193,7 +235,12 @@ export class GLBackend {
 			outline: link(gl, OUTLINE_VS, COLOR_FS),
 			proxy: link(gl, PROXY_VS, COLOR_FS),
 			screen: link(gl, SCREEN_VS, COLOR_FS),
+			patternFill: link(gl, FILL_VS, PATTERN_FS),
+			patternProxy: link(gl, PROXY_VS, PATTERN_FS),
+			proxyFrame: link(gl, PROXY_FRAME_VS, COLOR_FS),
 		};
+		this.patternTexture = null;
+		this.patternVersion = -1;
 		this.uniforms.clear();
 		this.outlineVao = gl.createVertexArray() as WebGLVertexArrayObject;
 		gl.bindVertexArray(this.outlineVao);
@@ -230,6 +277,66 @@ export class GLBackend {
 		}
 		if (!map.has(name)) map.set(name, this.gl.getUniformLocation(program, name));
 		return map.get(name) ?? null;
+	}
+
+	/** (Re)build the pattern array texture when the registry changed. */
+	private ensurePatternTexture(): void {
+		const version = patternRegistryVersion();
+		if (this.patternTexture && this.patternVersion === version) return;
+		const gl = this.gl;
+		if (this.patternTexture) gl.deleteTexture(this.patternTexture);
+		const patterns: FillPattern[] = listPatterns();
+		const size = MAX_PATTERN_SIZE;
+		const data = new Uint8Array(size * size * patterns.length);
+		this.patternSlots.clear();
+		patterns.forEach((pattern, layer) => {
+			const base = layer * size * size;
+			for (let y = 0; y < pattern.height; y++) {
+				for (let x = 0; x < pattern.width; x++) {
+					data[base + y * size + x] = pattern.bits[y * pattern.width + x] ? 255 : 0;
+				}
+			}
+			this.patternSlots.set(pattern.id, { layer, width: pattern.width, height: pattern.height });
+		});
+		const texture = gl.createTexture() as WebGLTexture;
+		gl.activeTexture(gl.TEXTURE1);
+		gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
+		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+		gl.texImage3D(
+			gl.TEXTURE_2D_ARRAY,
+			0,
+			gl.R8,
+			size,
+			size,
+			patterns.length,
+			0,
+			gl.RED,
+			gl.UNSIGNED_BYTE,
+			data,
+		);
+		gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+		gl.activeTexture(gl.TEXTURE0);
+		this.patternTexture = texture;
+		this.patternVersion = version;
+	}
+
+	/** Pattern-program uniforms for one layer; false when the pattern is unknown. */
+	private setPatternUniforms(
+		program: WebGLProgram,
+		patternId: string,
+		target: DrawTarget,
+	): boolean {
+		const slot = this.patternSlots.get(patternId);
+		if (!slot) return false;
+		const gl = this.gl;
+		gl.uniform1i(this.uniform(program, "u_patterns"), 1);
+		gl.uniform1i(this.uniform(program, "u_patternLayer"), slot.layer);
+		gl.uniform2i(this.uniform(program, "u_patternSize"), slot.width, slot.height);
+		gl.uniform1f(this.uniform(program, "u_dpr"), target.dpr);
+		gl.uniform1f(this.uniform(program, "u_viewHeight"), target.height);
+		return true;
 	}
 
 	setScene(scene: PreparedScene | null): void {
@@ -515,6 +622,7 @@ export class GLBackend {
 					{
 						...style,
 						fill: true,
+						pattern: false,
 						fillAlpha: highlight.fillAlpha,
 						proxyAlpha: Math.max(highlight.fillAlpha, 0.5),
 						outlineWidthCss: highlight.outlineWidthCss,
@@ -595,17 +703,38 @@ export class GLBackend {
 		const fillProgram = this.programs.fill;
 		const outlineProgram = this.programs.outline;
 		const proxyProgram = this.programs.proxy;
-		const rgb = scene.layerRGB;
+		const styles = override ? null : (style.layerStyles ?? null);
+		const fillRGB = styles?.fillRGB ?? scene.layerRGB;
+		const frameRGB = styles?.frameRGB ?? fillRGB;
+		const patternMode =
+			style.fill && style.pattern === true && override === null && styles !== null;
+		if (patternMode) this.ensurePatternTexture();
+		const patternAlpha = style.patternAlpha ?? 0.9;
 
 		for (let k = 0; k < scene.layerDrawOrder.length; k++) {
 			const layerId = scene.layerDrawOrder[k] as number;
 			if (((visible[layerId >>> 5] as number) & (1 << (layerId & 31))) === 0) continue;
 			const bucket = this.layerBuckets[layerId] as number[];
-			const color = override ?? rgb;
+			const color = override ?? fillRGB;
 			const colorOffset = override ? 0 : 3 * layerId;
-			if (bucket.length > 0 && style.fill) {
-				this.setCommonUniforms(fillProgram, camera, target);
-				this.setColor(fillProgram, color, colorOffset, style.fillAlpha);
+			// Pattern mode: solid I0 uses the solid program, hollow skips the fill.
+			let fillPatternId: string | null = null;
+			let drawFill = style.fill;
+			if (patternMode && styles) {
+				drawFill = styles.patternFill[layerId] === 1;
+				const id = styles.patterns[layerId] as string;
+				if (id !== SOLID_PATTERN_ID && this.patternSlots.has(id)) fillPatternId = id;
+			}
+			if (bucket.length > 0 && drawFill) {
+				const program = fillPatternId ? this.programs.patternFill : fillProgram;
+				this.setCommonUniforms(program, camera, target);
+				this.setColor(program, color, colorOffset, fillPatternId ? patternAlpha : style.fillAlpha);
+				if (fillPatternId) {
+					gl.activeTexture(gl.TEXTURE1);
+					gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.patternTexture);
+					gl.activeTexture(gl.TEXTURE0);
+					this.setPatternUniforms(program, fillPatternId, target);
+				}
 				for (let i = 0; i < bucket.length; i += 2) {
 					const run = bucket[i] as number;
 					const cellId = frame.cellRuns[3 * run] as number;
@@ -622,12 +751,22 @@ export class GLBackend {
 					stats.trianglesDrawn += (gpu.indexCount / 3) * count;
 				}
 			}
-			// Outlines (outline mode, or highlight edges), and 2-point paths in fill mode.
-			const drawOutlines = !style.fill || override !== null;
+			// Edges: outline mode, highlight edges and the pattern-mode frame draw
+			// every edge; solid fill mode draws only 2-point paths as lines.
+			const drawOutlines = !style.fill || override !== null || patternMode;
 			if (bucket.length > 0) {
+				let edgeColor: ArrayLike<number> = color;
+				let edgeAlpha = style.outlineAlpha;
+				let edgeWidth = style.outlineWidthCss;
+				if (override) edgeAlpha = 1;
+				else if (patternMode && styles) {
+					edgeColor = frameRGB;
+					edgeAlpha = 1;
+					edgeWidth = styles.frameWidthCss[layerId] as number;
+				} else if (!style.fill) edgeColor = frameRGB;
 				this.setCommonUniforms(outlineProgram, camera, target);
-				this.setColor(outlineProgram, color, colorOffset, override ? 1 : style.outlineAlpha);
-				gl.uniform1f(this.uniform(outlineProgram, "u_halfWidth"), style.outlineWidthCss / 2);
+				this.setColor(outlineProgram, edgeColor, colorOffset, edgeAlpha);
+				gl.uniform1f(this.uniform(outlineProgram, "u_halfWidth"), edgeWidth / 2);
 				gl.uniform1i(this.uniform(outlineProgram, "u_edges"), 0);
 				gl.bindVertexArray(this.outlineVao);
 				for (let i = 0; i < bucket.length; i += 2) {
@@ -648,15 +787,48 @@ export class GLBackend {
 			if (proxyRun >= 0) {
 				const first = frame.proxyRuns[3 * proxyRun + 1] as number;
 				const count = frame.proxyRuns[3 * proxyRun + 2] as number;
-				this.setCommonUniforms(proxyProgram, camera, target);
-				this.setColor(proxyProgram, color, colorOffset, style.proxyAlpha);
-				gl.bindVertexArray(this.proxyVao);
-				gl.bindBuffer(gl.ARRAY_BUFFER, this.proxyBuffer);
-				gl.vertexAttribPointer(1, 4, gl.FLOAT, false, PROXY_BYTES, first * PROXY_BYTES);
-				gl.vertexAttribPointer(2, 4, gl.FLOAT, false, PROXY_BYTES, first * PROXY_BYTES + 16);
-				gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
-				stats.drawCalls++;
-				stats.proxyDraws++;
+				const offset = first * PROXY_BYTES;
+				// Proxies are filled in every mode (outline mode too), except hollow in pattern mode.
+				if (!patternMode || drawFill) {
+					const program = fillPatternId ? this.programs.patternProxy : proxyProgram;
+					this.setCommonUniforms(program, camera, target);
+					this.setColor(
+						program,
+						color,
+						colorOffset,
+						fillPatternId ? patternAlpha : style.proxyAlpha,
+					);
+					if (fillPatternId) {
+						gl.activeTexture(gl.TEXTURE1);
+						gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.patternTexture);
+						gl.activeTexture(gl.TEXTURE0);
+						this.setPatternUniforms(program, fillPatternId, target);
+					}
+					gl.bindVertexArray(this.proxyVao);
+					gl.bindBuffer(gl.ARRAY_BUFFER, this.proxyBuffer);
+					gl.vertexAttribPointer(1, 4, gl.FLOAT, false, PROXY_BYTES, offset);
+					gl.vertexAttribPointer(2, 4, gl.FLOAT, false, PROXY_BYTES, offset + 16);
+					gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+					stats.drawCalls++;
+					stats.proxyDraws++;
+				}
+				if (patternMode && styles) {
+					// Proxy frame in the frame color, so sparse patterns never hide a proxy.
+					const program = this.programs.proxyFrame;
+					this.setCommonUniforms(program, camera, target);
+					this.setColor(program, frameRGB, colorOffset, 1);
+					gl.uniform1f(
+						this.uniform(program, "u_halfWidth"),
+						(styles.frameWidthCss[layerId] as number) / 2,
+					);
+					gl.bindVertexArray(this.proxyVao);
+					gl.bindBuffer(gl.ARRAY_BUFFER, this.proxyBuffer);
+					gl.vertexAttribPointer(1, 4, gl.FLOAT, false, PROXY_BYTES, offset);
+					gl.vertexAttribPointer(2, 4, gl.FLOAT, false, PROXY_BYTES, offset + 16);
+					gl.drawArraysInstanced(gl.TRIANGLES, 0, 24, count);
+					stats.drawCalls++;
+					stats.proxyDraws++;
+				}
 			}
 		}
 	}
@@ -777,6 +949,7 @@ export class GLBackend {
 		gl.deleteBuffer(this.proxyBuffer);
 		gl.deleteVertexArray(this.outlineVao);
 		gl.deleteVertexArray(this.proxyVao);
+		if (this.patternTexture) gl.deleteTexture(this.patternTexture);
 		for (const program of Object.values(this.programs)) gl.deleteProgram(program);
 	}
 }

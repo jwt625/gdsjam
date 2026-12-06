@@ -174,12 +174,12 @@ function handleClearMeasurements() {
 			</button>
 
 			<!-- Fill/Outline Toggle -->
-			<button class="menu-item" onclick={handleToggleFill} title="Toggle Fill/Outline (O)">
+			<button class="menu-item" onclick={handleToggleFill} title="Cycle fill: solid, pattern, outline (O)">
 				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<rect x="3" y="3" width="18" height="18" rx="0"/>
 					<path d="M9 9h6v6H9z"/>
 				</svg>
-				<span>Fill/Outline</span>
+				<span>Fill style</span>
 			</button>
 
 			<!-- Fit View -->

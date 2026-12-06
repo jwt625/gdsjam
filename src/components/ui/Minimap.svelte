@@ -295,6 +295,7 @@ $effect(() => {
 				? createMinimapSource(
 						() => getScene(),
 						() => getRoots(),
+						{ getStyle: () => viewer?.getLayerStyleArrays?.() ?? null },
 					)
 				: null;
 		renderer.setSource(source, source && doc ? doc.boundingBox : null);
@@ -310,10 +311,21 @@ $effect(() => {
 	renderer.setSource(source, source?.getWorldBounds() ?? null);
 });
 
+// WebGL2: fill mode and layer styles (colors, patterns) redraw the thumbnail.
+let rendererStyleVersion = $state(0);
+$effect(() => {
+	const viewer = viewerRenderer;
+	if (!webglMode || !viewer?.subscribeStyle) return;
+	return viewer.subscribeStyle(() => {
+		rendererStyleVersion++;
+	});
+});
+
 // Layer visibility (from the layer panel and collaboration sync)
 $effect(() => {
 	const visibility = $layerStore.visibility;
-	minimapRenderer?.setLayerStyle(new Map(Object.entries(visibility)));
+	const styleKey = String(rendererStyleVersion);
+	minimapRenderer?.setLayerStyle(new Map(Object.entries(visibility)), styleKey);
 });
 
 // Update viewport outline (this is cheap, runs on every viewport change)

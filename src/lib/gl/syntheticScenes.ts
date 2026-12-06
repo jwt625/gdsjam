@@ -14,7 +14,8 @@ export type SyntheticSceneName =
 	| "transforms"
 	| "tiny-cells"
 	| "skewed-aref"
-	| "flat-30mm";
+	| "flat-30mm"
+	| "layers-8";
 
 export const SYNTHETIC_SCENES: readonly SyntheticSceneName[] = [
 	"aref-1000x100",
@@ -24,6 +25,7 @@ export const SYNTHETIC_SCENES: readonly SyntheticSceneName[] = [
 	"tiny-cells",
 	"skewed-aref",
 	"flat-30mm",
+	"layers-8",
 ];
 
 /** Deterministic PRNG (mulberry32). */
@@ -292,6 +294,38 @@ export function flatScene(grid = 708, chunks = true): RenderSource {
 	return b.build();
 }
 
+/**
+ * Fill-pattern fixture (DevLog-008-08): layers 1..8 (datatype 0), one
+ * 100 x 100 um square each in a 4 x 2 grid (layer n at column (n-1) % 4, row
+ * (n-1) / 4 from the top), plus a 200 x 4 array of 1 um cells on layer 3
+ * below the grid (proxies at fit).
+ */
+export function multiLayerScene(): RenderSource {
+	const b = new RenderSourceBuilder("layers-8");
+	const layers: number[] = [];
+	for (let n = 1; n <= 8; n++) layers.push(b.layer(n, 0));
+	const dot = b.cell("dot");
+	b.rect(dot, layers[2] as number, 0, 0, 1000, 1000);
+	const top = b.cell("top");
+	const size = 100_000;
+	const pitch = 120_000;
+	for (let n = 0; n < 8; n++) {
+		const x = (n % 4) * pitch;
+		const y = (1 - Math.floor(n / 4)) * pitch;
+		b.rect(top, layers[n] as number, x, y, x + size, y + size);
+	}
+	b.aref(top, dot, {
+		name: "dots",
+		cols: 200,
+		rows: 4,
+		colPitch: [2300, 0],
+		rowPitch: [0, 2300],
+		x: 0,
+		y: -20_000,
+	});
+	return b.build();
+}
+
 export function buildSyntheticScene(name: SyntheticSceneName): RenderSource {
 	switch (name) {
 		case "aref-1000x100":
@@ -308,5 +342,7 @@ export function buildSyntheticScene(name: SyntheticSceneName): RenderSource {
 			return skewedArefScene();
 		case "flat-30mm":
 			return flatScene();
+		case "layers-8":
+			return multiLayerScene();
 	}
 }

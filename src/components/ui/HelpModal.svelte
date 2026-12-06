@@ -89,7 +89,7 @@ $effect(() => {
 						</div>
 						<div class="shortcut-item">
 							<kbd>O</kbd>
-							<span>Toggle fill/outline</span>
+							<span>Cycle fill: solid, pattern, outline</span>
 						</div>
 						<div class="shortcut-item">
 							<kbd>P</kbd>
