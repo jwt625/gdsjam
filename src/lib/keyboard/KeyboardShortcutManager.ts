@@ -14,6 +14,8 @@
  * - Single documentation source for all shortcuts
  */
 
+import { isActivationKeyOnControl } from "./activationKey";
+
 /**
  * Modifier keys that can be combined with shortcuts
  */
@@ -138,6 +140,10 @@ class KeyboardShortcutManagerClass {
 		// Don't handle shortcuts when typing in input fields
 		const target = event.target as HTMLElement;
 		if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) {
+			return;
+		}
+		// Enter/Space on a focused control activates it, not the viewer zoom/pan shortcuts
+		if (isActivationKeyOnControl(event)) {
 			return;
 		}
 

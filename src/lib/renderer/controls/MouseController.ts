@@ -3,6 +3,8 @@
  * Handles mouse wheel zoom and mouse pan (middle button + Space+drag)
  */
 
+import { isActivationKeyOnControl } from "../../keyboard/activationKey";
+
 export interface MouseControllerCallbacks {
 	onZoom: (
 		zoomFactor: number,
@@ -76,7 +78,7 @@ export class MouseController {
 				target?.tagName === "INPUT" ||
 				target?.tagName === "TEXTAREA" ||
 				target?.isContentEditable === true;
-			if (isTextInput) {
+			if (isTextInput || isActivationKeyOnControl(e)) {
 				return;
 			}
 			this.isSpacePressed = true;
