@@ -2,6 +2,7 @@
 import { onDestroy, onMount } from "svelte";
 import type { ParticipantViewport } from "../../lib/collaboration/types";
 import { createMinimapSource } from "../../lib/gl/minimapSource";
+import { followViewerRightInset } from "../../lib/layers/layerPanelDock";
 import { MinimapRenderer } from "../../lib/renderer/MinimapRenderer";
 import type { ViewerRenderer } from "../../lib/viewer/initializeViewerRenderer";
 import { layerStore } from "../../stores/layerStore";
@@ -347,14 +348,25 @@ $effect(() => {
 	}
 });
 
+// Move with the viewer's right edge when the layer panel docks there (DevLog-008-12).
+let stopFollowDock: (() => void) | null = null;
+
 onMount(() => {
 	loadState();
 	initDefaultPosition();
 	window.addEventListener("resize", handleWindowResize);
+	stopFollowDock = followViewerRightInset(
+		() => ({ x: panelPosition.x, width: isCollapsed ? 100 : panelSize.width }),
+		(x) => {
+			panelPosition = { ...panelPosition, x };
+			saveState();
+		},
+	);
 });
 
 onDestroy(() => {
 	window.removeEventListener("resize", handleWindowResize);
+	stopFollowDock?.();
 	minimapRenderer?.destroy();
 	minimapRenderer = null;
 });
