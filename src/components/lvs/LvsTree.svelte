@@ -262,13 +262,15 @@ function rowTitle(n: TreeNode): string {
 	}
 	.bar {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 4px;
 		padding: 4px;
 		border-bottom: 1px solid var(--lvs-line, #2a2f38);
 		align-items: center;
 	}
 	.search {
-		flex: 1;
+		/* wraps above the tier buttons when the column is too narrow for both */
+		flex: 1 1 90px;
 		min-width: 0;
 		background: #0e1013;
 		color: var(--lvs-text, #d7dbe0);

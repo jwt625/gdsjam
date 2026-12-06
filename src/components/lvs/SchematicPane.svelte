@@ -45,6 +45,9 @@ let empty = $state(false);
 
 const NEUTRAL_UNLINKED = "#6b7380";
 let vb: VB = [0, 0, 1, 1];
+/** The view last asked for, before aspect correction; a pane resize re-fits this one, so resizing
+ * back and forth does not keep zooming out. */
+let want: VB = [0, 0, 1, 1];
 let full: VB = [0, 0, 1, 1];
 let anim = 0;
 let itemEls: { item: LvsSchematicItem; g: SVGGElement; base: string; bbox: VB | null }[] = [];
@@ -69,7 +72,8 @@ function aspect(v: VB): VB {
 	return [x, y, w, h];
 }
 
-function setVB(v: VB, notify = true): void {
+function setVB(v: VB, notify = true, asked: VB = v): void {
+	want = asked.slice() as VB;
 	vb = aspect(v);
 	svg?.setAttribute("viewBox", vb.join(" "));
 	if (notify) onViewChange?.(vb);
@@ -87,8 +91,10 @@ function animateTo(to: VB, ms = 450): void {
 		const cx = from[0] + from[2] / 2 + (tgt[0] + tgt[2] / 2 - from[0] - from[2] / 2) * q;
 		const cy = from[1] + from[3] / 2 + (tgt[1] + tgt[3] / 2 - from[1] - from[3] / 2) * q;
 		const h = (w * tgt[3]) / tgt[2];
-		setVB([cx - w / 2, cy - h / 2, w, h]);
-		if (u < 1) anim = requestAnimationFrame(step);
+		if (u < 1) {
+			setVB([cx - w / 2, cy - h / 2, w, h]);
+			anim = requestAnimationFrame(step);
+		} else setVB([cx - w / 2, cy - h / 2, w, h], true, to);
 	};
 	anim = requestAnimationFrame(step);
 }
@@ -370,7 +376,7 @@ let ro: ResizeObserver | null = null;
 onMount(() => {
 	pane.addEventListener("wheel", onWheel, { passive: false });
 	if (typeof ResizeObserver !== "undefined") {
-		ro = new ResizeObserver(() => setVB(vb));
+		ro = new ResizeObserver(() => setVB(want));
 		ro.observe(pane);
 	}
 	if (builtFor !== index) build();
