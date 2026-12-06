@@ -82,7 +82,7 @@ function blended(rgb: [number, number, number], alpha: number): [number, number,
 
 function expectColor(pixels: number[], index: number, rgb: [number, number, number]): void {
 	for (let c = 0; c < 3; c++) {
-		expect(Math.abs((pixels[4 * index + c] as number) - rgb[c])).toBeLessThanOrEqual(1);
+		expect(Math.abs((pixels[4 * index + c] as number) - (rgb[c] as number))).toBeLessThanOrEqual(1);
 	}
 }
 

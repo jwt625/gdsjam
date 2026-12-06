@@ -22,7 +22,11 @@ export function onlyGlProject(testInfo: TestInfo): void {
 	testInfo.skip(testInfo.project.name !== "chromium-gl", "run with -c e2e/gl/playwright.config.ts");
 }
 
-export async function openHarness(page: Page, scene: SceneName, query = ""): Promise<void> {
+export async function openHarness(
+	page: Page,
+	scene: SceneName | "layers-8",
+	query = "",
+): Promise<void> {
 	const errors: string[] = [];
 	page.on("pageerror", (error) => errors.push(error.message));
 	await page.goto(`/gl-harness.html?scene=${scene}${query}`);
