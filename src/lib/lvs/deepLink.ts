@@ -15,20 +15,27 @@ export const EXAMPLE_PARAM = "example";
 const SOURCE_PARAMS = [EXAMPLE_PARAM, "url", "lvs", "lyp"] as const;
 
 export type LayoutSource =
-	| { kind: "example"; id: string }
+	/**
+	 * `lvs` / `lyp`: the start-up URL's manifest / layer properties were applied to this example
+	 * (they replace the example's own), so the URL keeps them to reproduce what is shown.
+	 */
+	| { kind: "example"; id: string; lvs?: boolean; lyp?: boolean }
 	| { kind: "url"; url: string }
 	| { kind: "local" };
 
 /**
  * Query string (without "?") naming `source`, other parameters kept; null when the URL already
- * says so. Local layouts drop every source and LVS view parameter: a link cannot reproduce them.
+ * says so. An example drops `url`, and `lvs` / `lyp` unless they were applied to it. Local layouts
+ * drop every source and LVS view parameter: a link cannot reproduce them.
  */
 export function searchForLayoutSource(search: string, source: LayoutSource): string | null {
 	const q = new URLSearchParams(search);
 	const before = q.toString();
 	if (source.kind === "example") {
 		if (q.get(EXAMPLE_PARAM) !== source.id) q.set(EXAMPLE_PARAM, source.id);
-		for (const k of ["url", "lvs", "lyp"]) q.delete(k);
+		q.delete("url");
+		if (!source.lvs) q.delete("lvs");
+		if (!source.lyp) q.delete("lyp");
 	} else if (source.kind === "url") {
 		if (q.get("url") !== source.url) q.set("url", source.url);
 		q.delete(EXAMPLE_PARAM);

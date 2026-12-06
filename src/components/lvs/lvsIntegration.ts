@@ -8,6 +8,7 @@
 import { derived, get, type Readable, writable } from "svelte/store";
 import { EXAMPLES, getExampleById } from "../../lib/examples/examples";
 import { exampleLoadingId, openExampleInViewer } from "../../lib/examples/openInViewer";
+import { lypParamFromSearch } from "../../lib/layers/lyp";
 import { isLvsFileName, lvsParamFromSearch } from "../../lib/lvs/activation";
 import {
 	hasLvsViewParams,
@@ -21,6 +22,7 @@ import { buildIndex } from "../../lib/lvs/lvsIndex";
 import type { C3RendererLike } from "../../lib/lvs/rendererProbe";
 import { selExists } from "../../lib/lvs/selection";
 import { LvsSession } from "../../lib/lvs/session";
+import { collaborationStore } from "../../stores/collaborationStore";
 import { gdsStore } from "../../stores/gdsStore";
 import { registerFileHandler, registerSidePanelTab, sidePanel } from "../sidepanel";
 import LvsPanelTab from "./LvsPanelTab.svelte";
@@ -32,7 +34,10 @@ const LVS_ICON = "M3 6h6v4H3zM15 14h6v4h-6zM9 8h3v8h3M3 18h6M6 10v8";
 /** The live viewer renderer (set by App when the viewer is ready; null otherwise). */
 export const lvsRenderer = writable<C3RendererLike | null>(null);
 
-/** The loaded layout came from an example or a URL, so a link can reproduce it. */
+/**
+ * The loaded layout came from an example or a URL, so a link can reproduce it; false in embed
+ * mode and in a session (`room` in the URL), where the URL is not written.
+ */
 const layoutLinkable = writable(false);
 
 let session: LvsSession | null = null;
@@ -59,12 +64,13 @@ export function lvsSession(): LvsSession {
 let urlSync: Readable<boolean> | null = null;
 /**
  * True when the LVS view may write its state to the URL: the layout came from an example or a
- * URL and the manifest is not a local file (a link could not reproduce either).
+ * URL, the manifest is not a local file (a link could not reproduce either), and the page is not
+ * embedded or in a collaboration session (also one started after the layout loaded).
  */
 export function lvsUrlSyncAllowed(): Readable<boolean> {
 	urlSync ??= derived(
-		[layoutLinkable, lvsSession()],
-		([$linkable, $s]) => $linkable && $s.source?.kind !== "file",
+		[layoutLinkable, lvsSession(), collaborationStore],
+		([$linkable, $s, $collab]) => $linkable && $s.source?.kind !== "file" && !$collab.isInSession,
 	);
 	return urlSync;
 }
@@ -103,6 +109,9 @@ export async function openStartupLayout(search: string): Promise<void> {
 	if (!example?.lvsUrl) return;
 	try {
 		const loaded = await loadManifestFromUrl(example.lvsUrl);
+		// The user opened or dropped a file during the fetch: keep it.
+		const g = get(gdsStore);
+		if (g.document || g.isLoading || get(exampleLoadingId) !== null) return;
 		if (!selExists(buildIndex(loaded.manifest), start.sel)) return;
 		lvsSession().preload(example.lvsUrl, loaded);
 		await openExampleInViewer(example);
@@ -142,6 +151,11 @@ function replaceSearch(search: string): void {
 /** Keeps `layoutLinkable` and the layout source in the URL (not in embed mode or a session). */
 function trackLayoutSource(): () => void {
 	const embedded = isEmbedded();
+	// The sessions apply the start-up `lvs` / `lyp` to the first layout loaded (same parsers).
+	let sideFiles: { lvs: boolean; lyp: boolean } | null = {
+		lvs: lvsParamFromSearch(location.search) !== null,
+		lyp: lypParamFromSearch(location.search) !== null,
+	};
 	let doc: unknown = null;
 	return gdsStore.subscribe((s) => {
 		if (s.document === doc) return;
@@ -150,13 +164,16 @@ function trackLayoutSource(): () => void {
 		const exampleId = get(exampleLoadingId);
 		const viaUrl = urlLoad && urlLoad.fileName === s.fileName ? urlLoad.url : null;
 		urlLoad = null;
+		const applied = sideFiles ?? { lvs: false, lyp: false };
+		sideFiles = null;
 		const source: LayoutSource = exampleId
-			? { kind: "example", id: exampleId }
+			? { kind: "example", id: exampleId, ...applied }
 			: viaUrl
 				? { kind: "url", url: viaUrl }
 				: { kind: "local" };
-		layoutLinkable.set(source.kind !== "local");
-		if (embedded || new URLSearchParams(location.search).has("room")) return;
+		const urlWritable = !embedded && !new URLSearchParams(location.search).has("room");
+		layoutLinkable.set(urlWritable && source.kind !== "local");
+		if (!urlWritable) return;
 		const next = searchForLayoutSource(location.search, source);
 		if (next !== null) replaceSearch(next);
 	});
