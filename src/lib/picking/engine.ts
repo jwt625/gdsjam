@@ -12,6 +12,7 @@ import { isEmptyBBox, type LayoutGeometry } from "../geometry/types";
 import type { PreparedScene } from "../gl/prepareScene";
 import type { RenderBatch } from "../gl/renderSource";
 import { pickByBoxes } from "./geometryPick";
+import { rankCandidates } from "./levels";
 import type { PickCapability, PickHit, SelectionEntry, WorldBox } from "./types";
 
 export interface ViewportLike {
@@ -206,9 +207,19 @@ export function createPickEngine(inputs: EngineInputs): PickEngine {
 	const pickAll = (x: number, y: number): PickHit[][] => {
 		if (capability === "exact" && renderer?.pickAll) {
 			const s = scene();
-			return renderer
+			const chains = renderer
 				.pickAll(x, y, { tolerancePx: PICK_TOLERANCE_PX })
 				.map((chain) => chain.map((hit) => fromRenderer(hit, s)));
+			if (chains.length === 0 || !geometry || rootIds.length === 0) return chains;
+			// Auto rule: smallest named target first; background polygons yield to a named
+			// occurrence under the cursor (levels.ts rankCandidates).
+			const v = view();
+			if (!(v.scale > 0)) return chains;
+			const w = screenToWorld(x, y);
+			const boxes = pickByBoxes(geometry, rootIds, w.x, w.y, {
+				tolerance: PICK_TOLERANCE_PX / v.scale,
+			});
+			return rankCandidates(chains, boxes);
 		}
 		if (capability === "box" && geometry) {
 			const v = view();

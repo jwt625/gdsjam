@@ -1,5 +1,5 @@
 <script lang="ts">
-import { tick } from "svelte";
+import { tick, untrack } from "svelte";
 import { pickingContext } from "../../lib/picking/context";
 import { dbuToMicrons, type OccurrenceInfo, type TreeNode } from "../../lib/picking/hierarchyModel";
 import { pathPrefix, pathSegments } from "../../lib/picking/levels";
@@ -111,7 +111,8 @@ $effect(() => {
 	if (!active || version === lastReveal) return;
 	lastReveal = version;
 	if (!entry || !model) return;
-	reveal(entry);
+	// Untracked: reveal reads and writes the tree state; the effect must depend only on the reveal request.
+	untrack(() => reveal(entry));
 });
 
 async function reveal(entry: SelectionEntry) {
@@ -433,7 +434,7 @@ function nodeTitle(node: TreeNode): string {
 				data-testid="hierarchy-tree"
 			>
 				<div class="spacer" style="height: {rows.length * ROW_HEIGHT}px">
-					{#each visibleRows as node, i (node.key)}
+					{#each visibleRows as node, i}
 						{@const index = firstRow + i}
 						{@const isOpen = expanded.has(node.key)}
 						<div

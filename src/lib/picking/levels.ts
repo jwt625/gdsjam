@@ -10,6 +10,7 @@ import {
 	type PickLevel,
 	type SelectionEntry,
 	selectionKey,
+	type WorldBox,
 } from "./types";
 
 /** Segments of a C1 path ("/" has none). Names are percent-encoded, so "/" only separates. */
@@ -79,6 +80,74 @@ export function targetForLevel(chain: readonly PickHit[], level: PickLevel): Sel
 	if (level >= leaf.level) return entryFromHit(leaf, false);
 	const hit = chain.find((h) => h.level === level);
 	return hit ? entryFromHit(hit, false) : entryFromHit(leaf, false);
+}
+
+function boxArea(b: WorldBox | undefined): number {
+	return b ? Math.max(0, b.maxX - b.minX) * Math.max(0, b.maxY - b.minY) : Number.POSITIVE_INFINITY;
+}
+
+function encloses(outer: WorldBox, inner: WorldBox): boolean {
+	return (
+		outer.minX <= inner.minX &&
+		outer.minY <= inner.minY &&
+		outer.maxX >= inner.maxX &&
+		outer.maxY >= inner.maxY
+	);
+}
+
+/** The Auto target of a chain with its occurrence bbox (from the chain's occurrence entry). */
+export function autoTarget(
+	chain: readonly PickHit[],
+): { entry: SelectionEntry; box?: WorldBox } | null {
+	const entry = targetForLevel(chain, "auto");
+	if (!entry) return null;
+	const box =
+		entry.worldBBox ??
+		chain.find((h) => h.kind === "occurrence" && h.path === entry.path)?.worldBBox;
+	return box ? { entry, box } : { entry };
+}
+
+function isNamedTarget(entry: SelectionEntry): boolean {
+	return entry.level >= 1 && isNamedSegment(lastSegment(entry.path));
+}
+
+/**
+ * Candidate order for clicks and hover (the Auto rule; DevLog-008-06):
+ * 1. Chains whose polygons are hit, by the bbox area of their Auto target (smallest named
+ *    instance first; ties keep the renderer order).
+ * 2. Background polygons: when the best hit polygon's bbox encloses a smaller named occurrence
+ *    whose bbox contains the cursor (from `boxChains`, bounding-box containment), that polygon is
+ *    background there (die outline, frame, fill) and the occurrence goes first.
+ * Every chain stays in the list, so repeated clicks still cycle to the others.
+ */
+export function rankCandidates(
+	polygonChains: readonly PickHit[][],
+	boxChains: readonly PickHit[][] = [],
+): PickHit[][] {
+	const ranked = polygonChains
+		.map((chain, index) => ({ chain, index, area: boxArea(autoTarget(chain)?.box) }))
+		.sort((a, b) => a.area - b.area || a.index - b.index)
+		.map((r) => r.chain);
+	const best = ranked[0];
+	const leaf = best?.[0];
+	if (!best || !leaf || boxChains.length === 0) return ranked;
+	const bestArea = boxArea(autoTarget(best)?.box);
+	let fallback: { chain: PickHit[]; area: number } | null = null;
+	for (const chain of boxChains) {
+		const t = autoTarget(chain);
+		if (!t?.box || !isNamedTarget(t.entry)) continue;
+		const area = boxArea(t.box);
+		if (area < bestArea && encloses(leaf.worldBBox, t.box) && (!fallback || area < fallback.area))
+			fallback = { chain, area };
+	}
+	return fallback ? [fallback.chain, ...ranked] : ranked;
+}
+
+/** Polygon level: chains with a polygon (or proxy) leaf first, order otherwise kept. */
+export function polygonChainsFirst(candidates: readonly PickHit[][]): PickHit[][] {
+	const exact = candidates.filter((c) => c[0] && c[0].kind !== "occurrence");
+	const rest = candidates.filter((c) => !(c[0] && c[0].kind !== "occurrence"));
+	return [...exact, ...rest];
 }
 
 /** Occurrence one level above `entry` within `chain` (a polygon goes to its own occurrence). */
@@ -152,8 +221,9 @@ export function resolveClick(
 	event: Pick<PickEvent, "candidates" | "hits" | "modifiers" | "screen">,
 	level: PickLevel,
 ): SelectionSnapshot {
-	const candidates =
+	const given =
 		event.candidates.length > 0 ? event.candidates : event.hits.length > 0 ? [event.hits] : [];
+	const candidates = level === "polygon" ? polygonChainsFirst(given) : given;
 	const { shift, alt, ctrl } = event.modifiers;
 	const up = alt || ctrl;
 	if (candidates.length === 0) {

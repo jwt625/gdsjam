@@ -60,6 +60,11 @@ export class HighlightCompositor {
 		this.push();
 	}
 
+	/** True when merged sets go to this renderer (callers with a direct fallback skip it). */
+	isAttachedTo(target: unknown): boolean {
+		return this.target !== null && this.target === target;
+	}
+
 	/** Replace an owner's sets; null or [] removes them. */
 	set(owner: string, sets: HighlightRequest[] | null, options: HighlightOwnerOptions = {}): void {
 		if (!sets || sets.length === 0) {

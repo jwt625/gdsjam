@@ -116,6 +116,11 @@ export class PickDispatcher {
 		return this.host !== null;
 	}
 
+	/** True while the dispatcher serves this canvas (consumers with their own fallback listeners stand down). */
+	isAttachedTo(canvas: HTMLCanvasElement): boolean {
+		return this.host?.canvas === canvas;
+	}
+
 	/** Subscribe to pick events. Returns an unsubscribe function. */
 	subscribe(listener: Listener, options: SubscribeOptions = {}): () => void {
 		this.listeners.set(listener, { click: options.click ?? true, hover: options.hover ?? false });

@@ -12,6 +12,11 @@ const cacheDir =
 	process.env.GDSJAM_E2E_CACHE ??
 	fileURLToPath(new URL("../../artifacts/devlog-008/cache/", import.meta.url));
 const infineraPath = path.resolve(cacheDir, "infinera_pic_layout.gds");
+const manifestPath = path.resolve(cacheDir, "infinera_pic.lvs.json");
+// The Infinera example's remote files (served from the cache, no network).
+const HF = "https://huggingface.co/datasets/jwt625/gdsii/resolve/main";
+const EXAMPLE_GDS_URL = `${HF}/infinera_pic_layout_20261205.gds`;
+const EXAMPLE_LVS_URL = `${HF}/infinera_pic_layout_20261205.lvs.json`;
 /** Optional: directory for review screenshots (not written unless set). */
 const screenshotDir = process.env.PICKING_SCREENSHOT_DIR;
 
@@ -132,7 +137,7 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 		expect((await state(page)).maxDepth).toBe(6);
 
 		await zoomTo(page, PAD);
-		const center = await centerOf(page, PAD);
+		let center = await centerOf(page, PAD);
 
 		// Auto: the deepest named instance (the pad's own placement `@0` is unnamed).
 		await clickAt(page, center, { tap: isTouchProject(testInfo) });
@@ -158,9 +163,13 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 		const row = page.locator(`[data-testid="hierarchy-row"][data-path="${PAD}"]`);
 		await expect(row).toBeVisible();
 		await expect(row).toHaveClass(/primary/);
-		await expect(page.getByTestId("hierarchy-breadcrumb")).toHaveText(/\/\s*>\s*tx1\s*>\s*mod_te\s*>\s*pad_q2p/);
+		await expect(page.getByTestId("hierarchy-breadcrumb")).toHaveText(
+			/\/\s*>\s*tx1\s*>\s*mod_te\s*>\s*pad_q2p/,
+		);
 		await expect(page.getByTestId("hierarchy-info-path")).toHaveText(PAD);
 		await screenshot(page, testInfo, "picking-selection");
+		// Opening the panel resizes the viewer on narrow screens.
+		center = await centerOf(page, PAD);
 
 		// Alt+click goes up one level each time.
 		await clickAt(page, center, { modifiers: ["Alt"] });
@@ -196,9 +205,13 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 		await page.getByTestId("hierarchy-pick-level").selectOption("auto");
 		await clickAt(page, center);
 		const other = await bboxOf(page, "/tx1/mod_te/text_Q2P");
-		await clickAt(page, await clientOf(page, (other.minX + other.maxX) / 2, (other.minY + other.maxY) / 2), {
-			modifiers: ["Shift"],
-		});
+		await clickAt(
+			page,
+			await clientOf(page, (other.minX + other.maxX) / 2, (other.minY + other.maxY) / 2),
+			{
+				modifiers: ["Shift"],
+			},
+		);
 		await expect.poll(async () => (await selectedPaths(page)).length).toBe(2);
 
 		expect(
@@ -208,7 +221,9 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 		).toEqual([]);
 	});
 
-	test("tree row selection highlights and flies; search; polygon level", async ({ page }, testInfo) => {
+	test("tree row selection highlights and flies; search; polygon level", async ({
+		page,
+	}, testInfo) => {
 		await loadInfinera(page);
 		const kind = await rendererKind(page);
 		await openHierarchyTab(page);
@@ -232,9 +247,14 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 		await expect
 			.poll(
 				async () => {
-					const v = await page.evaluate(() => (window.__GDSJAM_TEST__ as GDSJamTestApi).getWorldViewport());
+					const v = await page.evaluate(() =>
+						(window.__GDSJAM_TEST__ as GDSJamTestApi).getWorldViewport(),
+					);
 					const inside =
-						v.minX <= laser.minX && v.maxX >= laser.maxX && v.minY <= laser.minY && v.maxY >= laser.maxY;
+						v.minX <= laser.minX &&
+						v.maxX >= laser.maxX &&
+						v.minY <= laser.minY &&
+						v.maxY >= laser.maxY;
 					// Centered on the target (the fit view is centered on the die, far from it).
 					const dx = Math.abs((v.minX + v.maxX) / 2 - (laser.minX + laser.maxX) / 2);
 					const dy = Math.abs((v.minY + v.maxY) / 2 - (laser.minY + laser.maxY) / 2);
@@ -251,12 +271,18 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 		await page.getByTestId("hierarchy-search").fill("pad_q2p");
 		await page.getByTestId("hierarchy-search").press("Enter");
 		await expect(page.getByTestId("hierarchy-search-status")).toHaveText(/match/);
-		await page.getByTestId("hierarchy-results").getByRole("button", { name: /\/tx1\/mod_te\/pad_q2p/ }).first().click();
+		await page
+			.getByTestId("hierarchy-results")
+			.getByRole("button", { name: /\/tx1\/mod_te\/pad_q2p/ })
+			.first()
+			.click();
 		await expect.poll(() => selectedPaths(page)).toContain(PAD);
 		await expect(page.locator(`[data-testid="hierarchy-row"][data-path="${PAD}"]`)).toBeVisible();
 
 		// Polygon level: exact renderer only; the box fallback disables it.
-		const polygonOption = page.locator('[data-testid="hierarchy-pick-level"] option[value="polygon"]');
+		const polygonOption = page.locator(
+			'[data-testid="hierarchy-pick-level"] option[value="polygon"]',
+		);
 		if (kind !== "webgl") {
 			await expect(polygonOption).toBeDisabled();
 			return;
@@ -291,5 +317,161 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 		await expect.poll(async () => (await state(page)).suppressed).toBe(false);
 		await page.mouse.click(center.x, center.y);
 		await expect.poll(() => selectedPaths(page)).toEqual([PAD]);
+	});
+
+	test("LVS view open: one layout click selects the component in the LVS view and the hierarchy", async ({
+		page,
+		consoleMessages,
+	}, testInfo) => {
+		test.skip(!existsSync(manifestPath), `LVS manifest not cached at ${manifestPath}`);
+		// The Pixi fallback re-renders the layout after the split resize (minutes on iPad).
+		test.setTimeout(420_000);
+		const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as {
+			components: {
+				id: string;
+				subsystem: string | null;
+				layout: { paths: string[]; match: string };
+			}[];
+			hierarchy: { id: string; layout?: { paths: string[] } }[];
+		};
+		const te1Block = manifest.hierarchy.find((h) => h.id === "tx1_te")?.layout?.paths[0];
+		expect(te1Block).toBeTruthy();
+		const served: Record<string, { body: Buffer; type: string }> = {
+			[EXAMPLE_GDS_URL]: { body: await readFile(infineraPath), type: "application/octet-stream" },
+			[EXAMPLE_LVS_URL]: { body: await readFile(manifestPath), type: "application/json" },
+		};
+		await page.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, async (route) => {
+			const hit = served[route.request().url()];
+			if (!hit) return route.abort();
+			return route.fulfill({
+				status: 200,
+				contentType: hit.type,
+				headers: { "access-control-allow-origin": "*", "content-length": String(hit.body.length) },
+				body: hit.body,
+			});
+		});
+		await page.addInitScript(() => {
+			localStorage.setItem("gdsjam_help_modal_seen", "true");
+			localStorage.setItem(
+				"gdsjam_side_panel",
+				JSON.stringify({ collapsed: false, activeTabId: "examples", width: 280 }),
+			);
+		});
+		await page.goto("/");
+		await page.waitForFunction(() => window.__GDSJAM_TEST__?.version === 1);
+		await page.getByTestId("side-panel-example-infinera-pic").click();
+		await page.evaluate(() =>
+			(window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 200_000 }),
+		);
+		await page.getByTestId("side-panel-tab-lvs").click();
+		await page.getByTestId("lvs-open-view").click();
+		await expect(page.getByTestId("lvs-dock")).toBeVisible();
+		await page.waitForFunction(
+			() => !!(window as unknown as { __GDSJAM_LVS__?: unknown }).__GDSJAM_LVS__,
+		);
+		await page.evaluate(() =>
+			(window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 200_000 }),
+		);
+
+		// The layer panel covers most of the narrow viewer: L hides it (a viewer key the LVS pane passes on).
+		if (!isTouchProject(testInfo)) {
+			await page.getByTestId("lvs-tree").getByRole("tree").focus();
+			await page.keyboard.press("l");
+			await expect(page.getByText("Layers (")).toBeHidden();
+		}
+		// Zoom to the TE1 block (without selecting it), so its components are large on screen.
+		await zoomTo(page, te1Block as string);
+		await page.evaluate(() =>
+			(window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 60_000 }),
+		);
+
+		// A TE1 component on screen whose layout a click at (x, y) picks.
+		const target = await page.evaluate(() => {
+			type Probe = {
+				getClientRect(p: string): { x: number; y: number; width: number; height: number } | null;
+				pickClient(x: number, y: number): { path: string } | null;
+			};
+			type Index = {
+				manifest: {
+					components: {
+						id: string;
+						subsystem: string | null;
+						layout: { paths: string[]; match: string };
+					}[];
+				};
+			};
+			const h = (window as unknown as { __GDSJAM_LVS__: { probe: Probe; index: Index } })
+				.__GDSJAM_LVS__;
+			const canvas = document.querySelector("[data-testid='viewer-canvas']") as HTMLCanvasElement;
+			const view = canvas.getBoundingClientRect();
+			const within = (hit: string, p: string) => hit === p || hit.startsWith(`${p}/`);
+			let best: { id: string; x: number; y: number; area: number } | null = null;
+			for (const c of h.index.manifest.components) {
+				const p = c.layout.paths[0];
+				if (c.subsystem !== "tx1_te" || c.layout.match === "none" || !p) continue;
+				const r = h.probe.getClientRect(p);
+				if (!r || r.width < 10 || r.height < 10) continue;
+				const area = r.width * r.height;
+				if (best && area <= best.area) continue;
+				search: for (let j = 1; j < 8; j++)
+					for (let i = 1; i < 8; i++) {
+						const x = r.x + (r.width * i) / 8;
+						const y = r.y + (r.height * j) / 8;
+						if (x < view.left + 4 || x > view.right - 4 || y < view.top + 4 || y > view.bottom - 4)
+							continue;
+						if (document.elementFromPoint(x, y) !== canvas) continue;
+						const hit = h.probe.pickClient(x, y);
+						if (!hit || !within(hit.path, p)) continue;
+						best = { id: c.id, x, y, area };
+						break search;
+					}
+			}
+			return best;
+		});
+		expect(target, "no TE1 component large enough on screen").not.toBeNull();
+		const t = target as { id: string; x: number; y: number };
+		const tap = isTouchProject(testInfo);
+		const lvsView = page.getByTestId("lvs-view");
+
+		// One click: the LVS view pins the component and the hierarchy selects its layout path.
+		await clickAt(page, t, { tap });
+		await expect(lvsView).toHaveAttribute("data-pin", /^comp:/, { timeout: 5_000 });
+		const pin = ((await lvsView.getAttribute("data-pin")) ?? "").slice(5);
+		const comp = manifest.components.find((c) => c.id === pin);
+		await expect.poll(async () => (await selectedPaths(page)).length).toBe(1);
+		const [selected] = await selectedPaths(page);
+		expect(comp?.layout.paths, `hierarchy selected ${selected}, LVS pinned ${pin}`).toContain(
+			selected,
+		);
+		// Both highlights are present (merged by the compositor in exact mode).
+		if ((await rendererKind(page)) === "webgl") {
+			const sets = await page.evaluate(() =>
+				(window.__GDSJAM_PICKING__ as PickingTestApi).highlightSets(),
+			);
+			expect(sets.some((s) => s.paths.includes(selected as string))).toBe(true);
+			expect(sets.length).toBeGreaterThan(1);
+		}
+		await screenshot(page, testInfo, "lvs-click");
+
+		// The same click again clears both (the LVS view toggles its pin).
+		await clickAt(page, t, { tap });
+		await expect(lvsView).toHaveAttribute("data-pin", "");
+		await expect.poll(() => selectedPaths(page)).toEqual([]);
+
+		// Again, then the hierarchy tab shows the same occurrence.
+		await clickAt(page, t, { tap });
+		await expect(lvsView).toHaveAttribute("data-pin", `comp:${pin}`);
+		await expect.poll(() => selectedPaths(page)).toEqual([selected]);
+		await openHierarchyTab(page);
+		const row = page.locator(`[data-testid="hierarchy-row"][data-path="${selected}"]`);
+		await expect(row).toBeVisible();
+		await expect(row).toHaveClass(/primary/);
+		await screenshot(page, testInfo, "lvs-hierarchy");
+
+		expect(
+			consoleMessages.filter(
+				(line) => line.startsWith("[error]") && !line.includes("VITE_FILE_SERVER_URL"),
+			),
+		).toEqual([]);
 	});
 });

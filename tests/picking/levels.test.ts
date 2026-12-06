@@ -3,6 +3,7 @@ import {
 	ancestorPaths,
 	isNamedSegment,
 	pathPrefix,
+	rankCandidates,
 	resolveClick,
 	type SelectionSnapshot,
 	targetForLevel,
@@ -144,5 +145,78 @@ describe("click resolution", () => {
 		s = resolveClick(empty, click([chainA, twin]), "polygon");
 		s = resolveClick(s, click([chainA, twin]), "polygon");
 		expect(s.selected[0]?.polygonIndex).toBe(8);
+	});
+});
+
+describe("Auto ranking", () => {
+	const b = (minX: number, minY: number, maxX: number, maxY: number) => ({
+		minX,
+		minY,
+		maxX,
+		maxY,
+	});
+	const die = b(0, 0, 10_000, 10_000);
+	const pad = b(100, 100, 200, 200);
+	const mod = b(0, 0, 1000, 1000);
+	// die outline polygon: covers the die, its occurrence is the whole die
+	const outline: PickHit[] = [
+		hit("/die_frame/misc_die_outline", 2, "polygon", {
+			worldBBox: die,
+			layerId: 1,
+			batchIndex: 0,
+			polygonIndex: 0,
+		}),
+		hit("/die_frame/misc_die_outline", 2, "occurrence", { worldBBox: die }),
+		hit("/die_frame", 1, "occurrence", { worldBBox: die }),
+		hit("/", 0, "occurrence", { worldBBox: die }),
+	];
+	const padPolygon: PickHit[] = [
+		hit("/tx1/mod_te/pad_q2p/@0", 4, "polygon", {
+			worldBBox: b(120, 120, 180, 180),
+			layerId: 3,
+			batchIndex: 0,
+			polygonIndex: 7,
+		}),
+		hit("/tx1/mod_te/pad_q2p/@0", 4, "occurrence", { worldBBox: pad }),
+		hit("/tx1/mod_te/pad_q2p", 3, "occurrence", { worldBBox: pad }),
+		hit("/tx1/mod_te", 2, "occurrence", { worldBBox: mod }),
+		hit("/tx1", 1, "occurrence", { worldBBox: mod }),
+		hit("/", 0, "occurrence", { worldBBox: die }),
+	];
+	const padBox: PickHit[] = padPolygon.slice(1);
+
+	it("puts the smallest named target first among hit polygons", () => {
+		const ranked = rankCandidates([outline, padPolygon]);
+		expect(ranked[0]).toBe(padPolygon);
+		expect(ranked[1]).toBe(outline);
+	});
+
+	it("background polygon yields to a smaller named occurrence under the cursor", () => {
+		// cursor in a gap of the pad: only the die outline polygon is hit
+		const ranked = rankCandidates([outline], [padBox, outline.slice(1)]);
+		expect(ranked[0]).toBe(padBox);
+		expect(ranked).toContain(outline);
+		expect(targetForLevel(ranked[0] as PickHit[], "auto")?.path).toBe("/tx1/mod_te/pad_q2p");
+	});
+
+	it("a hit polygon that does not enclose the occurrence keeps its place", () => {
+		const neighbour: PickHit[] = [
+			hit("/tx1/mod_te/ct_q", 3, "polygon", {
+				worldBBox: b(150, 150, 400, 160),
+				layerId: 2,
+				batchIndex: 0,
+				polygonIndex: 2,
+			}),
+			hit("/tx1/mod_te/ct_q", 3, "occurrence", { worldBBox: b(150, 150, 400, 160) }),
+			hit("/tx1/mod_te", 2, "occurrence", { worldBBox: mod }),
+			hit("/", 0, "occurrence", { worldBBox: die }),
+		];
+		const ranked = rankCandidates([neighbour], [padBox]);
+		expect(ranked).toEqual([neighbour]);
+	});
+
+	it("polygon level prefers chains with a polygon leaf", () => {
+		const next = resolveClick(empty, click([padBox, padPolygon]), "polygon");
+		expect(next.selected[0]?.kind).toBe("polygon");
 	});
 });

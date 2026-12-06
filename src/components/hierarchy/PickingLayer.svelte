@@ -13,9 +13,10 @@ import { HierarchyModel } from "../../lib/picking/hierarchyModel";
 import { type HighlightRequest, highlightCompositor } from "../../lib/picking/highlight";
 import { type OverlayPolygon, PickOverlay } from "../../lib/picking/overlay";
 import { pickingSelection } from "../../lib/picking/selection";
-import type { SelectionEntry } from "../../lib/picking/types";
+import type { PickEvent, SelectionEntry } from "../../lib/picking/types";
 import { selectionKey } from "../../lib/picking/types";
 import { gdsStore } from "../../stores/gdsStore";
+import { lvsSession } from "../lvs/lvsIntegration";
 import { registerSidePanelTab } from "../sidepanel/sidePanelRegistry";
 import HierarchyTab from "./HierarchyTab.svelte";
 import { HIERARCHY_ICON, HOVER_COLOR, SELECTION_COLOR } from "./style";
@@ -98,7 +99,7 @@ $effect(() => {
 		getEngine: () => engine,
 		isSuppressed: () => suppressed,
 	});
-	const offClick = pickDispatcher.subscribe((event) => pickingSelection.handleClick(event));
+	const offClick = pickDispatcher.subscribe(onClick);
 	const offHover = pickDispatcher.subscribe((event) => pickingSelection.handleHover(event), {
 		click: false,
 		hover: true,
@@ -124,6 +125,38 @@ $effect(() => {
 		overlay = null;
 	};
 });
+
+/**
+ * LVS precedence (DevLog-008-06): while the LVS split view is open, a click on layout the LVS
+ * manifest claims selects the LVS component (the LVS view resolves the same hit), and the
+ * hierarchy selection goes to the same layout path. A second click on it clears both (the LVS
+ * view toggles its pin). Unclaimed layout keeps the normal level rules.
+ */
+function lvsClaim(event: PickEvent): SelectionEntry | null {
+	const leaf = event.hits[0];
+	if (!leaf || !model) return null;
+	const lvs = lvsSession().snapshot();
+	if (!lvs.viewOpen || !lvs.index) return null;
+	const res = lvs.index.resolvePath(leaf.path);
+	if (!res || (res.componentIds.length === 0 && res.hierIds.length === 0)) return null;
+	return model.entryFor(leaf.rootCellName, res.matchedPath);
+}
+
+function onClick(event: PickEvent) {
+	const claimed = lvsClaim(event);
+	if (!claimed) {
+		pickingSelection.handleClick(event);
+		return;
+	}
+	const current = pickingSelection.snapshot();
+	const key = selectionKey(claimed);
+	const toggleOff =
+		!event.modifiers.shift &&
+		current.selected.length === 1 &&
+		selectionKey(current.selected[0] as SelectionEntry) === key;
+	if (toggleOff) pickingSelection.clear();
+	else pickingSelection.select(claimed, { add: event.modifiers.shift, reveal: true });
+}
 
 // Selection and hover -> compositor sets and overlay polygons.
 function groupByRoot(entries: SelectionEntry[]): Map<string, string[]> {

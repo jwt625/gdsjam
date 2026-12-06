@@ -11,6 +11,12 @@
  * Both draw "outlines" (bounds of every matched component) on the overlay canvas, and both share
  * pointer handling: a click is a pointerup within CLICK_SLOP_PX of its pointerdown; hover is
  * mouse-only and throttled to one pick per animation frame.
+ *
+ * In the viewer, clicks and hover come from the shared pick dispatcher (DevLog-008-06), and the
+ * C3 highlight goes through the shared highlight compositor, so the hierarchy selection and the
+ * LVS view use one listener and do not overwrite each other's highlight. The probe's own pointer
+ * listeners and direct `setHighlight` remain as the standalone fallback (no picking layer on the
+ * canvas, e.g. unit tests) and stand down while the dispatcher or compositor serves the viewer.
  */
 
 import { composeReferenceAffine, identityAffine } from "../geometry/affine";
@@ -28,6 +34,9 @@ import {
 	type LayoutGeometry,
 	UNRESOLVED_CELL,
 } from "../geometry/types";
+import { pickDispatcher } from "../picking/dispatcher";
+import { highlightCompositor } from "../picking/highlight";
+import type { PickEvent } from "../picking/types";
 import type {
 	ClientRectLike,
 	LayoutHighlightSet,
@@ -311,26 +320,61 @@ abstract class OverlayProbe implements LayoutProbe {
 		const x = clientX - r.left;
 		const y = clientY - r.top;
 		if (x < 0 || y < 0 || x > r.width || y > r.height) return null;
+		// Same pick as a click when the shared dispatcher serves this canvas.
+		if (pickDispatcher.isAttachedTo(this.host.canvas))
+			return this.layoutHit(pickDispatcher.pickAt(x, y).hits[0]);
 		return this.pickAt(x, y);
 	}
 
 	// ---------- pointer ----------
 	/**
-	 * The only place that listens to the layout canvas. A shared pick dispatcher can replace this
-	 * by forwarding the same five pointer events to the handlers below.
+	 * Subscribes to the shared pick dispatcher (DevLog-008-06): one click yields one pick for the
+	 * hierarchy selection and the LVS view. The own listeners below only act while the dispatcher
+	 * does not serve this canvas (standalone use).
 	 */
 	protected attachPointer(c: HTMLCanvasElement): () => void {
+		const offDispatch = pickDispatcher.subscribe(this.onDispatch, { click: true, hover: true });
+		const standalone =
+			(fn: (ev: PointerEvent) => void) =>
+			(ev: PointerEvent): void => {
+				if (!pickDispatcher.isAttachedTo(c)) fn(ev);
+			};
 		const handlers: [string, (ev: PointerEvent) => void][] = [
-			["pointerdown", this.onDown],
-			["pointerup", this.onUp],
-			["pointercancel", this.onCancel],
-			["pointermove", this.onMove],
-			["pointerleave", this.onLeave],
+			["pointerdown", standalone(this.onDown)],
+			["pointerup", standalone(this.onUp)],
+			["pointercancel", standalone(this.onCancel)],
+			["pointermove", standalone(this.onMove)],
+			["pointerleave", standalone(this.onLeave)],
 		];
 		for (const [type, fn] of handlers) c.addEventListener(type, fn as EventListener);
 		return () => {
+			offDispatch();
 			for (const [type, fn] of handlers) c.removeEventListener(type, fn as EventListener);
 		};
+	}
+
+	/** Dispatcher event to the probe's pick/hover listeners (leaf path of the best hit chain). */
+	private readonly onDispatch = (event: PickEvent): void => {
+		if (!pickDispatcher.isAttachedTo(this.host.canvas)) return;
+		const suppressed = this.host.isPickSuppressed?.() ?? false;
+		const hit = suppressed ? null : this.layoutHit(event.hits[0]);
+		if (event.type === "click") {
+			if (suppressed || this.pickListeners.size === 0) return;
+			for (const cb of [...this.pickListeners]) cb(hit);
+			return;
+		}
+		const key = hit ? hit.path : null;
+		if (key === this.lastHoverPath) return;
+		this.lastHoverPath = key;
+		for (const cb of [...this.hoverListeners]) cb(hit);
+	};
+
+	/** Leaf of a dispatcher hit chain as a probe hit (paths are relative to the probe's top cell). */
+	private layoutHit(leaf: PickEvent["hits"][number] | undefined): LayoutPickHit | null {
+		const top = this.host.topCellName;
+		return leaf && (top === null || leaf.rootCellName === top)
+			? { path: leaf.path, level: leaf.level }
+			: null;
 	}
 
 	private local(ev: PointerEvent): { x: number; y: number } {
@@ -514,17 +558,24 @@ export class C3LayoutProbe extends OverlayProbe {
 	}
 
 	protected applyHighlight(): void {
-		this.r.setHighlight(
-			this.highlightSets.map((s) => ({
-				paths: s.paths,
-				style: {
-					color: s.color,
-					fillAlpha: s.style === "outline" ? 0 : 0.45,
-					outlineWidthPx: s.style === "fill" ? 0 : 2,
-				},
-			})),
+		const sets = this.highlightSets.map((s) => ({
+			paths: s.paths,
+			style: {
+				color: s.color,
+				fillAlpha: s.style === "outline" ? 0 : 0.45,
+				outlineWidthPx: s.style === "fill" ? 0 : 2,
+			},
+		}));
+		const spotlight = this.spotlight && this.highlightSets.length > 0;
+		// Shared compositor: merged with the hierarchy selection into one setHighlight call.
+		highlightCompositor.set(
+			"lvs",
+			sets.map((s) => ({ paths: s.paths, ...s.style })),
+			{ spotlight },
 		);
-		this.r.setSpotlight?.(this.spotlight && this.highlightSets.length > 0);
+		if (highlightCompositor.isAttachedTo(this.r)) return;
+		this.r.setHighlight(sets);
+		this.r.setSpotlight?.(spotlight);
 	}
 
 	protected flyToBox(box: WorldBox): void {
