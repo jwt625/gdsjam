@@ -224,14 +224,17 @@ test("dock, reload, L while docked, undock to the floating position, snap by dra
 	const railButton = await expand.boundingBox();
 	expect(Math.round(railButton?.width ?? 0)).toBe(RAIL_WIDTH);
 	expect(Math.round(railButton?.height ?? 0)).toBe(RAIL_WIDTH);
+	// The rail is App's right rail (DevLog-008-22); the collapsed panel itself is not shown.
+	const rail = page.getByTestId("right-rail");
+	await expect(panel).toBeHidden();
 	await expect
-		.poll(async () => Math.round((await panel.boundingBox())?.width ?? 0))
+		.poll(async () => Math.round((await rail.boundingBox())?.width ?? 0))
 		.toBe(RAIL_WIDTH + 1);
 	await expect
 		.poll(async () => (await geometry(page)).canvas.width)
 		.toBeCloseTo(floating.canvas.width - RAIL_WIDTH - 1, 0);
-	const railRight = (await panel.boundingBox())?.x ?? 0;
-	expect(Math.abs(railRight + RAIL_WIDTH + 1 - floating.innerWidth)).toBeLessThanOrEqual(1);
+	const railLeft = (await rail.boundingBox())?.x ?? 0;
+	expect(Math.abs(railLeft + RAIL_WIDTH + 1 - floating.innerWidth)).toBeLessThanOrEqual(1);
 	await shot(page, testInfo, "dock-01b-collapsed-rail");
 	await expand.click();
 	await expect(page.getByTestId("layer-dock-expand")).toHaveCount(0);
@@ -401,7 +404,12 @@ test("Infinera: picking after docking, LVS split view next to the docked column"
 			const c = document
 				.querySelector("canvas[data-testid='viewer-canvas']")
 				?.getBoundingClientRect();
-			const p = document.querySelector("[data-testid='layer-panel']")?.getBoundingClientRect();
+			// The expanded column, or the right rail it folds to (DevLog-008-22).
+			const column = document.querySelector("[data-testid='layer-panel']")?.getBoundingClientRect();
+			const p =
+				column && column.width > 0
+					? column
+					: document.querySelector("[data-testid='right-rail']")?.getBoundingClientRect();
 			if (!d || !c || !p) return null;
 			return {
 				dockRight: d.right,

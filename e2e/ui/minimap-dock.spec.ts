@@ -313,15 +313,13 @@ test("corner dock with the layer panel floating: size, navigation, panels, reloa
 	);
 	await expectCrisp(page);
 
-	// Collapse keeps the corner (header strip only); expand restores the canvas.
-	await page.getByTestId("minimap-collapse").click();
-	const collapsed = await geometry(page);
-	if (!collapsed.minimap) throw new Error("collapsed minimap hidden");
-	expect(collapsed.minimap.height).toBeLessThan(40);
-	expect(Math.abs(collapsed.minimap.bottom - collapsed.wrapper.bottom)).toBeLessThanOrEqual(1);
-	expect(Math.abs(collapsed.minimap.right - collapsed.wrapper.right)).toBeLessThanOrEqual(1);
-	expect(collapsed.minimap.width).toBeCloseTo(corner.minimap.width, 0);
-	await page.getByTestId("minimap-collapse").click();
+	// Minimize: an icon on the right rail (DevLog-008-22, `minimap-rail.spec.ts`); the rail icon
+	// restores it in the corner at its size.
+	await page.getByTestId("minimap-minimize").click();
+	await expect(panel).toBeHidden();
+	await page.getByTestId("minimap-rail-restore").click();
+	await expect(panel).toHaveAttribute("data-placement", "corner");
+	await expect(page.getByTestId("right-rail")).toHaveCount(0);
 	await expect
 		.poll(async () => (await geometry(page)).map?.height ?? 0)
 		.toBeCloseTo(corner.map.height, 0);
@@ -521,13 +519,18 @@ test("column dock below the docked layer panel: no overlap, navigation, rail and
 	await pressViewerKey(page, "m");
 	await checkColumn();
 
-	// Collapse keeps it at the bottom of the column as a header strip.
-	await page.getByTestId("minimap-collapse").click();
-	const strip = await geometry(page);
-	expect(strip.minimap?.height ?? 99).toBeLessThan(40);
-	expect(Math.abs((strip.minimap?.bottom ?? 0) - strip.wrapper.bottom)).toBeLessThanOrEqual(1);
-	expect(strip.layerPanel?.bottom ?? 0).toBeLessThanOrEqual((strip.minimap?.y ?? 0) + 0.5);
-	await page.getByTestId("minimap-collapse").click();
+	// Minimize: the layer panel takes the whole column; the rail icon restores the minimap there.
+	await page.getByTestId("minimap-minimize").click();
+	await expect(panel).toBeHidden();
+	await expect
+		.poll(async () => {
+			const g = await geometry(page);
+			return g.layerPanel ? Math.abs(g.layerPanel.bottom - g.wrapper.bottom) : 999;
+		})
+		.toBeLessThanOrEqual(1);
+	await page.getByTestId("minimap-rail-restore").click();
+	await expect(panel).toHaveAttribute("data-placement", "column");
+	await checkColumn();
 	await shot(page, testInfo, "column-small");
 
 	// Reload: both stay docked, the minimap in the column.
@@ -718,9 +721,10 @@ test.describe("Infinera at 1440 x 900", () => {
 		await expect(page.getByTestId("layer-dock-expand")).toBeVisible();
 		await expect(panel).toHaveAttribute("data-placement", "corner");
 		const folded = await geometry(page);
-		if (!folded.layerPanel || !folded.minimap) throw new Error("rail or minimap missing");
-		expect(Math.round(folded.layerPanel.width)).toBe(33);
-		expect(Math.abs(folded.layerPanel.right - folded.innerWidth)).toBeLessThanOrEqual(1);
+		const rail = await page.getByTestId("right-rail").boundingBox();
+		if (!rail || !folded.minimap) throw new Error("rail or minimap missing");
+		expect(Math.round(rail.width)).toBe(33);
+		expect(Math.abs(rail.x + rail.width - folded.innerWidth)).toBeLessThanOrEqual(1);
 		expect(Math.abs(folded.minimap.right - folded.wrapper.right)).toBeLessThanOrEqual(1);
 		await expectCrisp(page);
 		const back = await page.getByTestId("lvs-splitter").boundingBox();
