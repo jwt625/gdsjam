@@ -1,11 +1,11 @@
 <script lang="ts">
 /**
- * HelpModal - First-time user help modal
+ * HelpModal - help and first-visit welcome
  *
  * Features:
- * - Shows on first page load only (tracked via localStorage)
- * - Displays keyboard shortcuts and basic usage
- * - ESC or any key to close
+ * - Shows on first page load only (tracked via localStorage in App)
+ * - H toggles it; any key or a click on the backdrop closes it
+ * - Keyboard shortcuts grid plus collapsible feature sections
  * - No animations (instant display)
  */
 
@@ -16,11 +16,30 @@ interface Props {
 
 const { visible, onClose }: Props = $props();
 
-// Collapsible section state
-let measurementExpanded = $state(false);
-let commentsExpanded = $state(false);
-let mobileExpanded = $state(false);
-let collaborationExpanded = $state(false);
+const SHORTCUTS: ReadonlyArray<readonly [string, string]> = [
+	["Ctrl/Cmd+O", "Open file"],
+	["F", "Fit to view (hold for fullscreen)"],
+	["G", "Toggle grid"],
+	["O", "Cycle fill: solid, pattern, outline"],
+	["P", "Toggle performance and file info panel"],
+	["L", "Toggle layer panel"],
+	["M", "Toggle minimap (hold for measurement mode)"],
+	["C", "Comment mode (double-tap for panel, hold to show or hide comments)"],
+	["Hold E", "Toggle the Python code editor"],
+	["Ctrl/Cmd+K", "Clear all measurements"],
+	["H", "Toggle this help"],
+	["Arrow Keys", "Pan view"],
+	["Enter", "Zoom in"],
+	["Shift+Enter", "Zoom out"],
+	["Esc", "Exit fullscreen, cancel comment or measurement mode, clear the selection"],
+];
+
+// Collapsible section state, keyed by section id
+let expanded = $state<Record<string, boolean>>({});
+
+function toggleSection(id: string) {
+	expanded[id] = !expanded[id];
+}
 
 /**
  * Handle backdrop click (close modal)
@@ -52,11 +71,23 @@ $effect(() => {
 });
 </script>
 
+{#snippet sectionHeader(id: string, title: string)}
+	<!-- svelte-ignore a11y_click_events_have_key_events -->
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+	<h3 class="collapsible-header" onclick={() => toggleSection(id)} data-testid="help-section-{id}">
+		<svg class="chevron-icon" class:rotated={!expanded[id]} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+			<polyline points="6 9 12 15 18 9"></polyline>
+		</svg>
+		{title}
+	</h3>
+{/snippet}
+
 {#if visible}
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
 	<div class="modal-backdrop" onclick={handleBackdropClick}>
-		<div class="modal-content">
+		<div class="modal-content" data-testid="help-modal">
 			<div class="modal-header">
 				<h2>Welcome to GDSJam!</h2>
 				<button type="button" class="close-btn" onclick={onClose} aria-label="Close">×</button>
@@ -66,90 +97,94 @@ $effect(() => {
 				<section>
 					<h3>Quick Start</h3>
 					<ul>
-						<li>Drag & drop a GDS/DXF file or click to browse</li>
+						<li>Drag and drop a .gds or .dxf file, click to browse, or open one from the Examples tab in the side panel</li>
 						<li>Your file stays local - nothing is uploaded (unless you create a session)</li>
-						<li>Use mouse wheel to zoom, middle-click or Space+Drag to pan</li>
+						<li>Mouse wheel to zoom, middle-click or Space+Drag to pan</li>
+						<li>Click a shape to select its instance; the Hierarchy tab shows where it sits</li>
+						<li>The chevron button at the right end of the header folds it to a slim bar; the same button on the bar expands it again</li>
 					</ul>
 				</section>
 
 				<section>
 					<h3>Keyboard Shortcuts</h3>
 					<div class="shortcuts-grid">
-						<div class="shortcut-item">
-							<kbd>Ctrl/Cmd+O</kbd>
-							<span>Open file</span>
-						</div>
-						<div class="shortcut-item">
-							<kbd>F</kbd>
-							<span>Fit to view (hold for fullscreen)</span>
-						</div>
-						<div class="shortcut-item">
-							<kbd>G</kbd>
-							<span>Toggle grid</span>
-						</div>
-						<div class="shortcut-item">
-							<kbd>O</kbd>
-							<span>Cycle fill: solid, pattern, outline</span>
-						</div>
-						<div class="shortcut-item">
-							<kbd>P</kbd>
-							<span>Toggle performance panel</span>
-						</div>
-						<div class="shortcut-item">
-							<kbd>L</kbd>
-							<span>Toggle layer panel</span>
-						</div>
-						<div class="shortcut-item">
-							<kbd>M</kbd>
-							<span>Toggle minimap (hold to toggle measurement mode)</span>
-						</div>
-						<div class="shortcut-item">
-							<kbd>C</kbd>
-							<span>Add comment (double-tap for panel, hold to toggle visibility)</span>
-						</div>
-						<div class="shortcut-item">
-							<kbd>Ctrl/Cmd+K</kbd>
-							<span>Clear all measurements</span>
-						</div>
-						<div class="shortcut-item">
-							<kbd>H</kbd>
-							<span>Toggle help modal</span>
-						</div>
-						<div class="shortcut-item">
-							<kbd>Arrow Keys</kbd>
-							<span>Pan view</span>
-						</div>
-						<div class="shortcut-item">
-							<kbd>Enter</kbd>
-							<span>Zoom in</span>
-						</div>
-						<div class="shortcut-item">
-							<kbd>Shift+Enter</kbd>
-							<span>Zoom out</span>
-						</div>
-						<div class="shortcut-item">
-							<kbd>Esc</kbd>
-							<span>Exit fullscreen / Cancel comment/measurement mode</span>
-						</div>
+						{#each SHORTCUTS as [key, action] (key)}
+							<div class="shortcut-item">
+								<kbd>{key}</kbd>
+								<span>{action}</span>
+							</div>
+						{/each}
 					</div>
 				</section>
 
 				<section class="collapsible-section">
-					<!-- svelte-ignore a11y_click_events_have_key_events -->
-					<!-- svelte-ignore a11y_no_static_element_interactions -->
-					<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-					<h3 class="collapsible-header" onclick={() => measurementExpanded = !measurementExpanded}>
-						<svg class="chevron-icon" class:rotated={!measurementExpanded} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-							<polyline points="6 9 12 15 18 9"></polyline>
-						</svg>
-						Measurement Mode
-					</h3>
-					{#if measurementExpanded}
+					{@render sectionHeader("side-panel", "Side Panel")}
+					{#if expanded["side-panel"]}
 						<ul>
-							<li><strong>Desktop:</strong> Hold M (500ms) to enter/exit measurement mode</li>
+							<li>The icon rail on the left holds the tabs: Files, Examples, Hierarchy (once a layout is open) and LVS</li>
+							<li>Click the active tab's icon to collapse the panel; click another icon to switch tabs</li>
+							<li>Drag the panel's right edge to resize it; double-click the edge to reset the width</li>
+							<li><strong>Files:</strong> open a local folder and browse its .gds, .gds.gz, .dxf, .lvs.json and .lyp files; Recent lists the files opened during this visit</li>
+							<li><strong>Examples:</strong> example layouts in folders, with search; hover a row for a preview and details (GZ: compressed, SCH: schematic available)</li>
+						</ul>
+					{/if}
+				</section>
+
+				<section class="collapsible-section">
+					{@render sectionHeader("selection", "Selection and Hierarchy")}
+					{#if expanded["selection"]}
+						<ul>
+							<li>Click a shape to select an instance; hovering highlights what a click would select</li>
+							<li><strong>Pick level</strong> (Hierarchy tab): Auto selects the deepest named instance, a number selects that hierarchy level (0 is the top), Polygon selects the polygon under the cursor</li>
+							<li><kbd>Alt</kbd>+click or <kbd>Ctrl</kbd>+click goes up one level</li>
+							<li><kbd>Shift</kbd>+click adds or removes an instance from the selection</li>
+							<li>Click again on the same spot to cycle through overlapping instances</li>
+							<li>Click empty space or press <kbd>Esc</kbd> to clear the selection</li>
+							<li><strong>Hierarchy tab:</strong> instance tree with search by instance or cell name; arrays expand in index ranges; double-click a row or use the fly button to zoom to it</li>
+							<li>Spotlight dims everything outside the selection; the breadcrumb selects a parent level; the info section shows the path (copyable), cell, bounding box, size and placement</li>
+						</ul>
+					{/if}
+				</section>
+
+				<section class="collapsible-section">
+					{@render sectionHeader("layers", "Layers and Fill Styles")}
+					{#if expanded["layers"]}
+						<ul>
+							<li>Press <kbd>L</kbd> for the layer panel: check boxes show or hide layers, Show All / Hide All, search by name or layer number (1/0 or 1:0)</li>
+							<li>Fill style: Solid, Pattern or Outline in the layer panel, or press <kbd>O</kbd> to cycle; click a layer's swatch to choose its fill pattern</li>
+							<li><strong>Layer properties (KLayout .lyp):</strong> "Load layer properties..." in the layer panel, open one from the Files tab, drop it on the viewer, or use <code>?lyp=</code>; applies display names, colors, fill patterns, groups and hidden layers</li>
+							<li>Examples that come with a layer properties file load it automatically</li>
+							<li>Reset returns to automatic colors and patterns, no names, all layers shown and solid fill</li>
+							<li>Dock the layer panel to the right edge with its dock button; undock to float it again.</li>
+							<li>In a session, the host can broadcast layer visibility ("Broadcast layers") and viewers can follow it ("Follow host")</li>
+						</ul>
+					{/if}
+				</section>
+
+				<section class="collapsible-section">
+					{@render sectionHeader("lvs", "LVS View (Schematic and Layout)")}
+					{#if expanded["lvs"]}
+						<ul>
+							<li>Examples with a schematic (SCH) load it with the layout; the LVS tab shows its status and "Open LVS view"</li>
+							<li>Apply a .lvs.json manifest from the LVS tab, the Files tab, by dropping it on the viewer, or with <code>?lvs=</code></li>
+							<li>The view opens beside the layout: Hierarchy or Report (correspondence of schematic components and layout instances) on the left, the schematic and an info card in the middle</li>
+							<li>In the LVS view, drag the divider between the Hierarchy/Report column and the schematic to resize it.</li>
+							<li>Drag the splitter between the LVS view and the layout to change their widths</li>
+							<li>Hover to highlight, click to pin; clicking an instance in the layout selects its component</li>
+							<li><strong>Mode:</strong> Component, Category, Subsystem (<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> while the view has focus)</li>
+							<li><strong>Show:</strong> Outlines (<kbd>O</kbd>), Spotlight, Fly; Fit (<kbd>F</kbd>); <kbd>Esc</kbd> clears the pinned selection</li>
+							<li>Exit closes the view and returns the full width to the layout</li>
+						</ul>
+					{/if}
+				</section>
+
+				<section class="collapsible-section">
+					{@render sectionHeader("measurement", "Measurement Mode")}
+					{#if expanded["measurement"]}
+						<ul>
+							<li><strong>Desktop:</strong> Hold M (500ms) to enter/exit measurement mode; <kbd>Esc</kbd> also exits</li>
 							<li>Click first point, then click second point to measure distance</li>
-							<li>Hold <kbd>Shift</kbd> after first click to snap to horizontal, vertical, or ±45°</li>
-							<li>Click completed measurement to highlight it</li>
+							<li>Hold <kbd>Shift</kbd> after the first click to snap to horizontal, vertical, or ±45°</li>
 							<li>Press <kbd>Ctrl/Cmd+K</kbd> to clear all measurements</li>
 							<li>Maximum 50 measurements (oldest auto-deleted when limit reached)</li>
 							<li><strong>Mobile:</strong> Use FAB menu to toggle, touch-and-drag to measure, two-finger touch to exit</li>
@@ -158,16 +193,8 @@ $effect(() => {
 				</section>
 
 				<section class="collapsible-section">
-					<!-- svelte-ignore a11y_click_events_have_key_events -->
-					<!-- svelte-ignore a11y_no_static_element_interactions -->
-					<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-					<h3 class="collapsible-header" onclick={() => commentsExpanded = !commentsExpanded}>
-						<svg class="chevron-icon" class:rotated={!commentsExpanded} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-							<polyline points="6 9 12 15 18 9"></polyline>
-						</svg>
-						Comments
-					</h3>
-					{#if commentsExpanded}
+					{@render sectionHeader("comments", "Comments")}
+					{#if expanded["comments"]}
 						<ul>
 							<li><strong>Single tap C:</strong> Enter comment mode, click/tap to place comment</li>
 							<li><strong>Double tap C:</strong> Toggle comment panel (view all comments)</li>
@@ -180,39 +207,40 @@ $effect(() => {
 				</section>
 
 				<section class="collapsible-section">
-					<!-- svelte-ignore a11y_click_events_have_key_events -->
-					<!-- svelte-ignore a11y_no_static_element_interactions -->
-					<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-					<h3 class="collapsible-header" onclick={() => mobileExpanded = !mobileExpanded}>
-						<svg class="chevron-icon" class:rotated={!mobileExpanded} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-							<polyline points="6 9 12 15 18 9"></polyline>
-						</svg>
-						Mobile/Touch
-					</h3>
-					{#if mobileExpanded}
+					{@render sectionHeader("mobile", "Mobile/Touch")}
+					{#if expanded["mobile"]}
 						<ul>
 							<li>One finger to pan</li>
 							<li>Two fingers to zoom (pinch)</li>
+							<li>Tap a shape to select it</li>
 							<li>Use the floating action button (FAB) for controls</li>
 						</ul>
 					{/if}
 				</section>
 
 				<section class="collapsible-section">
-					<!-- svelte-ignore a11y_click_events_have_key_events -->
-					<!-- svelte-ignore a11y_no_static_element_interactions -->
-					<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-					<h3 class="collapsible-header" onclick={() => collaborationExpanded = !collaborationExpanded}>
-						<svg class="chevron-icon" class:rotated={!collaborationExpanded} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-							<polyline points="6 9 12 15 18 9"></polyline>
-						</svg>
-						Collaboration
-					</h3>
-					{#if collaborationExpanded}
+					{@render sectionHeader("collaboration", "Collaboration")}
+					{#if expanded["collaboration"]}
 						<ul>
 							<li>Click "Create Session" to start a collaborative session</li>
 							<li>Share the link or QR code with others</li>
 							<li>Host controls file loading, viewers can follow along</li>
+							<li>Host: "Broadcast viewport" in the participant list; viewers: "Follow host"</li>
+							<li>Selections, the LVS view, and layer names, colors and patterns stay local to each person</li>
+							<li>With the header folded, the bar shows your role and the user count; expand it to copy the link, show the QR code or leave</li>
+						</ul>
+					{/if}
+				</section>
+
+				<section class="collapsible-section">
+					{@render sectionHeader("url", "URL Parameters")}
+					{#if expanded["url"]}
+						<ul>
+							<li><code>?url=&lt;link&gt;</code> opens a layout from a URL</li>
+							<li><code>?room=&lt;id&gt;</code> joins a session (the shared session link)</li>
+							<li><code>?lyp=&lt;link&gt;</code> applies a layer properties file to the first layout</li>
+							<li><code>?lvs=&lt;link&gt;</code> applies an LVS manifest to the first layout</li>
+							<li><code>?embed=true</code> viewer only, for iframes (add <code>&amp;sidepanel=1</code> to keep the side panel)</li>
 						</ul>
 					{/if}
 				</section>
@@ -346,6 +374,17 @@ $effect(() => {
 
 	.modal-body li {
 		margin-bottom: 0.5rem;
+	}
+
+	.modal-body li kbd,
+	.modal-body li code {
+		background-color: #1a1a1a;
+		border: 1px solid #4a4a4a;
+		border-radius: 0;
+		padding: 0 0.25rem;
+		font-family: monospace;
+		font-size: 0.85em;
+		color: #e0e0e0;
 	}
 
 	.shortcuts-grid {

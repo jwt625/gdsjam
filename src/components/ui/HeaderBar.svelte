@@ -5,6 +5,15 @@ import { loadGDSIIFromBuffer } from "../../lib/utils/gdsLoader";
 import { collaborationStore } from "../../stores/collaborationStore";
 import { gdsStore } from "../../stores/gdsStore";
 import DesktopFileControls from "./DesktopFileControls.svelte";
+import { readHeaderFolded, writeHeaderFolded } from "./headerFold";
+
+// Folded header: one slim row (logo, file name, session indicator, expand button).
+let folded = $state(readHeaderFolded());
+
+function toggleFolded() {
+	folded = !folded;
+	writeHeaderFolded(folded);
+}
 
 let showQRCode = $state(false);
 let qrCodeDataUrl = $state("");
@@ -189,50 +198,102 @@ async function handleFileInput(event: Event) {
 	style="display: none;"
 />
 
-<header class="header">
-	<div class="header-content">
-		<div class="title-section">
-			<a href="/" class="title-container">
-				<img src="/icon.svg" alt="GDSJam" class="title-icon" />
-				<h1 class="title">GDSJam</h1>
+<header class="header" class:folded data-testid="app-header">
+	{#if folded}
+		<div class="folded-bar">
+			<a href="/" class="folded-title" title="GDSJam: Collaborative GDSII Viewer">
+				<img src="/icon.svg" alt="" class="folded-icon" />
+				<span class="folded-name">GDSJam</span>
 			</a>
-			<p class="subtitle">Collaborative GDSII Viewer</p>
 			{#if $gdsStore.fileName}
-				<p class="file-name">Loaded: {$gdsStore.fileName}</p>
+				<span class="folded-file" title={$gdsStore.fileName} data-testid="header-folded-file">{$gdsStore.fileName}</span>
 			{/if}
-		</div>
-
-		<div class="session-controls">
-			<!-- Desktop file controls (Tauri only) -->
-			<DesktopFileControls />
-
-			{#if canUpload}
-				<button type="button" class="btn btn-upload" onclick={triggerFileInput}>
-					<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-					</svg>
-					Upload File
-				</button>
-			{/if}
+			<span class="folded-spacer"></span>
 			{#if $collaborationStore.isInSession}
-				<div class="session-info">
+				<span
+					class="folded-session"
+					title="Session {$collaborationStore.sessionId ?? ''} ({$collaborationStore.isHost ? 'host' : 'viewer'}). Expand the header to copy the link, show the QR code or leave."
+					data-testid="header-folded-session"
+				>
 					<span class="role-badge" class:host={$collaborationStore.isHost}>
 						{$collaborationStore.isHost ? 'Host' : 'Viewer'}
 					</span>
-					<span class="session-label">Session Active</span>
-					<span class="session-id">{$collaborationStore.sessionId?.substring(0, 8)}...</span>
 					<span class="user-count">{$collaborationStore.connectedUsers.length} user{$collaborationStore.connectedUsers.length !== 1 ? 's' : ''}</span>
-				</div>
-				<button type="button" class="btn btn-secondary" onclick={copySessionLink}>Copy Link</button>
-				<button type="button" class="btn btn-secondary" onclick={toggleQRCode}>
-					{showQRCode ? 'Hide QR Code' : 'Show QR Code'}
-				</button>
-				<button type="button" class="btn btn-danger" onclick={handleLeaveSession}>Leave Session</button>
-			{:else}
-				<button type="button" class="btn btn-primary" onclick={handleCreateSession}>Create Session</button>
+				</span>
 			{/if}
+			<button
+				type="button"
+				class="fold-btn"
+				onclick={toggleFolded}
+				aria-label="Expand header"
+				aria-expanded="false"
+				title="Expand header"
+				data-testid="header-fold-toggle"
+			>
+				<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">
+					<polyline points="3 6 8 11 13 6" fill="none" stroke="currentColor" stroke-width="1.6" />
+				</svg>
+			</button>
 		</div>
-	</div>
+	{:else}
+		<div class="header-content">
+			<div class="title-section">
+				<a href="/" class="title-container">
+					<img src="/icon.svg" alt="GDSJam" class="title-icon" />
+					<h1 class="title">GDSJam</h1>
+				</a>
+				<p class="subtitle">Collaborative GDSII Viewer</p>
+				{#if $gdsStore.fileName}
+					<p class="file-name">Loaded: {$gdsStore.fileName}</p>
+				{/if}
+			</div>
+
+			<div class="session-controls">
+				<!-- Desktop file controls (Tauri only) -->
+				<DesktopFileControls />
+
+				{#if canUpload}
+					<button type="button" class="btn btn-upload" onclick={triggerFileInput}>
+						<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+						</svg>
+						Upload File
+					</button>
+				{/if}
+				{#if $collaborationStore.isInSession}
+					<div class="session-info">
+						<span class="role-badge" class:host={$collaborationStore.isHost}>
+							{$collaborationStore.isHost ? 'Host' : 'Viewer'}
+						</span>
+						<span class="session-label">Session Active</span>
+						<span class="session-id">{$collaborationStore.sessionId?.substring(0, 8)}...</span>
+						<span class="user-count">{$collaborationStore.connectedUsers.length} user{$collaborationStore.connectedUsers.length !== 1 ? 's' : ''}</span>
+					</div>
+					<button type="button" class="btn btn-secondary" onclick={copySessionLink}>Copy Link</button>
+					<button type="button" class="btn btn-secondary" onclick={toggleQRCode}>
+						{showQRCode ? 'Hide QR Code' : 'Show QR Code'}
+					</button>
+					<button type="button" class="btn btn-danger" onclick={handleLeaveSession}>Leave Session</button>
+				{:else}
+					<button type="button" class="btn btn-primary" onclick={handleCreateSession}>Create Session</button>
+				{/if}
+			</div>
+
+			<button
+				type="button"
+				class="fold-btn fold-btn-expanded"
+				onclick={toggleFolded}
+				aria-label="Fold header"
+				aria-expanded="true"
+				title="Fold the header to a slim bar"
+				data-testid="header-fold-toggle"
+			>
+				<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">
+					<polyline points="3 10 8 5 13 10" fill="none" stroke="currentColor" stroke-width="1.6" />
+				</svg>
+			</button>
+		</div>
+	{/if}
 </header>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -299,6 +360,96 @@ async function handleFileInput(event: Event) {
 		padding: 1rem 1.5rem;
 		background-color: #0f0f0f;
 		border-bottom: 1px solid #333;
+	}
+
+	.header.folded {
+		padding: 0 0.5rem;
+		height: 30px;
+		box-sizing: border-box;
+	}
+
+	.folded-bar {
+		display: flex;
+		align-items: center;
+		gap: 0.625rem;
+		height: 100%;
+		min-width: 0;
+		font-size: 0.75rem;
+	}
+
+	.folded-title {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.375rem;
+		flex-shrink: 0;
+		text-decoration: none;
+		color: #fff;
+		font-weight: 600;
+		font-size: 0.8125rem;
+	}
+
+	.folded-title:hover .folded-name {
+		color: #6bb3ff;
+	}
+
+	.folded-icon {
+		width: 18px;
+		height: 18px;
+	}
+
+	.folded-file {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: #4a9eff;
+		font-weight: 500;
+	}
+
+	.folded-spacer {
+		flex: 1;
+	}
+
+	.folded-session {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.375rem;
+		flex-shrink: 0;
+	}
+
+	.folded-session .role-badge {
+		font-size: 0.625rem;
+		padding: 0.0625rem 0.375rem;
+	}
+
+	.folded-session .user-count {
+		font-size: 0.75rem;
+	}
+
+	.fold-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		width: 22px;
+		height: 22px;
+		padding: 0;
+		background: transparent;
+		border: 1px solid #333;
+		border-radius: 0;
+		color: #888;
+		cursor: pointer;
+	}
+
+	.fold-btn:hover {
+		background: #1a1a1a;
+		border-color: #555;
+		color: #fff;
+	}
+
+	.fold-btn:focus-visible {
+		outline: 1px solid #4a9eff;
+		outline-offset: 1px;
 	}
 
 	.header-content {
@@ -546,10 +697,20 @@ async function handleFileInput(event: Event) {
 	}
 
 	@media (max-width: 1023px) {
+		.header {
+			position: relative;
+		}
+
 		.header-content {
 			flex-direction: column;
 			align-items: flex-start;
 			gap: 1rem;
+		}
+
+		.fold-btn-expanded {
+			position: absolute;
+			top: 0.5rem;
+			right: 0.5rem;
 		}
 
 		.session-controls {
