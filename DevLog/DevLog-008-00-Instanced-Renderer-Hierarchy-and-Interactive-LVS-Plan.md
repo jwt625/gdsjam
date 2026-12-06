@@ -1,7 +1,7 @@
 # DevLog-008-00: Instanced Renderer, Hierarchy Picking, and Interactive LVS (Master Plan)
 
 **Date**: 2026-12-05
-**Status**: Wave 0 complete except W2; Wave 1 in progress (W4 and W1 wiring landed on trunk; W2, W3 running)
+**Status**: Waves 0-1 complete; W6 landed; web-v0.3.1 deployed to gdsjam.com; W7 running; W8 pending
 **Base**: `main` at `29b8636`; unmerged DevLog-007 work on `feature/devlog-007-integration` at `84f14b5`
 **Role split**: the primary session is the orchestrator (plans, contracts, branch/worktree management, integration review, this tracker). All implementation is delegated to subagents, one workstream each, with exclusive file ownership.
 **Related**: [DevLog-007-00](DevLog-007-00-Semantic-Chipmap-and-EDA-Analysis-Roadmap.md), [DevLog-007-02](DevLog-007-02-Execution-Decisions-and-Plan.md)
@@ -298,6 +298,15 @@ An agent that needs a change in a file it does not own records the request in it
   - The only possible gap: a truncated frame for AREF enumerations above 1e6 elements of absolute-STRANS cells after 12 cap retries, flagged in telemetry.
 - Open performance decision: sg13g2 GPU fit time is 9.7 ms in the app. The cause is translucent fill overdraw (about 30 fragments per pixel from 75 library cells stacked at the origin, MSAA x4, DPR 2). Two options, both changing the image: a per-layer stencil (each pixel blended once per layer, so same-layer overlaps stop darkening) or MSAA off at DPR >= 2. Default: no change.
 - 2026-12-05: at the user's request the trunk defaults to the WebGL2 renderer (`ab95d6e`). `VITE_RENDERER=pixi` is a temporary fallback until W8 removes Pixi. Gate: Playwright 35/35 in both modes (15.7 s vs 1.3 min).
+- 2026-12-05, deploy at the user's request (an exception to decision 9; see below).
+  - Trunk merged to `main` at `37f9d98` (CI green).
+  - Release `web-v0.3.0` failed in the deploy build: `tests/gl/traversal.test.ts` "proxies many tiny cells" exceeded the 5 s Vitest default on the runner (2.7 s locally).
+  - Explicit 60 s timeouts added to the three heavy gl correctness tests (`7b271bb`, `72d81e0`).
+  - Released `web-v0.3.1` and deployed to gdsjam.com. `version.json` reports v0.3.1 at commit `72d81e0`.
+  - Live headless smoke on the Infinera example via `?url=` + `?lvs=`: no console errors, LVS view 486/489 matched, 329/329 connections.
+  - The `web-v0.3.0` notes are marked "not deployed".
+  - Rollback: re-run the deploy workflow on `web-v0.2.0`.
+  - Decision 9 updated: `main` and gdsjam.com now carry DevLog-008 work. Subsequent landings go trunk -> `main` -> `web-v0.3.x` releases, each with the user's go-ahead.
 - Deferred to W8, from the LVS review:
   - Infinera shows "Layout is partially rendered" for a degenerate BOUNDARY (fewer than 3 unique points). Degenerate geometry that draws nothing must be informational, not a partial-render warning (requirement c).
   - Auto-collapse the side panel to its tab rail when the LVS split view opens; the layout pane is only about 480 px at 1280 wide.
