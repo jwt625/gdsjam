@@ -482,7 +482,7 @@ function nodeTitle(node: TreeNode): string {
 								<span class="label more">{node.remaining} more</span>
 							{:else}
 								<span class="label" class:unnamed={node.kind !== "root" && node.kind !== "range" && node.name === undefined}>{node.label}</span>
-								{#if node.kind !== "range" && node.kind !== "element"}
+								{#if node.kind !== "range" && node.kind !== "element" && node.kind !== "root"}
 									<span class="cell">{node.cellName}</span>
 								{:else}
 									<span class="cell"></span>
