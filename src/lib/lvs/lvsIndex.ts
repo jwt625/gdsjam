@@ -16,11 +16,32 @@ import type {
 
 export const FALLBACK_CATEGORY: LvsCategory = { name: "Uncategorized", color: "#8a929e" };
 export const FALLBACK_SUBSYSTEM_COLOR = "#8a929e";
+/** Display colors for subsystems that carry no color in the manifest (assigned in manifest order). */
+export const SUBSYSTEM_PALETTE = [
+	"#ff5252",
+	"#ffd740",
+	"#e040fb",
+	"#448aff",
+	"#69f0ae",
+	"#40c4ff",
+	"#ff6e40",
+	"#b388ff",
+	"#c6ff00",
+	"#ff4081",
+	"#18ffff",
+	"#ffab40",
+	"#8c9eff",
+	"#ea80fc",
+	"#b9f6ca",
+	"#ffd180",
+];
 
 export interface PathResolution {
 	/** The manifest path that matched (the picked path or its nearest ancestor). */
 	matchedPath: string;
 	componentIds: string[];
+	/** Hierarchy nodes whose own layout block matched (only when no component claims the path). */
+	hierIds: string[];
 	layoutOnly: LvsLayoutOnly | null;
 	/** True when the picked path itself matched (not an ancestor). */
 	exact: boolean;
@@ -45,6 +66,8 @@ export interface LvsIndex {
 	connectionsOut: Map<string, LvsConnection[]>;
 	connectionsIn: Map<string, LvsConnection[]>;
 	pathToComps: Map<string, string[]>;
+	/** Layout blocks claimed by hierarchy nodes (additive C4 extension). */
+	pathToHier: Map<string, string[]>;
 	layoutOnlyByPath: Map<string, LvsLayoutOnly>;
 	category(id: string): LvsCategory;
 	/** Hierarchy node chain from the root to `id` (inclusive). */
@@ -107,6 +130,20 @@ export function buildIndex(manifest: LvsManifest): LvsIndex {
 	for (const c of manifest.components)
 		if (isMatchedComponent(c))
 			for (const p of c.layout.paths) push(pathToComps, normalizePath(p), c.id);
+	const pathToHier = new Map<string, string[]>();
+	for (const h of manifest.hierarchy)
+		if (h.layout && h.layout.match !== "none")
+			for (const p of h.layout.paths) {
+				const np = normalizePath(p);
+				// a block at the top cell would claim every unclaimed pick; keep it for highlight and fly-to only
+				if (np !== "/") push(pathToHier, np, h.id);
+			}
+	const paletteColor = new Map<string, string>();
+	manifest.hierarchy
+		.filter((h) => h.kind === "subsystem")
+		.forEach((h, i) => {
+			paletteColor.set(h.id, SUBSYSTEM_PALETTE[i % SUBSYSTEM_PALETTE.length] as string);
+		});
 	const layoutOnlyByPath = new Map(manifest.layoutOnly.map((l) => [normalizePath(l.path), l]));
 
 	const category = (id: string): LvsCategory => manifest.categories[id] ?? FALLBACK_CATEGORY;
@@ -154,6 +191,11 @@ export function buildIndex(manifest: LvsManifest): LvsIndex {
 	};
 	const hierColor = (id: string | null): string => {
 		let cur = id !== null ? hierById.get(id) : undefined;
+		const own = cur;
+		if (own && !own.color && !(own.category && manifest.categories[own.category])) {
+			const pc = paletteColor.get(own.id);
+			if (pc) return pc;
+		}
 		while (cur) {
 			if (cur.color) return cur.color;
 			if (cur.category && manifest.categories[cur.category])
@@ -167,9 +209,14 @@ export function buildIndex(manifest: LvsManifest): LvsIndex {
 		for (let i = 0; i < anc.length; i++) {
 			const p = anc[i] as string;
 			const ids = pathToComps.get(p);
-			if (ids) return { matchedPath: p, componentIds: ids, layoutOnly: null, exact: i === 0 };
+			if (ids)
+				return { matchedPath: p, componentIds: ids, hierIds: [], layoutOnly: null, exact: i === 0 };
+			const hs = pathToHier.get(p);
+			if (hs)
+				return { matchedPath: p, componentIds: [], hierIds: hs, layoutOnly: null, exact: i === 0 };
 			const lo = layoutOnlyByPath.get(p);
-			if (lo) return { matchedPath: p, componentIds: [], layoutOnly: lo, exact: i === 0 };
+			if (lo)
+				return { matchedPath: p, componentIds: [], hierIds: [], layoutOnly: lo, exact: i === 0 };
 		}
 		return null;
 	};
@@ -189,6 +236,7 @@ export function buildIndex(manifest: LvsManifest): LvsIndex {
 		connectionsOut,
 		connectionsIn,
 		pathToComps,
+		pathToHier,
 		layoutOnlyByPath,
 		category,
 		hierPath,

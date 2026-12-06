@@ -43,6 +43,8 @@ export interface LvsHierarchyNode {
 	/** Not in C4; accepted when present (subsystem color and description, as in the blog). */
 	color?: string;
 	desc?: string;
+	/** Additive C4 extension: layout block claimed by this node itself (for example /tx1/mod_te). */
+	layout?: LvsLayoutRef;
 }
 
 export interface LvsLayoutRef {

@@ -18,6 +18,7 @@ import {
 	selExists,
 	selectionPaths,
 	selForComponent,
+	selForPath,
 	subsystemOf,
 } from "../../lib/lvs/selection";
 import type { LayoutProbe, LvsIssue } from "../../lib/lvs/types";
@@ -180,16 +181,15 @@ $effect(() => {
 		}
 		const res = index.resolvePath(hit.path);
 		const id = res?.componentIds[0];
-		hover = id !== undefined ? selForComponent(index, id, mode) : null;
-		layoutHit = id === undefined ? { path: hit.path, res } : null;
+		const hid = res?.hierIds[0];
+		hover = selForPath(index, hit.path, mode);
+		layoutHit = id === undefined && hid === undefined ? { path: hit.path, res } : null;
+		const via = res && !res.exact ? ` | via ${res.matchedPath}` : "";
 		if (id !== undefined) {
 			const c = index.compById.get(id);
-			showTip(
-				mouse[0],
-				mouse[1],
-				c?.name ?? id,
-				`${tipSub(id)}${res && !res.exact ? ` | via ${res.matchedPath}` : ""}`,
-			);
+			showTip(mouse[0], mouse[1], c?.name ?? id, `${tipSub(id)}${via}`);
+		} else if (hid !== undefined) {
+			showTip(mouse[0], mouse[1], index.hierById.get(hid)?.name ?? hid, `subsystem block${via}`);
 		} else
 			showTip(
 				mouse[0],
@@ -203,10 +203,8 @@ $effect(() => {
 			setPin(null, "layout");
 			return;
 		}
-		const res = index.resolvePath(hit.path);
-		const id = res?.componentIds[0];
-		if (id === undefined) setPin(null, "layout");
-		else setPin(selForComponent(index, id, mode), "layout", true);
+		const sel = selForPath(index, hit.path, mode);
+		setPin(sel, "layout", sel !== null);
 	});
 	const offView = p.onViewChange?.(scheduleLinks);
 	return () => {

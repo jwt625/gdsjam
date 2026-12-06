@@ -1,7 +1,7 @@
 # DevLog-008-05: Interactive LVS (Correspondence and Cross-Probing)
 
 **Date**: 2026-12-05
-**Status**: Wave 0 core in progress
+**Status**: Wave 0 core complete; Wave 2 wiring pending
 **Branch / worktree**: `feature/devlog-008-lvs` / `gdsjam-lvs`, based on `feature/devlog-007-integration@84f14b5`
 **Master plan**: [DevLog-008-00](DevLog-008-00-Instanced-Renderer-Hierarchy-and-Interactive-LVS-Plan.md) (contracts C1, C3, C4; decisions 6 and 7)
 **Reference interaction**: the blog page `infinera-pic-map` (linked hover/pin, component/category/subsystem modes, foldable tree, info card, spotlight, cross-pane connector lines, URL state)
@@ -114,15 +114,17 @@ The mock probe draws path bboxes (JSON `{path: [x0, y0, x1, y1]}`, Y-up, um) on 
 
 - [x] Read master plan, contracts, reference page
 - [x] Write this plan
-- [ ] Types, loader, validation, tests
-- [ ] Sanitizer and hostile-input tests
-- [ ] Index, prefix resolution, selection, report, URL state, tests
-- [ ] Mini fixture manifest and bbox JSON
-- [ ] Components: view, toolbar, tree, schematic pane, breadcrumb, info card, report
-- [ ] Mock probe, harness page, Playwright screenshots
-- [ ] Real Infinera manifest exercised (if W5 output exists)
-- [ ] svelte-check, biome, vitest, build green
-- [ ] Handoff notes, schema issues, Wave 2 wiring needs
+- [x] Types, loader, validation, tests
+- [x] Sanitizer and hostile-input tests
+- [x] Index, prefix resolution, selection, report, URL state, tests
+- [x] Mini fixture manifest and bbox JSON
+- [x] Components: view, toolbar, tree, schematic pane, breadcrumb, info card, report
+- [x] Mock probe, harness page, Playwright screenshots
+- [x] Real Infinera manifest exercised (local cache copy, not committed)
+- [x] Hierarchy `layout` blocks (additive C4 extension accepted by the orchestrator)
+- [x] svelte-check, biome, vitest, build green
+- [x] Handoff notes, schema issues, Wave 2 wiring needs
+- [ ] Wave 2: real renderer adapter, viewer and example-library wiring (see handoff)
 
 ## Progress
 
@@ -131,10 +133,63 @@ The mock probe draws path bboxes (JSON `{path: [x0, y0, x1, y1]}`, Y-up, um) on 
 - W5 output `outputs/lvs/infinera_pic.lvs.json` does not exist yet; building against the mini fixture.
 - `artifacts/` is not git-ignored in this branch, so a real-data cache goes to `tests/lvs/cache/` with its own `.gitignore`.
 
+### 2026-12-05 18:45
+- Core library committed (`1d1fb93`): types, paths (C1 parse/ancestors), validation with located issues, loader (gzip by magic bytes via DecompressionStream, size cap on download and after decompression), sanitizer (XML parse, allowlist rebuild, DOM built with createElementNS, 23 hostile-input cases), index with nearest-ancestor path resolution, selection model, correspondence report, URL state.
+- The mini fixture `tests/fixtures/devlog-008/lvs-mini.lvs.json` (16 components, 2 schematic-only, 3 layout-only, nested subsystems, parts, an AREF element path, a deep path below a claimed path) was generated once by a throwaway script and is committed as data, with `lvs-mini.bboxes.json` for the mock probe.
+- jsdom has no `Blob.stream()`; gzip input is wrapped in a `ReadableStream` instead.
+- Biome flags a method named `fit` as a focused test; renamed to `fitView`.
+
+### 2026-12-05 18:52
+- Components and harness committed (`e742b8b`): `LvsView`, `LvsToolbar`, `LvsTree` (virtualized, 20 px rows, search, tiers 0/1/2/3/All, keyboard), `SchematicPane`, `LvsBreadcrumb`, `LvsInfoCard`, `LvsReport`, `MockLayoutProbe`, `lvs-harness.html` + `src/dev/`.
+- Schematic level: selecting a component frames its own group, else the nearest enclosing component group, else the nearest subsystem group (`schematicGroupFor`), unioned with the member items. A first version framed the item alone (min width 1/14 of the schematic) and was too tight; now min width 1/6.
+- Verified `pnpm build` output contains only `index.html` (no harness).
+
+### 2026-12-05 18:59
+- W5 manifest exercised from a local copy in `tests/lvs/cache/` (git-ignored by its own `.gitignore`). Path bboxes for the mock probe were derived with the layout project's own reader (`scripts/lvs/gds_tree.py`, read-only, from a scratch script): 8,337 occurrences up to level 3 plus every component and layout-only path; 0 unresolved.
+- Real manifest: 489 components, 451 schematic items, 0 validation or sanitizer warnings after dropping the "component id also names a hierarchy node" warning for component/part mirror nodes (W5 mirrors all 489 components into `hierarchy`). Fetch + validate + sanitize + index: 33 ms in Chromium (harness readout), 258 ms in jsdom without fetch.
+- Orchestrator message: hierarchy nodes may carry `layout: {paths, match, note}`. Implemented: validated like component layout refs; a hierarchy selection highlights and flies to its own block when present, else the union of member paths; picks not claimed by a component resolve to the nearest block (components win at equal or deeper levels). The top-cell block `/` is excluded from pick resolution, otherwise every unclaimed pick would select the whole die.
+- The manifest has no subsystem colors, so subsystems without `color` get a fixed display palette in manifest order (die stays grey).
+- Screenshots reviewed: mini fixture (initial, pinned MZM with connectors, category hover with tooltip, layout hover and pick on a deep path mapping to `arm A`, report with subsystem selection) and real data (initial, TX TE1 block, hybrid search, SOA category hover, report).
+
 ## Cross-workstream requests
 
-(none yet)
+- Orchestrator (C4): see "Schema issues" below; none block Wave 2.
+- W2 (C3): `pick` should return hits leaf to root with C1 `path`; the LVS adapter only needs the leaf. `getOccurrenceBBox(path)` must accept whole-AREF paths and `[col,row]` element paths.
 
 ## Handoff notes
 
-(filled at the end)
+### What exists
+- `src/lib/lvs/`: `types.ts` (C4 + `LayoutProbe`), `paths.ts`, `validate.ts`, `loader.ts`, `sanitize.ts`, `lvsIndex.ts`, `selection.ts`, `tree.ts`, `report.ts`, `urlState.ts`, `color.ts`, `mockProbe.ts`, `index.ts` (barrel).
+- `src/components/lvs/`: `LvsView.svelte` (entry), `LvsToolbar`, `LvsTree`, `SchematicPane`, `LvsBreadcrumb`, `LvsInfoCard`, `LvsReport`.
+- Dev harness: `pnpm exec vite --port 48161`, open `/lvs-harness.html` (mini fixture) or `/lvs-harness.html?manifest=/tests/lvs/cache/infinera_pic.lvs.json&bboxes=/tests/lvs/cache/infinera_pic.bboxes.json` (local cache only).
+- Tests: `pnpm exec vitest run tests/lvs` (84 tests; the real-manifest test skips without the cache); `pnpm exec playwright test -c tests/lvs/playwright.lvs.config.ts` (screenshots to `test-results/lvs-harness/`, git-ignored).
+
+### Wave 2 wiring needs
+- Renderer adapter `LayoutProbe` over C3:
+  - `highlight(sets)` -> `setHighlight(sets.map(s => ({paths: s.paths, style: {color: s.color, mode: s.style}})))`
+  - `flyTo(paths)` -> union of `getOccurrenceBBox(p)` -> `flyTo(worldBBox)` (pad about 25%)
+  - `onPick` -> click (not drag) -> `pick(x, y)[0]` (leaf) -> `{path, level}`; `null` on empty space
+  - `onHover` -> throttled `pick` on pointer move (rAF), emit only on path change
+  - `setSpotlight(enabled)` -> `setSpotlight`; `setOutlines(sets|null)` -> a second, faint highlight style (or drop it; it is optional)
+  - `getClientRect(path)` -> `getOccurrenceBBox` projected through the current viewport to client pixels (for connector lines); `onViewChange` -> `setOnViewportChanged`
+  - `pathExists(path)` for the report -> `getOccurrenceBBox(path) !== null`
+- Side panel / layout: `LvsView` takes the whole viewer area. Pass the existing viewer through the `layout` snippet (or use `onLayoutHost(el)` for an imperative mount); the right half is `position: relative` with `overflow: hidden`, and the renderer must handle its resize (the splitter changes the width). A side-panel tab can just toggle LVS mode on and off.
+- Example metadata: `lvsUrl` on the example -> after the GDS loads, `loadManifestFromUrl(lvsUrl)` -> check `manifest.design.topCell` against the selected top cell -> `buildIndex` -> show an "LVS" entry. Same path for a user-dropped `.lvs.json` (`loadManifestFromBlob`). Show `LvsLoadError.message` (it lists located errors) in the existing error toast.
+- URL: `syncUrl` writes `lvsmode`, `lvssel`, `lvssvb`; keep these out of the collaboration viewport sync.
+- Keyboard: the view handles 1/2/3, Escape, F, O only when focus is inside it; the viewer's global shortcuts must not swallow them while LVS is open.
+
+### Schema issues (C4 / W5 output), for the orchestrator
+1. `schematic.groups[].bbox` order is not stated in C4. Implemented as `[x0, y0, x1, y1]` (W5 output matches); `viewBox` is `[x, y, w, h]`. Suggest writing both down in C4.
+2. Root path representation is not stated in C1. Implemented `/` = top cell (W5 golden paths agree).
+3. C1 has no escaping for `/`, `[`, `]`, `@` inside instance names; names containing them would produce ambiguous paths. Not seen in the Infinera GDS.
+4. `hierarchy` mirrors every component as a `component`/`part` node (489 of 507 nodes in the W5 output). The tree hides these mirrors and attaches components through `components[].subsystem`/`parent`; C4 should say whether mirrors are expected.
+5. No subsystem colors or descriptions in `hierarchy` (the blog registry has both). UI falls back to a palette. Suggest optional `color` and `desc` on hierarchy nodes (already accepted by the validator).
+6. Schematic items have no device/wire flag. The blog skips waveguide routes when drawing connector lines for group selections; without a flag the TX TE1 selection draws 48 lines, mostly to waveguide routes. Suggest optional `items[].kind: "device" | "wire" | "label"`.
+7. Subsystem blocks do not contain all members (for example "61 of 64 mapped member paths inside" for TX TE1); highlighting the block alone hides the outside members. Current behavior follows the orchestrator instruction (block if present).
+8. Colors are restricted to `#rgb`, `#rrggbb`, `#rrggbbaa` by the validator; W5 output complies.
+
+### Open issues
+- Connector lines for large group selections are cluttered (see issue 6); toggle "Links" off for now.
+- Per-subsystem counts (tree and report) include all descendant components and parts, so a parent row such as TX unit 1 is the sum of its child subsystems; the report table lists parents and children flat, without indentation.
+- The mock probe draws boxes only; container cells (modulator electrodes, PD absorbers) cannot be highlighted separately, and a pick inside them maps to the nearest ancestor component, as intended.
+- Touch pan/zoom in the schematic pane is not implemented (mouse and wheel only).

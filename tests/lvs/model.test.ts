@@ -17,7 +17,9 @@ import {
 	members,
 	parseSelKey,
 	schematicGroupFor,
+	selectionPaths,
 	selForComponent,
+	selForPath,
 	selKey,
 } from "../../src/lib/lvs/selection";
 import { decodeUrlState, encodeUrlState } from "../../src/lib/lvs/urlState";
@@ -92,6 +94,7 @@ describe("LVS index", () => {
 	});
 	it("resolves exact paths", () => {
 		expect(index.resolvePath("/tx/mzm/mmi_in")).toEqual({
+			hierIds: [],
 			matchedPath: "/tx/mzm/mmi_in",
 			componentIds: ["mzm_split"],
 			layoutOnly: null,
@@ -277,5 +280,55 @@ describe("URL state", () => {
 			),
 		).toBe("");
 		expect(decodeUrlState("lvsmode=bogus&lvssel=zzz&lvssvb=0,0,-1,1")).toEqual({});
+	});
+});
+
+describe("hierarchy layout blocks (additive extension)", () => {
+	const raw = miniRaw();
+	const hier = raw.hierarchy as Record<string, unknown>[];
+	(hier.find((h) => h.id === "tx_mod") as Record<string, unknown>).layout = {
+		paths: ["/tx"],
+		match: "alias",
+		note: "subsystem cell",
+	};
+	const index = buildIndex(parseManifestText(JSON.stringify(raw)).manifest);
+	it("validates and indexes block paths", () => {
+		expect(index.hierById.get("tx_mod")?.layout?.paths).toEqual(["/tx"]);
+		expect(index.pathToHier.get("/tx")).toEqual(["tx_mod"]);
+	});
+	it("highlights the block instead of members", () => {
+		expect(highlightSets(index, { type: "hier", key: "tx_mod" })).toEqual([
+			{ paths: ["/tx"], color: "#e040fb", style: "both" },
+		]);
+		expect(selectionPaths(index, { type: "hier", key: "tx_mod" })).toEqual(["/tx"]);
+	});
+	it("maps unclaimed picks inside the block to the subsystem", () => {
+		expect(index.resolvePath("/tx/laser/unclaimed@9")?.componentIds).toEqual([]);
+		expect(selForPath(index, "/tx/laser/unclaimed@9", "component")).toEqual({
+			type: "hier",
+			key: "tx_mod",
+		});
+		// components still win at deeper levels
+		expect(selForPath(index, "/tx/mzm/arm_a/seg@2", "component")).toEqual({
+			type: "comp",
+			key: "mzm_arm_a",
+		});
+	});
+	it("rejects a malformed block", () => {
+		const bad = miniRaw();
+		(bad.hierarchy as Record<string, unknown>[])[1] = {
+			...((bad.hierarchy as Record<string, unknown>[])[1] as object),
+			layout: { paths: ["nope"], match: "exact" },
+		};
+		expect(() => parseManifestText(JSON.stringify(bad))).toThrow(
+			/hierarchy\[1\]\.layout\.paths\[0\]/,
+		);
+	});
+	it("assigns palette colors to subsystems without a color", () => {
+		const r2 = miniRaw();
+		for (const h of r2.hierarchy as Record<string, unknown>[]) delete h.color;
+		const i2 = buildIndex(parseManifestText(JSON.stringify(r2)).manifest);
+		expect(i2.hierColor("tx")).not.toBe(i2.hierColor("rx"));
+		expect(i2.hierColor("die")).toBe("#8a929e");
 	});
 });

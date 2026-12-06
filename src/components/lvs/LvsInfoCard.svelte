@@ -142,6 +142,24 @@ function name(id: string): string {
 	{:else if group}
 		<h2><span class="sw big" style:background={group.color}></span>{group.name}</h2>
 		{#if group.desc}<p>{group.desc}</p>{/if}
+		{#if sel?.type === "hier" && index.hierById.get(sel.key)?.layout}
+			{@const lay = index.hierById.get(sel.key)?.layout}
+			{#if lay}
+				<dl>
+					<dt>Block</dt>
+					<dd>
+						{#each lay.paths as p}
+							{@const missing = pathExists ? !pathExists(p) : false}
+							<button class="path" class:missing title={missing ? "Not found in the loaded layout" : "Fly to this block"} onclick={() => onFlyTo([p])}>{p}</button>
+						{:else}
+							<span class="hint">none</span>
+						{/each}
+						<span class="chip m-{lay.match}" title={MATCH_TIP[lay.match]}>{MATCH_LABEL[lay.match]}</span>
+						{#if lay.note}<div class="hint">{lay.note}</div>{/if}
+					</dd>
+				</dl>
+			{/if}
+		{/if}
 		<p class="hint">{mem.length} component{mem.length === 1 ? "" : "s"}, {matchedCount} matched to layout</p>
 		{#each byCat as [cid, list]}
 			{@const c = index.category(cid)}

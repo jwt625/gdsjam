@@ -20,6 +20,7 @@ import {
 	type LvsIssue,
 	type LvsLayoutOnly,
 	type LvsLayoutOnlyKind,
+	type LvsLayoutRef,
 	type LvsManifest,
 	type LvsMatchType,
 	type LvsNet,
@@ -238,6 +239,34 @@ function validateCategories(c: Ctx, v: unknown): Record<string, LvsCategory> {
 	return out;
 }
 
+function validateLayoutRef(c: Ctx, lay: unknown, at: string): LvsLayoutRef | undefined {
+	if (!isObj(lay)) {
+		c.error(at, `expected object, got ${typeName(lay)}`);
+		return undefined;
+	}
+	const paths: string[] = [];
+	const praw = lay.paths;
+	if (praw !== undefined && !Array.isArray(praw))
+		c.error(`${at}.paths`, `expected array, got ${typeName(praw)}`);
+	if (Array.isArray(praw))
+		praw.forEach((p, j) => {
+			const np = c.path(p, `${at}.paths[${j}]`);
+			if (np !== undefined && !paths.includes(np)) paths.push(np);
+		});
+	const m = lay.match;
+	let match: LvsMatchType | undefined;
+	if (typeof m === "string" && (MATCH_TYPES as readonly string[]).includes(m))
+		match = m as LvsMatchType;
+	else c.error(`${at}.match`, `expected one of ${MATCH_TYPES.join("|")}, got ${JSON.stringify(m)}`);
+	const note = c.str(lay, "note", at, false);
+	if (match === undefined) return undefined;
+	if (match === "none" && paths.length > 0)
+		c.warn(at, `match is "none" but ${paths.length} path(s) are given; treated as schematic-only`);
+	if (match !== "none" && paths.length === 0)
+		c.warn(at, `match is "${match}" but no paths are given; treated as schematic-only`);
+	return { paths, match, ...(note ? { note } : {}) };
+}
+
 function validateHierarchy(c: Ctx, v: unknown[]): LvsHierarchyNode[] {
 	const out: LvsHierarchyNode[] = [];
 	const seen = new Set<string>();
@@ -262,6 +291,11 @@ function validateHierarchy(c: Ctx, v: unknown[]): LvsHierarchyNode[] {
 		const category = c.nullableId(raw, "category", at);
 		const color = raw.color === undefined ? undefined : c.color(raw, "color", at, false);
 		const desc = c.str(raw, "desc", at, false);
+		// Additive extension: a hierarchy node may claim its own layout block (for example a subsystem cell).
+		const layout =
+			raw.layout === undefined || raw.layout === null
+				? undefined
+				: validateLayoutRef(c, raw.layout, `${at}.layout`);
 		if (id === undefined || name === undefined || kind === undefined) return;
 		if (seen.has(id)) {
 			c.error(`${at}.id`, `duplicate hierarchy id "${id}"`);
@@ -276,6 +310,7 @@ function validateHierarchy(c: Ctx, v: unknown[]): LvsHierarchyNode[] {
 			category,
 			...(color ? { color } : {}),
 			...(desc ? { desc } : {}),
+			...(layout ? { layout } : {}),
 		});
 	});
 	// dangling parents, cycles
@@ -330,45 +365,7 @@ function validateComponents(
 			if (raw.conf === "L" || raw.conf === "I") conf = raw.conf;
 			else c.warn(`${at}.conf`, `expected "L" or "I", got ${JSON.stringify(raw.conf)}; ignored`);
 		}
-		// layout
-		const lay = raw.layout;
-		let layout: LvsComponent["layout"] | undefined;
-		if (!isObj(lay)) {
-			c.error(`${at}.layout`, `expected object, got ${typeName(lay)}`);
-		} else {
-			const paths: string[] = [];
-			const praw = lay.paths;
-			if (praw !== undefined && !Array.isArray(praw))
-				c.error(`${at}.layout.paths`, `expected array, got ${typeName(praw)}`);
-			if (Array.isArray(praw))
-				praw.forEach((p, j) => {
-					const np = c.path(p, `${at}.layout.paths[${j}]`);
-					if (np !== undefined && !paths.includes(np)) paths.push(np);
-				});
-			const m = lay.match;
-			let match: LvsMatchType | undefined;
-			if (typeof m === "string" && (MATCH_TYPES as readonly string[]).includes(m))
-				match = m as LvsMatchType;
-			else
-				c.error(
-					`${at}.layout.match`,
-					`expected one of ${MATCH_TYPES.join("|")}, got ${JSON.stringify(m)}`,
-				);
-			const note = c.str(lay, "note", `${at}.layout`, false);
-			if (match !== undefined) {
-				if (match === "none" && paths.length > 0)
-					c.warn(
-						`${at}.layout`,
-						`match is "none" but ${paths.length} path(s) are given; treated as schematic-only`,
-					);
-				if (match !== "none" && paths.length === 0)
-					c.warn(
-						`${at}.layout`,
-						`match is "${match}" but no paths are given; treated as schematic-only`,
-					);
-				layout = { paths, match, ...(note ? { note } : {}) };
-			}
-		}
+		const layout = validateLayoutRef(c, raw.layout, `${at}.layout`);
 		if (id === undefined || name === undefined || category === undefined || layout === undefined)
 			return;
 		if (seen.has(id)) {
@@ -383,7 +380,9 @@ function validateComponents(
 			c.warn(`${at}.subsystem`, `unknown hierarchy node "${sub}"; component placed at the root`);
 			sub = null;
 		}
-		if (hier.has(id)) c.warn(`${at}.id`, `component id "${id}" also names a hierarchy node`);
+		const mirror = hier.get(id);
+		if (mirror && (mirror.kind === "die" || mirror.kind === "subsystem"))
+			c.warn(`${at}.id`, `component id "${id}" also names a hierarchy node`);
 		out.push({
 			id,
 			name,

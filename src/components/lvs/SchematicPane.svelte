@@ -400,8 +400,10 @@ onDestroy(() => {
 	}
 	.pane-tag {
 		position: absolute;
-		left: 6px;
-		top: 4px;
+		left: 0;
+		top: 0;
+		padding: 2px 6px;
+		background: rgba(8, 9, 11, 0.85);
 		color: #8a929e;
 		font-size: 11px;
 		pointer-events: none;

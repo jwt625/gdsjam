@@ -69,6 +69,15 @@ export function selForComponent(index: LvsIndex, compId: string, mode: LvsMode):
 	return sub !== null ? { type: "hier", key: sub } : { type: "comp", key: compId };
 }
 
+/** Selection for a layout path: nearest claiming component (mode-dependent), else the nearest claiming hierarchy block. */
+export function selForPath(index: LvsIndex, path: string, mode: LvsMode): LvsSel | null {
+	const r = index.resolvePath(path);
+	const id = r?.componentIds[0];
+	if (id !== undefined) return selForComponent(index, id, mode);
+	const h = r?.hierIds[0];
+	return h !== undefined ? { type: "hier", key: h } : null;
+}
+
 /** Member components of a selection (a component includes its parts). */
 export function members(index: LvsIndex, sel: LvsSel | null): LvsComponent[] {
 	if (!sel) return [];
@@ -102,6 +111,8 @@ export function highlightSets(
 	style: LayoutHighlightSet["style"] = "both",
 ): LayoutHighlightSet[] {
 	if (!sel) return [];
+	const block = hierBlockPaths(index, sel);
+	if (block) return [{ paths: block, color: index.hierColor(sel.key), style }];
 	const byColor = new Map<string, Set<string>>();
 	for (const c of members(index, sel)) {
 		if (!index.isMatched(c)) continue;
@@ -116,8 +127,17 @@ export function highlightSets(
 	return [...byColor].map(([color, paths]) => ({ paths: [...paths], color, style }));
 }
 
-/** All layout paths of a selection's matched members. */
+/** Layout block paths claimed by a hierarchy node itself, or null (additive C4 extension). */
+export function hierBlockPaths(index: LvsIndex, sel: LvsSel | null): string[] | null {
+	if (sel?.type !== "hier") return null;
+	const lay = index.hierById.get(sel.key)?.layout;
+	return lay && lay.match !== "none" && lay.paths.length ? lay.paths : null;
+}
+
+/** Layout paths of a selection: a hierarchy node's own block when present, else its matched members. */
 export function selectionPaths(index: LvsIndex, sel: LvsSel | null): string[] {
+	const block = hierBlockPaths(index, sel);
+	if (block) return [...block];
 	const out = new Set<string>();
 	for (const c of members(index, sel))
 		if (index.isMatched(c)) for (const p of c.layout.paths) out.add(p);
@@ -257,9 +277,7 @@ export class LvsSelectionModel {
 
 	/** Resolve a layout path to a selection via nearest-ancestor lookup. */
 	selForPath(path: string): LvsSel | null {
-		const r = this.index.resolvePath(path);
-		const id = r?.componentIds[0];
-		return id !== undefined ? this.selFor(id) : null;
+		return selForPath(this.index, path, this.mode);
 	}
 
 	members(sel: LvsSel | null = this.active): LvsComponent[] {

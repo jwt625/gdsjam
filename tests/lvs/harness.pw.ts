@@ -75,3 +75,57 @@ test("mini fixture: tree, schematic, report and cross-probe", async ({ page }) =
 
 	expect(errors).toEqual([]);
 });
+
+// Real manifest from the layout project, copied into the git-ignored tests/lvs/cache/ (see DevLog-008-05).
+const REAL = "tests/lvs/cache/infinera_pic.lvs.json";
+test("real Infinera manifest (local cache only)", async ({ page }) => {
+	const { existsSync } = await import("node:fs");
+	test.skip(!existsSync(REAL), "real manifest not cached locally");
+	const errors: string[] = [];
+	page.on("pageerror", (e) => errors.push(e.message));
+	await page.goto(
+		`/lvs-harness.html?manifest=/${REAL}&bboxes=/tests/lvs/cache/infinera_pic.bboxes.json`,
+	);
+	await page.waitForFunction(() => document.body.dataset.lvsReady !== undefined, null, {
+		timeout: 30_000,
+	});
+	expect(await page.getByTestId("lvs-harness-error").count()).toBe(0);
+	await page.waitForTimeout(500);
+	await page.screenshot({ path: `${SHOTS}/real-01-initial.png` });
+
+	await page.getByRole("button", { name: "2", exact: true }).click();
+	await page.getByRole("treeitem", { name: /TX TE1 IQ modulator/ }).click();
+	await page.waitForTimeout(900);
+	await page.screenshot({ path: `${SHOTS}/real-02-tx1-te.png` });
+
+	await page.getByRole("searchbox").fill("hyb");
+	await page.waitForTimeout(100);
+	await page
+		.getByRole("treeitem")
+		.filter({ hasText: /hybrid/i })
+		.first()
+		.click();
+	await page.waitForTimeout(900);
+	await page.mouse.move(1200, 14);
+	await page.screenshot({ path: `${SHOTS}/real-03-search-hybrid.png` });
+
+	await page.getByRole("searchbox").fill("");
+	await page.getByRole("button", { name: "Category", exact: true }).click();
+	await page.keyboard.press("Escape");
+	await page.getByRole("button", { name: "Fit", exact: true }).click();
+	await page.waitForTimeout(700);
+	const idx = await page.evaluate(() =>
+		Array.from(
+			document.querySelectorAll<SVGGElement>("[data-testid=lvs-schematic] g.hit > g"),
+		).findIndex((g) => g.dataset.comp === "tx1_te_soa"),
+	);
+	expect(idx).toBeGreaterThanOrEqual(0);
+	await page.locator("[data-testid=lvs-schematic] g.hit > g").nth(idx).hover();
+	await page.waitForTimeout(300);
+	await page.screenshot({ path: `${SHOTS}/real-04-category-soa.png` });
+
+	await page.getByRole("button", { name: "Report", exact: true }).click();
+	await page.waitForTimeout(200);
+	await page.screenshot({ path: `${SHOTS}/real-05-report.png` });
+	expect(errors).toEqual([]);
+});
