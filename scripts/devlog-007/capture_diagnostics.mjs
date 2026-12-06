@@ -2,7 +2,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import puppeteer from "puppeteer";
+import { chromium } from "@playwright/test";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(scriptDirectory, "../..");
@@ -11,9 +11,11 @@ const fixture = path.join(root, "tests/fixtures/devlog-007/non_default_dbu.gds")
 const url = process.env.GDSJAM_URL ?? "http://127.0.0.1:5173";
 
 await fs.mkdir(artifactDirectory, { recursive: true });
-const browser = await puppeteer.launch({ headless: true });
-const page = await browser.newPage();
-await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({
+	viewport: { width: 1440, height: 900 },
+	deviceScaleFactor: 1,
+});
 
 const consoleErrors = [];
 page.on("console", (message) => {
@@ -22,16 +24,15 @@ page.on("console", (message) => {
 
 const startedAt = performance.now();
 try {
-	await page.goto(url, { waitUntil: "networkidle0", timeout: 30_000 });
+	await page.goto(url, { waitUntil: "networkidle", timeout: 30_000 });
 	await page.$$eval("button", (buttons) => {
 		const welcomeDismiss = buttons.find((button) => button.textContent?.trim() === "Got it!");
 		welcomeDismiss?.click();
 	});
-	const fileInput = await page.$('input[type="file"]');
-	if (!fileInput) throw new Error("File input was not found");
-	await fileInput.uploadFile(fixture);
-	await page.waitForSelector(".render-warning", { visible: true, timeout: 30_000 });
-	await page.waitForFunction(() => !document.querySelector(".loading-overlay"), {
+	// The first file input is the app-level open-file input (Ctrl/Cmd+O).
+	await page.locator('input[type="file"]').first().setInputFiles(fixture);
+	await page.waitForSelector(".render-warning", { state: "visible", timeout: 30_000 });
+	await page.waitForFunction(() => !document.querySelector(".loading-overlay"), null, {
 		timeout: 30_000,
 	});
 

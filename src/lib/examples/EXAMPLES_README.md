@@ -110,6 +110,19 @@ the Free Software Foundation, either version 3 of the License, or
 
 ---
 
+### Infinera 1.6 Tb/s PIC (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use
+**Attribution**: Hierarchical gdsfactory reconstruction from the siliconpr0n.org micrograph by evilmonkeyz; component map from outside5sigma.com (https://outside5sigma.com/infinera-pic-map/).
+**Description**: Reconstructed photonic integrated circuit layout that keeps its full cell hierarchy, with a layout-vs-schematic manifest for cross-probing.
+
+#### Files Used:
+- `infinera_pic_layout_20261205.gds` - Reconstructed layout (2.04 MB)
+- `infinera_pic_layout_20261205.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+
+---
+
 ## Hosting
 
 Example files are loaded from their original GitHub repositories or from the Hugging Face dataset at:
@@ -131,6 +144,8 @@ To add a new example:
 2. Add proper attribution in this file
 3. Upload to the HuggingFace dataset or use the original source URL
 4. Add entry to `examples.ts` with all required metadata
+5. Set `folder` (directory in the side-panel example tree, for example `photonics/gdsfactory`) and, when a layout-vs-schematic manifest exists, `lvsUrl`
+6. Generate the preview with `node scripts/generate-previews.js --only <id>` (see the script header)
 
 ### File Size Guidelines
 
