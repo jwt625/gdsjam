@@ -5,7 +5,7 @@ import type {
 	CommentPermissions,
 	ParticipantViewport,
 } from "../collaboration/types";
-import type { PixiRenderer } from "../renderer/PixiRenderer";
+import type { ViewerRenderer } from "./initializeViewerRenderer";
 
 export interface ViewerCollabSyncHandlers {
 	onHostViewportChanged: (viewport: CollaborativeViewportState) => void;
@@ -24,7 +24,7 @@ export interface ViewerCollabSyncHandlers {
  * Keeps callback registration logic out of ViewerCanvas.
  */
 export function setupViewerCollabSync(
-	renderer: PixiRenderer,
+	renderer: ViewerRenderer,
 	sessionManager: SessionManager,
 	handlers: ViewerCollabSyncHandlers,
 ): void {

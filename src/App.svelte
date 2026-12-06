@@ -16,9 +16,9 @@ import { BUILD_INFO } from "./lib/buildInfo";
 import { getDefaultCode } from "./lib/code/defaultExample";
 import { EmbedAPI } from "./lib/embed/EmbedAPI";
 import { KeyboardShortcutManager } from "./lib/keyboard/KeyboardShortcutManager";
-import type { PixiRenderer } from "./lib/renderer/PixiRenderer";
 import { loadGDSIIFromBuffer } from "./lib/utils/gdsLoader";
 import { fetchGDSIIFromURL } from "./lib/utils/urlLoader";
+import type { ViewerRenderer } from "./lib/viewer/initializeViewerRenderer";
 import { collaborationStore } from "./stores/collaborationStore";
 import { commentStore } from "./stores/commentStore";
 import { editorStore } from "./stores/editorStore";
@@ -48,10 +48,10 @@ const showSidePanel = $derived(
 );
 let viewerWrapper = $state<HTMLDivElement>();
 let embedApi: EmbedAPI | null = null;
-let activeRenderer: PixiRenderer | null = null;
+let activeRenderer: ViewerRenderer | null = null;
 let removeE2ETestApi: (() => void) | null = null;
 
-function handleRendererReady(renderer: PixiRenderer | null): void {
+function handleRendererReady(renderer: ViewerRenderer | null): void {
 	activeRenderer = renderer;
 }
 
