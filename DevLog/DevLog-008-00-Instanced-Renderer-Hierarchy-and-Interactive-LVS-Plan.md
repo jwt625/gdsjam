@@ -191,6 +191,8 @@ Worktrees live next to the main checkout in `PlayGround/20251117_GDSJam/gdsjam-<
 | W17 | Minimap dockable to the bottom right (corner, or bottom of the docked layer column) | `feature/devlog-008-minimap-dock` / `gdsjam-minimap-dock` (port 48271) | DevLog-008-15 | W14 | 4 |
 | W18 | Movable three-dot menu button (drag within the viewer, persisted) | `feature/devlog-008-fab-drag` / `gdsjam-fab-drag` (port 48281) | DevLog-008-16 | W17 store at integration | 4 |
 | W19 | Page freeze after clicking some hierarchy rows (e.g. terminator), possibly delayed: reproduce, profile, root-cause fix | `feature/devlog-008-freeze` / `gdsjam-freeze` (port 48291) | DevLog-008-17 | none | 4 |
+| W20 | Panel collisions: menu button avoids docked minimap, auto-fold squeezed layer column, readout placement, docked-by-default layer panel and minimap, rail active style, help/README lines | `feature/devlog-008-panel-fit` / `gdsjam-panel-fit` (port 48301) | DevLog-008-18 | W17, W18 | 4 |
+| W21 | Merge the LVS side-panel tab and LVS view (no open/close click; summary as hover details); self-contained LVS deep links | `feature/devlog-008-lvs-merge` / `gdsjam-lvs-merge` (port 48311) | DevLog-008-19 | W6, W15 | 4 |
 
 ### Waves
 
@@ -426,3 +428,11 @@ An agent that needs a change in a file it does not own records the request in it
   - The "Layout is partially rendered" notice on Infinera is a bug, not a W8 deferral: trigger is `binaryReader.finishShapeElement` dropping a BOUNDARY with fewer than 3 unique points and reporting it as malformed, which `buildRenderDiagnostics` turns into `partial-malformed`. A zero-area polygon draws nothing, so nothing is missing. W16 fixes it (informational count, no banner) and removes the Pixi-era budget/depth statuses.
   - Fix the e2e timeouts (W16), make the minimap dockable to the bottom right (W17), make the menu button draggable (W18). Release only on the user's go-ahead.
 - 2026-12-05, user report: clicking some hierarchy elements (e.g. the terminator) freezes the page, sometimes after a delay. W19 debugs it; the user asked for it as the next bugfix and deployment (deploy authorized for this fix). W18 (movable menu button) merged on the trunk `af52c88`. Added to W17 scope: the docked layer column gets the same resize splitter as the other docked panes, and the corner-docked minimap a resize grip (user: UI elements must be consistent).
+- 2026-12-06, merged on the trunk: W16 (`822459a`, plus `bb7f2ea` menu spec timeouts), W17 (`27fcdd5`). Trunk gate at `bb7f2ea`: vitest 539, Playwright 75, gl 33, lint 72.
+- 2026-12-06, user decisions:
+  - A docked layer column squeezed below its minimum folds to its rail (automatic collapse, undone only if automatic).
+  - Layer panel and minimap are docked by default (no saved state, window >= 1024 px).
+  - Help and README lines concise.
+  - Remove the bright edge bar on active rail icons (left rail and the docked layer rail); show active state by a stronger background only. Rule for the project: no accent edge bars on icon rails or buttons.
+  - LVS: no open/close view button; selecting the LVS tab shows the view; summary info moves to hover details; merge the tab and the view (W21).
+  - Bug: LVS deep links (`lvssel`, `lvssvb`) open the main page in a new tab because the URL has no layout/manifest source (W21).
