@@ -1,5 +1,19 @@
 <script lang="ts">
+import { onMount } from "svelte";
 import { viewerRightInset } from "../../lib/layers/layerPanelDock";
+import {
+	exceedsDragThreshold,
+	FAB_STORAGE_KEY,
+	type FabOffset,
+	type MenuPlacement,
+	menuPlacement,
+	parseFabOffset,
+	type Rect,
+	rectToOffset,
+	resolveFabRect,
+	serializeFabOffset,
+	translateRect,
+} from "../../lib/viewer/fabPosition";
 import type { ViewerRenderer } from "../../lib/viewer/initializeViewerRenderer";
 
 interface Props {
@@ -23,6 +37,8 @@ interface Props {
 	commentPanelVisible?: boolean;
 	editorModeActive?: boolean;
 	measurementModeActive?: boolean;
+	/** Window-space rects the menu button keeps clear of (e.g. a docked minimap). */
+	avoidRects?: readonly Rect[];
 }
 
 const {
@@ -46,11 +62,170 @@ const {
 	commentPanelVisible = false,
 	editorModeActive = false,
 	measurementModeActive = false,
+	avoidRects = [],
 }: Props = $props();
 
 let menuOpen = $state(false);
 let commentsSubmenuOpen = $state(false);
 let measurementsSubmenuOpen = $state(false);
+
+// Movable button (DevLog-008-16). Position = offsets from the viewer area's bottom-right
+// corner; null = the default spot. The rendered rect is always clamped into the viewer area.
+function loadOffset(): FabOffset | null {
+	try {
+		return parseFabOffset(localStorage.getItem(FAB_STORAGE_KEY));
+	} catch {
+		return null;
+	}
+}
+
+let rootEl: HTMLDivElement | undefined = $state();
+let menuEl: HTMLDivElement | undefined = $state();
+let viewerRect = $state<Rect | null>(null);
+let windowSize = $state({ width: 0, height: 0 });
+let savedOffset = $state<FabOffset | null>(loadOffset());
+let liveOffset = $state<FabOffset | null>(null);
+let dragging = $state(false);
+let menuSize = $state<{ width: number; height: number } | null>(null);
+let press: { id: number; x: number; y: number; rect: Rect } | null = null;
+let suppressClick = false;
+
+const fabRect = $derived(
+	viewerRect
+		? resolveFabRect(liveOffset ?? savedOffset, viewerRect, windowSize.height, avoidRects)
+		: null,
+);
+const placement = $derived<MenuPlacement | null>(
+	fabRect && menuSize
+		? menuPlacement(fabRect, menuSize, {
+				left: 0,
+				top: 0,
+				right: windowSize.width,
+				bottom: windowSize.height,
+			})
+		: null,
+);
+const fallbackRight = $derived($viewerRightInset > 0 ? `${20 + $viewerRightInset}px` : undefined);
+
+function measure() {
+	windowSize = { width: window.innerWidth, height: window.innerHeight };
+	const viewer = rootEl?.closest(".viewer-wrapper") ?? document.querySelector(".viewer-wrapper");
+	if (viewer) {
+		const r = viewer.getBoundingClientRect();
+		viewerRect = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+	} else {
+		viewerRect = {
+			left: 0,
+			top: 0,
+			right: window.innerWidth - $viewerRightInset,
+			bottom: window.innerHeight,
+		};
+	}
+}
+
+onMount(() => {
+	measure();
+	window.addEventListener("resize", measure);
+	const viewer = rootEl?.closest(".viewer-wrapper");
+	const observer =
+		typeof ResizeObserver !== "undefined" && viewer ? new ResizeObserver(measure) : null;
+	if (observer && viewer) observer.observe(viewer);
+	const unsubscribe = viewerRightInset.subscribe(() => measure());
+	return () => {
+		window.removeEventListener("resize", measure);
+		observer?.disconnect();
+		unsubscribe();
+	};
+});
+
+// Menu size for the placement; re-measured when a submenu opens or closes.
+$effect(() => {
+	void commentsSubmenuOpen;
+	void measurementsSubmenuOpen;
+	const el = menuEl;
+	if (!el) {
+		menuSize = null;
+		return;
+	}
+	const update = () => {
+		menuSize = { width: el.offsetWidth, height: el.scrollHeight };
+	};
+	update();
+	const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+	observer?.observe(el);
+	return () => observer?.disconnect();
+});
+
+function saveOffset(offset: FabOffset | null) {
+	savedOffset = offset;
+	try {
+		if (offset) localStorage.setItem(FAB_STORAGE_KEY, serializeFabOffset(offset));
+		else localStorage.removeItem(FAB_STORAGE_KEY);
+	} catch {
+		// storage unavailable: the position lasts for this page only
+	}
+}
+
+function handleFabPointerDown(event: PointerEvent) {
+	event.stopPropagation();
+	suppressClick = false;
+	if (event.button !== 0) return;
+	measure();
+	if (!fabRect) return;
+	press = { id: event.pointerId, x: event.clientX, y: event.clientY, rect: fabRect };
+	(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+}
+
+function handleFabPointerMove(event: PointerEvent) {
+	if (!press || event.pointerId !== press.id) return;
+	event.stopPropagation();
+	const dx = event.clientX - press.x;
+	const dy = event.clientY - press.y;
+	if (!dragging) {
+		if (!exceedsDragThreshold(dx, dy)) return;
+		dragging = true;
+		menuOpen = false;
+		commentsSubmenuOpen = false;
+		measurementsSubmenuOpen = false;
+	}
+	event.preventDefault();
+	if (!viewerRect) return;
+	const rect = resolveFabRect(
+		rectToOffset(translateRect(press.rect, dx, dy), viewerRect),
+		viewerRect,
+		windowSize.height,
+		avoidRects,
+	);
+	liveOffset = rectToOffset(rect, viewerRect);
+}
+
+function endPress(event: PointerEvent) {
+	if (!press || event.pointerId !== press.id) return;
+	event.stopPropagation();
+	press = null;
+	if (!dragging) return;
+	dragging = false;
+	suppressClick = event.type === "pointerup";
+	if (liveOffset) saveOffset(liveOffset);
+	liveOffset = null;
+}
+
+function handleFabClick() {
+	if (suppressClick) {
+		suppressClick = false;
+		return;
+	}
+	toggleMenu();
+}
+
+function handleResetPosition() {
+	saveOffset(null);
+	menuOpen = false;
+}
+
+function stopPropagation(event: Event) {
+	event.stopPropagation();
+}
 
 function toggleMenu() {
 	menuOpen = !menuOpen;
@@ -148,11 +323,25 @@ function handleClearMeasurements() {
 }
 </script>
 
-<div class="mobile-controls" style:right={$viewerRightInset > 0 ? `${20 + $viewerRightInset}px` : undefined}>
+<div
+	class="mobile-controls"
+	bind:this={rootEl}
+	data-testid="menu-button-root"
+	style:right={fabRect ? `${windowSize.width - fabRect.right}px` : fallbackRight}
+	style:bottom={fabRect ? `${windowSize.height - fabRect.bottom}px` : undefined}
+>
 	<!-- Menu Items (shown when open) -->
 	{#if menuOpen}
 		<button type="button" class="menu-backdrop" onclick={toggleMenu} aria-label="Close menu"></button>
-		<div class="menu-items">
+		<div
+			class="menu-items"
+			bind:this={menuEl}
+			data-testid="menu-button-menu"
+			class:below={placement !== null && !placement.above}
+			class:align-left={placement !== null && !placement.alignRight}
+			class:scroll={placement !== null && menuSize !== null && menuSize.height > placement.maxHeight}
+			style:max-height={placement ? `${placement.maxHeight}px` : undefined}
+		>
 			<!-- Layers -->
 			<button class="menu-item" onclick={handleToggleLayers} class:active={layersVisible} title="Toggle Layers (L)">
 				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -334,11 +523,35 @@ function handleClearMeasurements() {
 					</button>
 				</div>
 			{/if}
+
+			<!-- Shown once the button has been dragged away from its corner -->
+			{#if savedOffset}
+				<button class="menu-item" onclick={handleResetPosition} title="Move this button back to its corner" data-testid="menu-button-reset">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+						<path d="M5 5l14 14"/>
+						<path d="M19 9v10H9"/>
+					</svg>
+					<span>Reset Position</span>
+				</button>
+			{/if}
 		</div>
 	{/if}
 
-	<!-- FAB (Floating Action Button) -->
-	<button class="fab" onclick={toggleMenu} class:open={menuOpen} title="Controls Menu">
+	<!-- FAB (Floating Action Button); press and drag to move it -->
+	<button
+		class="fab"
+		data-testid="menu-button"
+		onclick={handleFabClick}
+		onpointerdown={handleFabPointerDown}
+		onpointermove={handleFabPointerMove}
+		onpointerup={endPress}
+		onpointercancel={endPress}
+		onmousedown={stopPropagation}
+		ontouchstart={stopPropagation}
+		class:open={menuOpen}
+		class:dragging
+		title="Controls Menu (drag to move)"
+	>
 		{#if menuOpen}
 			<!-- Close icon -->
 			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -384,6 +597,21 @@ function handleClearMeasurements() {
 		gap: 8px;
 		z-index: 999;
 		animation: slideUp 0.2s ease-out;
+	}
+
+	/* Placement when the button was dragged near the top or left edge */
+	.menu-items.below {
+		bottom: auto;
+		top: 70px;
+	}
+
+	.menu-items.align-left {
+		right: auto;
+		left: 0;
+	}
+
+	.menu-items.scroll {
+		overflow-y: auto;
 	}
 
 	@keyframes slideUp {
@@ -503,13 +731,16 @@ function handleClearMeasurements() {
 		background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
 		border: none;
 		color: white;
-		cursor: pointer;
+		cursor: grab;
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 		transition: all 0.3s ease;
 		z-index: 999;
+		touch-action: none;
+		user-select: none;
+		-webkit-user-select: none;
 	}
 
 	.fab:hover {
@@ -519,6 +750,14 @@ function handleClearMeasurements() {
 
 	.fab:active {
 		transform: scale(0.95);
+	}
+
+	.fab.dragging {
+		cursor: grabbing;
+		transform: scale(1.05);
+		box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+		outline: 1px solid rgba(255, 255, 255, 0.6);
+		outline-offset: 0;
 	}
 
 	.fab.open {
