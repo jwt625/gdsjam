@@ -1,7 +1,7 @@
 # DevLog-008-00: Instanced Renderer, Hierarchy Picking, and Interactive LVS (Master Plan)
 
 **Date**: 2026-12-05
-**Status**: Planning complete; Wave 0 starting
+**Status**: Wave 0 mostly complete (W0, W5 done); Wave 1 starting
 **Base**: `main` at `29b8636`; unmerged DevLog-007 work on `feature/devlog-007-integration` at `84f14b5`
 **Role split**: the primary session is the orchestrator (plans, contracts, branch/worktree management, integration review, this tracker). All implementation is delegated to subagents, one workstream each, with exclusive file ownership.
 **Related**: [DevLog-007-00](DevLog-007-00-Semantic-Chipmap-and-EDA-Analysis-Roadmap.md), [DevLog-007-02](DevLog-007-02-Execution-Decisions-and-Plan.md)
@@ -118,6 +118,7 @@ Shape (names may be refined by W1; semantics may not):
 }
 ```
 
+- Additive extension (2026-12-05, accepted from W5): hierarchy nodes may carry optional `layout: { paths, match, note }` (same shape as `components[].layout`) when a GDS block clearly corresponds to a subsystem (for example `tx1_te` -> `/tx1/mod_te`). Without it, selecting a node highlights the union of its members' paths.
 - Paths follow C1. `match: "none"` is allowed and is shown as schematic-only, never hidden.
 - SVG fragments are sanitized at load in gdsjam: elements/attributes allowlist, no script, no `on*`, no external refs.
 - Example metadata gains `lvsUrl?: string` and `folder?: string` (directory path for the example tree, W4). A user-dropped `.lvs.json` next to a loaded GDS also activates LVS when `design.topCell` matches.
@@ -141,6 +142,7 @@ Worktrees live next to the main checkout in `PlayGround/20251117_GDSJam/gdsjam-<
 ### Waves
 
 - **Wave 0** (parallel): W0, W1-core, W2-core, W5, W6-core. W1, W2 and W6 branch from `feature/devlog-007-integration@84f14b5`. They only add new files and tests, and do not edit `GDSParser.ts`, `PixiRenderer.ts`, `GDSRenderer.ts`, `ViewerCanvas.svelte` or `App.svelte` until W0 lands and they merge the new `main`.
+- **Trunk**: finished workstreams land on `feature/devlog-008-integration` (worktree `gdsjam-devlog008-integration`) after orchestrator review and a green gate, not directly on `main`. Active branches merge the trunk to stay current. `main` receives the trunk at W8. This master document is still committed on `main` and merged into the trunk.
 - **Wave 1** (after W0 is on `main`): W1/W2 merge `main` and wire in behind a flag `VITE_RENDERER=webgl|pixi`. W3 and W4 start.
 - **Wave 2**: W6 wiring into the viewer and the example library, W7 picking, Infinera example live from HF.
 - **Wave 3**: W8 integration, default to WebGL2, remove pixi, full regression, perf comparison, two fresh-context audits, merge to `main`.
@@ -156,6 +158,8 @@ Worktrees live next to the main checkout in `PlayGround/20251117_GDSJam/gdsjam-<
 | W6 | `src/lib/lvs/**` (new), `src/components/lvs/**` (new) |
 | W7 | `src/lib/picking/**` (new), `src/components/hierarchy/**` (new) |
 | W8 / orchestrator | `ViewerCanvas.svelte`, `src/stores/**` conflicts, CI workflows, `README.md`, this file |
+| W3 (until W3 lands) then W2 | overlay construction/teardown inside `PixiRenderer.ts` (W3 removes pixi overlays; W2 wiring starts after W3 lands) |
+| W2 (Wave 1), then W8 | `src/lib/testing/**` (gated E2E test API; additive changes only) |
 
 An agent that needs a change in a file it does not own records the request in its sub-DevLog under "Cross-workstream requests". The orchestrator routes it.
 
@@ -194,11 +198,12 @@ An agent that needs a change in a file it does not own records the request in it
 ## Progress tracker
 
 ### Wave 0
-- [ ] W0 integration landed on `main` (SHA: )
-- [ ] W0 baseline perf captured
+- [x] W0 integration landed on `main` (fast-forward to `209df0f`; bench `cf25489`, docs `258e4eb`; CI green). Vitest 26 files / 177 tests, check 0/0, biome 76 warnings (no new), build OK, Playwright 12/12, test-API audit 0 markers.
+- [x] W0 baseline perf captured: `DevLog/benchmarks/devlog-008/baseline-pixi-2026-12-05.md`, script `scripts/devlog-008/bench_viewer.mjs`
 - [ ] W1 geometry core (new files, tests, benchmark)
 - [ ] W2 WebGL2 core (new files, standalone harness page, tests)
-- [ ] W5 manifest exporter, golden paths, HF upload
+- [x] W5 manifest exporter, golden paths, HF upload (PlayGround commit `3696d20`, not pushed; HF dataset commit `76d2680`). 489 components: exact 97, alias 339, geometry 50, none 3; 543 paths all resolve; 406 layout-only paths; 257 nets; 451 schematic items, 15 groups. Manifest 566,238 B.
+- [ ] W5 follow-up: hierarchy-node `layout` field, re-upload
 - [ ] W6 LVS core (schema, loader, sanitizer, components against mock highlight API)
 
 ### Wave 1
@@ -223,3 +228,13 @@ An agent that needs a change in a file it does not own records the request in it
 - Recon: the Infinera GDS keeps its full hierarchy, and instance names are SREF properties. gdsjam currently ignores PROPVALUE, and `CellInstance` has no name field. 420 of the 489 registry components (86%) map to instance paths via an alias table; the gaps are mostly internal waveguides (48), pads (15), ports and terminations.
 - Recon: the blog schematic is generated in code (`schematic.js`, role templates, wires computed by BFS over waveguide components). There are 329 optical connections and no electrical nets in the registry. The GDS has 289 NET_LABEL texts.
 - Decisions 1-4 answered by Wentao. Orchestrator decisions 5-9 recorded.
+- W0: integration landed. In both the merged parser and the new store, keep these rules: PATH width and pathtype reset per element; absolute-width PATH and pathtype outside 0..2 recorded as unsupported; TEXT bounds composed through the hierarchy transform; bounds cache valid only for acyclic hierarchies. Absolute STRANS is still inconsistent: `LayoutSceneIndex.referenceBounds` and `CompleteOverview` do not compose it, while the parser and GDSRenderer do via `composeGDSHierarchyTransform`. New code reuses those semantics.
+- Pixi baseline headline (Chromium, M4 Pro, DPR 2):
+  - sg13g2 (0.87 MB, 10,164 polygons) holds 1.96 GB of JS heap after GC; tt02-riscv 1.97 GB.
+  - The 1000 x 100 AREF ends `failed`, with a memory-limit page error after the pan.
+  - Only sg13g2 is complete at fit.
+  - Infinera: 202 ms parse, 1,988 ms to first frame, 539 MB heap, partial-depth.
+- W5: the instance name is PROPATTR 0 on SREF (795 named; no AREF names; no duplicate sibling names). Ordinals follow file record order (raw reader is the source of truth; KLayout agrees). Ignore the `$$$CONTEXT_INFO$$$` top structure. AREF `[col,row]` follows GDS COLROW. Non-orthogonal rotations exist, so the golden diff tolerance is 2 DBU.
+- W5 judgment call: TM modulator parts mapped with the die-label I/Q swap (88 of 92 confirmed by overlap; 4 are guesses). The UI shows match type and note for every component.
+- Open item for Wentao: the HF dataset `jwt625/gdsii` card says `license: mit`; the Infinera files carry the note "derived reconstruction, educational use" only in the gdsjam example metadata.
+- Trunk `feature/devlog-008-integration` created from `main`; W3/W4 started.
