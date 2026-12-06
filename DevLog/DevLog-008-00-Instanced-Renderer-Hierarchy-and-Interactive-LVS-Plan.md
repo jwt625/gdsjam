@@ -330,12 +330,12 @@ An agent that needs a change in a file it does not own records the request in it
   - Trunk gate 2026-12-05 22:43 (`71fc2ef`): check, lint (76 warnings, baseline), vitest 541 passed, build OK; Playwright WebGL2 59 passed (33 s), Pixi 59 passed (6.9 min), gl config 33 passed (35 s).
 
 ### Wave 3
-- [ ] W13 header fold-up and help menu (running)
-- [ ] W14 dockable layer panel (running)
-- [ ] W15 LVS resizable column (running)
+- [x] W13 header fold-up and help menu, `627814a`, merged `0ae51d2`. Header folds to a 30 px bar (`gdsjam_header_folded`); help sections: Side Panel, Selection and Hierarchy, Layers and Fill Styles, LVS View, URL Parameters; every shortcut checked against its registration.
+- [x] W14 dockable layer panel, `17d4c22` + `18f9f47`, merged `1eb731d`, `76ff313`. Dock button and edge snap; docked column 300 px, viewer shrinks; collapsed while docked = 32 px rail like the left side-panel rail (user request); floating panels follow the column edge; desktop >= 1024 px only.
+- [x] W15 LVS resizable Hierarchy/Report column, `e9bfd17`, merged `5687e6a`. Splitter in side-by-side and stacked layouts; persisted; fixed schematic zoom drift on resize and narrow-report overflow.
 - [x] README brought up to date (features, stack, URL parameters, architecture, acknowledgments)
 - [ ] web-v0.3.3: W13-W15 + README, independent of W8a
-- [ ] W8a Pixi removal (running)
+- [x] W8a Pixi removal, `d704aa5`, merged `e32868a` (plus `35f99a0` e2e helper fix). pixi.js, rbush and `VITE_RENDERER` gone; vitest 541 -> 492 (Pixi-only tests); lint 76 -> 72 warnings.
 - [ ] W8 default WebGL2, pixi removed, regression checklist green
 - [ ] Fresh-context audit 1 and fixes
 - [ ] Fresh-context audit 2 and fixes
@@ -411,3 +411,6 @@ An agent that needs a change in a file it does not own records the request in it
 - 2026-12-05, user request: README update; UI: header fold-up button, help menu update, layer panel dockable to the right edge, resizable Hierarchy/Report column in the LVS view. Commit, merge and release independent of the Pixi removal (planned `web-v0.3.3`).
   - "Top banner" read as the app header (logo, Upload File, Create Session, loaded file line; about 210 CSS px at 1440 x 900). The partial-render notice already folds.
   - W13, W14, W15 run in parallel from `main` `57ec466` with disjoint files; HelpModal lines for W14/W15 features are specified by the orchestrator. W8a told not to edit README and to keep App/ViewerCanvas changes minimal.
+- 2026-12-05, trunk gate after merging W15, W8a, W14 (+ rail follow-up), W13 at `0ae51d2` (WebGL2 only): check 0 errors, lint 72 warnings, vitest 515 passed, build OK, Playwright 69 passed, gl config 33 passed; about 2.5 min end to end.
+  - Merge fixes: the W15 LVS e2e helper still queried the removed `getRendererKind` (dropped); Minimap import conflict between W8a and W14 (kept the dock follower, dropped the unused document minimap source).
+  - W8a included in `web-v0.3.3` because it finished before the UI work; nothing waited on it.
