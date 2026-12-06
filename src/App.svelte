@@ -1,6 +1,8 @@
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
 import EditorLayout from "./components/code/EditorLayout.svelte";
+import LvsHost from "./components/lvs/LvsHost.svelte";
+import { lvsRenderer } from "./components/lvs/lvsIntegration";
 import SidePanel from "./components/sidepanel/SidePanel.svelte";
 import ErrorToast from "./components/ui/ErrorToast.svelte";
 import FileUpload from "./components/ui/FileUpload.svelte";
@@ -53,6 +55,7 @@ let removeE2ETestApi: (() => void) | null = null;
 
 function handleRendererReady(renderer: ViewerRenderer | null): void {
 	activeRenderer = renderer;
+	lvsRenderer.set(renderer);
 }
 
 /**
@@ -589,6 +592,7 @@ onDestroy(() => {
 	{#if showSidePanel}
 		<SidePanel />
 	{/if}
+	<LvsHost visible={showSidePanel} />
 
 	<div class="viewer-wrapper" bind:this={viewerWrapper}>
 		<RenderDiagnosticsBanner diagnostics={$gdsStore.renderDiagnostics} />

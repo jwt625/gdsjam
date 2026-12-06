@@ -12,8 +12,21 @@ const fixturePath = fileURLToPath(
 );
 const INFINERA_URL =
 	"https://huggingface.co/datasets/jwt625/gdsii/resolve/main/infinera_pic_layout_20261205.gds";
+// The Infinera example also loads its LVS manifest (DevLog-008-05); serve a small one whose top
+// cell matches the fixture served in place of the Infinera GDS, so no LVS error is reported.
+const INFINERA_LVS_URL =
+	"https://huggingface.co/datasets/jwt625/gdsii/resolve/main/infinera_pic_layout_20261205.lvs.json";
+const lvsFixturePath = fileURLToPath(
+	new URL("../../tests/fixtures/devlog-008/lvs-mini.lvs.json", import.meta.url),
+);
 const TT02_RISCV_URL =
 	"https://raw.githubusercontent.com/TinyTapeout/tinytapeout-02/tt02/gds/gregdavill_serv_top.gds.gz";
+
+async function lvsManifestFor(topCell: string): Promise<Buffer> {
+	const manifest = JSON.parse(await readFile(lvsFixturePath, "utf8"));
+	manifest.design.topCell = topCell;
+	return Buffer.from(JSON.stringify(manifest));
+}
 
 /** Optional: directory for the review screenshots (not written unless set). */
 const screenshotDir = process.env.SIDE_PANEL_SCREENSHOT_DIR;
@@ -138,7 +151,10 @@ test("examples tree filters and loads an example through the shared path", async
 	consoleMessages,
 }, testInfo) => {
 	const fixture = await readFile(fixturePath);
-	await blockExternalNetwork(page, { [INFINERA_URL]: fixture });
+	await blockExternalNetwork(page, {
+		[INFINERA_URL]: fixture,
+		[INFINERA_LVS_URL]: await lvsManifestFor("TOP_NON_DEFAULT_DBU"),
+	});
 	await page.addInitScript(() => {
 		localStorage.setItem(
 			"gdsjam_side_panel",
@@ -263,7 +279,8 @@ test.describe("files tab", () => {
 		await expect(rows).toHaveCount(3);
 		await expect(rows.nth(0)).toContainText("sub");
 		await expect(rows.nth(1)).toContainText("design.lvs.json");
-		await expect(rows.nth(1)).toBeDisabled();
+		// The LVS integration registers a handler for manifests (DevLog-008-05).
+		await expect(rows.nth(1)).toBeEnabled();
 		await expect(rows.nth(2)).toContainText("top.gds");
 		await expect(files).not.toContainText("notes.txt");
 		await expect(files).not.toContainText("hidden.gds");
