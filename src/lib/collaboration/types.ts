@@ -71,7 +71,7 @@ export interface YjsParticipant {
 
 /**
  * Viewport state for collaboration sync (via Awareness API)
- * Named differently from PixiRenderer.ViewportState to avoid confusion
+ * Named differently from the renderer's ViewportState to avoid confusion
  */
 export interface CollaborativeViewportState {
 	x: number; // Container x position

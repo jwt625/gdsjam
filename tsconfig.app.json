@@ -18,7 +18,7 @@
 		"moduleDetection": "force",
 		/**
 		 * Skip type checking of declaration files to avoid conflicts
-		 * with third-party packages (e.g., pixi.js's @types/css-font-loading-module)
+		 * with third-party packages
 		 */
 		"skipLibCheck": true
 	},

@@ -23,7 +23,7 @@ import {
 	WebGLRenderer,
 } from "../lib/gl/WebGLRenderer";
 import { getPattern, registerCustomPattern } from "../lib/layers/patterns";
-import type { ViewportState } from "../lib/renderer/PixiRenderer";
+import type { ViewportState } from "../lib/renderer/types";
 import { rasterizeReference } from "../lib/testing/referenceRasterizer";
 import type { BoundingBox } from "../types/gds";
 import { flattenPolygonsInCrop } from "./glHarnessOracle";

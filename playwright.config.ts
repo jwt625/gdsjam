@@ -32,7 +32,7 @@ export default defineConfig({
 		},
 	],
 	webServer: {
-		command: `VITE_E2E=true VITE_ENABLE_COMPLETE_OVERVIEW=true pnpm dev --host 127.0.0.1 --port ${port} --strictPort`,
+		command: `VITE_E2E=true pnpm dev --host 127.0.0.1 --port ${port} --strictPort`,
 		url: baseURL,
 		reuseExistingServer: !process.env.CI,
 		stdout: "pipe",

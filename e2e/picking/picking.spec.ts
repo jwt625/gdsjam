@@ -7,8 +7,7 @@ import type { PickingTestApi } from "../../src/lib/picking/e2eHook";
 import type { GDSJamTestApi } from "../../src/lib/testing/e2eTestApi";
 import { expect as baseExpect, test } from "../fixtures";
 
-// The Pixi fallback can block the page for several seconds while it re-renders after a viewport
-// or viewer-size change; give assertions room (WebGL2 settles immediately).
+// Room for a cold dev server on the Infinera layout (WebGL2 settles immediately after load).
 const expect = baseExpect.configure({ timeout: 60_000 });
 
 // Git-ignored DevLog-008 cache (or GDSJAM_E2E_CACHE). Skipped when the Infinera GDS is absent.
@@ -71,10 +70,7 @@ async function loadInfinera(page: Page) {
 const state = (page: Page) =>
 	page.evaluate(() => (window.__GDSJAM_PICKING__ as PickingTestApi).getState());
 const selectedPaths = async (page: Page) => (await state(page)).selected.map((e) => e.path);
-const rendererKind = (page: Page) =>
-	page.evaluate(() => (window.__GDSJAM_TEST__ as GDSJamTestApi).getRendererKind());
-
-/** Wait for the renderer to settle (Pixi shows a loading message over the canvas while re-rendering). */
+/** Wait for the renderer to settle. */
 async function renderIdle(page: Page) {
 	await page.evaluate(() =>
 		(window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 200_000 }),
@@ -142,7 +138,6 @@ async function openHierarchyTab(page: Page) {
 }
 
 test.describe("hierarchy picking on the Infinera PIC", () => {
-	// Pixi needs 20-70 s to reach render idle on this layout under the dev server.
 	test.describe.configure({ timeout: 420_000 });
 
 	test("canvas picks: auto level, cycling, Alt up, level 1, Shift add, Escape, reveal", async ({
@@ -150,9 +145,7 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 		consoleMessages,
 	}, testInfo) => {
 		await loadInfinera(page);
-		const kind = await rendererKind(page);
-		const expectedCapability = kind === "webgl" ? "exact" : "box";
-		expect((await state(page)).capability).toBe(expectedCapability);
+		expect((await state(page)).capability).toBe("exact");
 		expect((await state(page)).maxDepth).toBe(6);
 
 		await zoomTo(page, PAD);
@@ -165,17 +158,6 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 			(window.__GDSJAM_PICKING__ as PickingTestApi).highlightSets(),
 		);
 		expect(sets.some((s) => s.paths.includes(PAD))).toBe(true);
-		if (expectedCapability === "box") {
-			// Pixi fallback: bounding-box highlight on the overlay, labelled.
-			await expect
-				.poll(async () =>
-					page.evaluate(() => (window.__GDSJAM_PICKING__ as PickingTestApi).overlayStats().boxes),
-				)
-				.toBeGreaterThan(0);
-			await expect(page.getByTestId("picking-capability-label")).toBeVisible();
-		} else {
-			await expect(page.getByTestId("picking-capability-label")).toHaveCount(0);
-		}
 
 		// The hierarchy tab reveals the row; the breadcrumb matches the path.
 		await openHierarchyTab(page);
@@ -244,7 +226,6 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 		page,
 	}, testInfo) => {
 		await loadInfinera(page);
-		const kind = await rendererKind(page);
 		await openHierarchyTab(page);
 
 		// The top cell is expanded by default; expand tx1 and select laser.
@@ -298,14 +279,7 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 		await expect.poll(() => selectedPaths(page)).toContain(PAD);
 		await expect(page.locator(`[data-testid="hierarchy-row"][data-path="${PAD}"]`)).toBeVisible();
 
-		// Polygon level: exact renderer only; the box fallback disables it.
-		const polygonOption = page.locator(
-			'[data-testid="hierarchy-pick-level"] option[value="polygon"]',
-		);
-		if (kind !== "webgl") {
-			await expect(polygonOption).toHaveJSProperty("disabled", true);
-			return;
-		}
+		// Polygon level.
 		await page.getByTestId("hierarchy-pick-level").selectOption("polygon");
 		await zoomTo(page, PAD);
 		await clickAt(page, await centerOf(page, PAD), { tap: isTouchProject(testInfo) });
@@ -343,7 +317,6 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 		consoleMessages,
 	}, testInfo) => {
 		test.skip(!existsSync(manifestPath), `LVS manifest not cached at ${manifestPath}`);
-		// The Pixi fallback re-renders the layout after the split resize (minutes on iPad).
 		test.setTimeout(420_000);
 		const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as {
 			components: {
@@ -468,14 +441,12 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 		expect(comp?.layout.paths, `hierarchy selected ${selected}, LVS pinned ${pin}`).toContain(
 			selected,
 		);
-		// Both highlights are present (merged by the compositor in exact mode).
-		if ((await rendererKind(page)) === "webgl") {
-			const sets = await page.evaluate(() =>
-				(window.__GDSJAM_PICKING__ as PickingTestApi).highlightSets(),
-			);
-			expect(sets.some((s) => s.paths.includes(selected as string))).toBe(true);
-			expect(sets.length).toBeGreaterThan(1);
-		}
+		// Both highlights are present (merged by the compositor).
+		const sets = await page.evaluate(() =>
+			(window.__GDSJAM_PICKING__ as PickingTestApi).highlightSets(),
+		);
+		expect(sets.some((s) => s.paths.includes(selected as string))).toBe(true);
+		expect(sets.length).toBeGreaterThan(1);
 		await screenshot(page, testInfo, "lvs-click");
 
 		// The same click again clears both (the LVS view toggles its pin).

@@ -60,12 +60,11 @@ const SMALL_LYP = `<?xml version="1.0" encoding="utf-8"?>
 `;
 
 const screenshotDir = process.env.LAYERS_SCREENSHOT_DIR;
-let rendererKind: "webgl" | "pixi" = "webgl";
 
 async function shotPanel(page: Page, testInfo: TestInfo, name: string): Promise<void> {
 	if (!screenshotDir) return;
 	await mkdir(screenshotDir, { recursive: true });
-	const base = `${rendererKind}-${testInfo.project.name}-${name}`;
+	const base = `${testInfo.project.name}-${name}`;
 	await page
 		.getByTestId("layer-panel")
 		.screenshot({ path: path.join(screenshotDir, `${base}-panel.png`) });
@@ -97,13 +96,6 @@ async function serve(page: Page, files: Record<string, { body: Buffer; type: str
 
 async function waitIdle(page: Page, timeoutMs = 120_000) {
 	await page.waitForFunction(() => window.__GDSJAM_TEST__?.version === 1);
-	rendererKind = await page.evaluate(() =>
-		(window.__GDSJAM_TEST__ as GDSJamTestApi).getRendererKind(),
-	);
-	await page.waitForFunction(() => {
-		const api = window.__GDSJAM_TEST__ as GDSJamTestApi | undefined;
-		return !!api;
-	});
 	await page.evaluate(async (t) => {
 		await (window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: t });
 	}, timeoutMs);
@@ -195,21 +187,19 @@ test("Infinera example applies its layer properties: names, groups, hidden layer
 	await shotPanel(page, testInfo, "infinera");
 
 	// the renderer really hides them (the file can arrive before the renderer exists)
-	if (rendererKind === "webgl") {
-		const drawn = () =>
-			page.evaluate(async () => {
-				const api = window.__GDSJAM_TEST__ as GDSJamTestApi;
-				await api.waitForRenderIdle({ timeoutMs: 60_000 });
-				await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-				return Number(api.getRendererMetrics()?.visiblePolygons ?? 0);
-			});
-		const withHidden = await drawn();
-		await panel.getByRole("button", { name: "Show All" }).click();
-		await expect.poll(drawn, { timeout: 60_000 }).toBeGreaterThan(withHidden);
-		// hide the six again by hand: back to the file state
-		for (const k of hidden) await page.getByTestId(`layer-row-${k}`).click();
-		await expect.poll(drawn, { timeout: 60_000 }).toBe(withHidden);
-	}
+	const drawn = () =>
+		page.evaluate(async () => {
+			const api = window.__GDSJAM_TEST__ as GDSJamTestApi;
+			await api.waitForRenderIdle({ timeoutMs: 60_000 });
+			await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+			return Number(api.getRendererMetrics()?.visiblePolygons ?? 0);
+		});
+	const withHidden = await drawn();
+	await panel.getByRole("button", { name: "Show All" }).click();
+	await expect.poll(drawn, { timeout: 60_000 }).toBeGreaterThan(withHidden);
+	// hide the six again by hand: back to the file state
+	for (const k of hidden) await page.getByTestId(`layer-row-${k}`).click();
+	await expect.poll(drawn, { timeout: 60_000 }).toBe(withHidden);
 
 	// a toggle still goes out on the visibility event
 	await wg.click();

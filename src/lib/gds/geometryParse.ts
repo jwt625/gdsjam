@@ -50,7 +50,7 @@ export async function parseGDSIIGeometry(
 		}
 
 		onProgress?.(92, "Preparing document...");
-		// LEGACY-RENDERER-ONLY: the adapter expands AREFs into `instances` for the Pixi renderer.
+		// The adapter expands AREFs into `instances` (still counted by diagnostics and statistics).
 		const document = toLegacyDocument(geometry);
 		const parseTime = performance.now() - startTime;
 		const statistics = buildFileStatistics(document, fileName, fileBuffer.byteLength, parseTime);

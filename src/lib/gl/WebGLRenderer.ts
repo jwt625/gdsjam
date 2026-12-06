@@ -1,8 +1,8 @@
 /**
- * WebGLRenderer: WebGL2 instanced renderer behind the PixiRenderer public API
+ * WebGLRenderer: WebGL2 instanced renderer, the viewer's only renderer
  * (DevLog-008-00 contract C3, DevLog-008-02).
  *
- * Viewport convention (identical to Pixi): state {x, y, scale} in CSS px with
+ * Viewport convention (unchanged since DevLog-001): state {x, y, scale} in CSS px with
  * screenX = x + worldX * scale and screenY = y - worldY * scale (Y-up world,
  * container scale.y = -scale). The collaboration wire format is unchanged.
  *
@@ -21,8 +21,7 @@ import { subscribePatterns } from "../layers/patterns";
 import type { ActiveMeasurement, DistanceMeasurement } from "../measurements/types";
 import { InputController } from "../renderer/controls/InputController";
 import { ZoomLimits } from "../renderer/lod/ZoomLimits";
-import type { DocumentRenderScope, ViewportState } from "../renderer/PixiRenderer";
-import type { RenderProgressCallback } from "../renderer/rendering/GDSRenderer";
+import type { DocumentRenderScope, RenderProgressCallback, ViewportState } from "../renderer/types";
 import { renderSourceFromGDSDocument } from "./fromGDSDocument";
 import {
 	DEFAULT_STYLE,
@@ -142,7 +141,7 @@ export class WebGLRenderer {
 	private readonly options: WebGLRendererOptions;
 	private isInitialized = false;
 
-	// Viewport (Pixi convention).
+	// Viewport (screenX = x + worldX * scale, screenY = y - worldY * scale).
 	private vx = 0;
 	private vy = 0;
 	private vscale = 1;
@@ -492,11 +491,6 @@ export class WebGLRenderer {
 
 	getRootCellIds(): readonly number[] {
 		return this.roots;
-	}
-
-	/** Pixi-path prototype telemetry; not applicable to the WebGL renderer. */
-	getCompleteOverviewTelemetry(): null {
-		return null;
 	}
 
 	getDocumentUnits(): { database: number; user: number } {

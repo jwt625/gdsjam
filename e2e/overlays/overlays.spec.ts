@@ -97,8 +97,7 @@ test("overlay canvases sit around the layout canvas and follow the viewport", as
 
 	const overlay = page.getByTestId("overlay-canvas");
 	const database = await metersPerDBU(page);
-	// PixiRenderer reports a provisional transform while an LOD re-render is in flight (the overlays
-	// skip it), so compare against the viewport read in the same poll until both settle.
+	// Compare against the viewport read in the same poll until both settle.
 	const check = async () => {
 		await expect
 			.poll(async () => {
@@ -169,7 +168,7 @@ test("overlays redraw at the new size after a viewer resize", async ({ page, con
 	expect(before.overlayWidth).toBe(before.layoutWidth);
 
 	// Shrink the viewer the way the side panel and the editor do: the wrapper changes size and the
-	// app dispatches `viewer-resize`, which calls PixiRenderer.triggerResize().
+	// app dispatches `viewer-resize`, which calls the renderer's triggerResize().
 	await page.evaluate(() => {
 		const wrapper = document.querySelector<HTMLElement>(".viewer-wrapper");
 		if (!wrapper) throw new Error("no viewer wrapper");

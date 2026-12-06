@@ -16,7 +16,7 @@
  * - references that still carry `arrayCols`/`arrayRows` (an unexpanded AREF) are treated as a
  *   lattice; when the projected lattice pitch is below `proxyPx`, the whole lattice is one proxy box;
  * - polygons are filled one by one at alpha 0.8 in the layer color, 2-point polylines are
- *   stroked 1 px, like the former Pixi minimap.
+ *   stroked 1 px.
  */
 
 import type { BoundingBox, Cell, CellInstance, GDSDocument } from "../../types/gds";

@@ -652,7 +652,7 @@ function setupViewportSync() {
 
 			// Calculate the center point in world coordinates from host's viewport
 			// Host's center in screen coords: (width/2, height/2)
-			// In PixiJS with Y-flip: scaleY = -scaleX, so:
+			// With the Y-flip (scaleY = -scaleX):
 			//   worldX = (screenX - containerX) / scaleX
 			//   worldY = (screenY - containerY) / scaleY = (screenY - containerY) / (-scaleX)
 			const hostCenterWorldX = (viewport.width / 2 - viewport.x) / viewport.scale;

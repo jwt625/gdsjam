@@ -3,9 +3,8 @@ import { type GDSState, gdsStore } from "../../stores/gdsStore";
 import type { BoundingBox } from "../../types/gds";
 import type { RenderDiagnostics } from "../diagnostics/renderDiagnostics";
 import type { TopCellSelection } from "../layout/LayoutSceneIndex";
-import type { CompleteOverviewTelemetry } from "../renderer/overview/CompleteOverview";
 import { loadGDSIIFromBuffer } from "../utils/gdsLoader";
-import { selectedRendererKind, type ViewerRenderer } from "../viewer/initializeViewerRenderer";
+import type { ViewerRenderer } from "../viewer/initializeViewerRenderer";
 
 export const E2E_LIFECYCLE_EVENT = "gdsjam:e2e-lifecycle";
 
@@ -57,11 +56,8 @@ export interface GDSJamTestApi {
 	readonly version: 1;
 	loadFixture(arrayBuffer: ArrayBuffer, fileName?: string): Promise<void>;
 	waitForRenderIdle(options?: { timeoutMs?: number }): Promise<RenderDiagnostics>;
-	/** Renderer selected by VITE_RENDERER (DevLog-008-02). */
-	getRendererKind(): "pixi" | "webgl";
 	getCompleteness(): RenderDiagnostics["status"];
 	getDiagnostics(): RenderDiagnostics;
-	getCompleteOverviewTelemetry(): CompleteOverviewTelemetry | null;
 	getRenderScope(): {
 		selection: TopCellSelection;
 		aggregateBounds: BoundingBox | null;
@@ -195,24 +191,18 @@ export function installE2ETestApi(getRenderer: () => ViewerRenderer | null): () 
 					}
 				});
 			});
-			// WebGL2 renderer: also wait for its frame loop, which covers re-renders scheduled
-			// after view changes (the Pixi path has no equivalent signal).
+			// Also wait for the renderer's frame loop, which covers re-renders scheduled after
+			// view changes.
 			return storeIdle.then(async (diagnostics) => {
-				await getRenderer()?.whenRenderIdle?.();
+				await getRenderer()?.whenRenderIdle();
 				return diagnostics;
 			});
-		},
-		getRendererKind() {
-			return selectedRendererKind();
 		},
 		getCompleteness() {
 			return get(gdsStore).renderDiagnostics.status;
 		},
 		getDiagnostics() {
 			return cloneDiagnostics(get(gdsStore).renderDiagnostics);
-		},
-		getCompleteOverviewTelemetry() {
-			return getRenderer()?.getCompleteOverviewTelemetry() ?? null;
 		},
 		getRenderScope() {
 			const state = get(gdsStore);
@@ -232,7 +222,7 @@ export function installE2ETestApi(getRenderer: () => ViewerRenderer | null): () 
 			if (!renderer) throw new Error("Renderer is not ready");
 			renderer.setPublicViewportBounds(bounds);
 			await nextFrame();
-			await renderer.whenRenderIdle?.();
+			await renderer.whenRenderIdle();
 			return { ...renderer.getPublicViewportBounds() };
 		},
 		async getSemanticDigest() {
@@ -329,7 +319,7 @@ export function installE2ETestApi(getRenderer: () => ViewerRenderer | null): () 
 			if (!renderer) throw new Error("Renderer is not ready");
 			renderer.fitToView();
 			await nextFrame();
-			await renderer.whenRenderIdle?.();
+			await renderer.whenRenderIdle();
 			return { ...renderer.getPublicViewportBounds() };
 		},
 		selectRenderScope(cellName) {

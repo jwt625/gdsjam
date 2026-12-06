@@ -41,7 +41,7 @@ describe("overlay drawing", () => {
 		expect(callsOf(ctx, "fillRect")).toHaveLength(1);
 	});
 
-	it("draws the scale bar at the Pixi position and size", () => {
+	it("draws the scale bar at its fixed position and size", () => {
 		const ctx = createRecordingContext();
 		drawScaleBar(asOverlay(ctx), 600, { widthMicrometers: 10, widthPx: 120, label: "10 µm" });
 		expect(callsOf(ctx, "fillRect").map((call) => call.args)).toEqual([
@@ -66,7 +66,7 @@ describe("overlay drawing", () => {
 		expect(texts[2]?.args).toEqual(["X: 1.000 µm, Y: 2.000 µm", 600, 579]);
 	});
 
-	it("centers outlined labels like a Pixi Text with anchor 0.5", () => {
+	it("centers outlined labels with anchor 0.5", () => {
 		const ctx = createRecordingContext();
 		drawTextBox(
 			asOverlay(ctx),

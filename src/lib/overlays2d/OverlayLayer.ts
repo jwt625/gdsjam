@@ -277,7 +277,7 @@ export class OverlayLayer implements OverlayHost {
 
 	/**
 	 * Call once per rendered frame; refreshes the FPS/memory readout every `fpsUpdateIntervalMs`.
-	 * Without `reportedFps` the layer counts frames itself (PixiRenderer ticker).
+	 * Without `reportedFps` the layer counts frames itself.
 	 */
 	tick(now: number = performance.now(), reportedFps?: number): void {
 		this.frameCount++;

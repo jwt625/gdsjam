@@ -1,6 +1,6 @@
 /**
  * Canvas2D drawing for the viewer overlays. Each function draws in CSS pixel units; the caller sets
- * the device-pixel-ratio transform. The styles reproduce the former Pixi overlays one to one:
+ * the device-pixel-ratio transform. Styles (unchanged since DevLog-001):
  * - grid: 1 px lines, #333333 at alpha 0.3, under the layout
  * - scale bar: white at alpha 0.7, 4 px bar, 2 x 12 px end ticks, 12 px monospace label
  * - measurements: #cccccc (white when highlighted) lines, perpendicular ticks, outlined labels
@@ -54,7 +54,7 @@ const MEASUREMENT_HIGHLIGHT_COLOR = 0xffffff;
 const FPS_COLOR = cssColor(0x00ff00);
 const COORDINATES_COLOR = cssColor(0xcccccc);
 
-/** Pixi measures font ascent/descent on this string ("|ÉqÅ" plus the baseline symbol "M"). */
+/** Font ascent/descent are measured on this string ("|ÉqÅ" plus the baseline symbol "M"). */
 const FONT_METRICS_STRING = "|ÉqÅM";
 
 export interface TextStyle {
@@ -70,7 +70,7 @@ export interface TextBox {
 	ascent: number;
 }
 
-/** Text box size with Pixi semantics: glyph ascent + descent, plus the stroke width. */
+/** Text box size: glyph ascent + descent, plus the stroke width. */
 export function measureTextBox(ctx: OverlayContext, text: string, style: TextStyle): TextBox {
 	const strokeWidth = style.strokeWidth ?? 0;
 	ctx.font = style.font;
@@ -86,7 +86,7 @@ export function measureTextBox(ctx: OverlayContext, text: string, style: TextSty
 
 /**
  * Draw text whose box (as measured by measureTextBox) is anchored at `(x, y)` with the given
- * anchor fractions, like a Pixi Text with `anchor.set(anchorX, anchorY)`.
+ * anchor fractions (0.5, 0.5 centers the box on the point).
  */
 export function drawTextBox(
 	ctx: OverlayContext,
@@ -137,7 +137,7 @@ export function drawUnderlay(
 	ctx.lineWidth = 1;
 	ctx.lineCap = "butt";
 
-	// Vertical lines (one stroke), then horizontal lines (second stroke), as the Pixi grid did.
+	// Vertical lines (one stroke), then horizontal lines (second stroke).
 	ctx.beginPath();
 	for (const x of gridLinePositions(bounds.minX, bounds.maxX, spacing)) {
 		const sx = viewport.x + x * viewport.scale;
