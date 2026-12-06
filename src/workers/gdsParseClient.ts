@@ -16,6 +16,15 @@ export interface ParseGeometryOptions {
 	mode?: "auto" | "worker" | "main";
 }
 
+/** The worker itself could not start or crashed (not a GDS parse error); callers may retry on the main thread. */
+export const WORKER_ERROR = "GDSParseWorkerError";
+
+function workerError(message: string): Error {
+	const error = new Error(`GDS parse worker failed: ${message}`);
+	error.name = WORKER_ERROR;
+	return error;
+}
+
 function abortError(): Error {
 	const error = new Error("GDS parse cancelled");
 	error.name = "AbortError";
@@ -46,10 +55,15 @@ export async function parseGeometry(
 		return readGDSGeometry(buffer, { onProgress, shouldAbort: () => signal?.aborted ?? false });
 	}
 
-	const worker = new Worker(new URL("./gdsParse.worker.ts", import.meta.url), {
-		type: "module",
-		name: "gds-parse",
-	});
+	let worker: Worker;
+	try {
+		worker = new Worker(new URL("./gdsParse.worker.ts", import.meta.url), {
+			type: "module",
+			name: "gds-parse",
+		});
+	} catch (error) {
+		throw workerError(error instanceof Error ? error.message : String(error));
+	}
 	const id = nextRequestId++;
 	return new Promise<LayoutGeometry>((resolve, reject) => {
 		const finish = () => {
@@ -78,7 +92,7 @@ export async function parseGeometry(
 		};
 		worker.onerror = (event) => {
 			finish();
-			reject(new Error(`GDS parse worker failed: ${event.message || "unknown error"}`));
+			reject(workerError(event.message || "unknown error"));
 		};
 		const request: ParseWorkerRequest = { id, buffer };
 		worker.postMessage(request, options.transferInput ? [buffer] : []);

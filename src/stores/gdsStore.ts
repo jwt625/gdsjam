@@ -7,6 +7,7 @@ import {
 	pendingRenderDiagnostics,
 	type RenderDiagnostics,
 } from "../lib/diagnostics/renderDiagnostics";
+import type { LayoutGeometry } from "../lib/geometry/types";
 import {
 	createLayoutSceneIndex,
 	type LayoutSceneIndex,
@@ -16,6 +17,11 @@ import type { BoundingBox, FileStatistics, GDSDocument } from "../types/gds";
 
 export interface GDSState {
 	document: GDSDocument | null;
+	/**
+	 * Typed-array geometry store (DevLog-008 C2) for the same file, when it was parsed through the
+	 * geometry path. Null for DXF and for the `VITE_PARSER=legacy` escape hatch. Read-only.
+	 */
+	geometry: LayoutGeometry | null;
 	/** Hierarchy-preserving index for the original, aggregate document. */
 	sceneIndex: LayoutSceneIndex | null;
 	/** Explicit render scope. Multiple-top documents start in `required`. */
@@ -36,6 +42,7 @@ export interface GDSState {
 
 const initialState: GDSState = {
 	document: null,
+	geometry: null,
 	sceneIndex: null,
 	topCellSelection: { mode: "required" },
 	renderDocument: null,
@@ -64,6 +71,7 @@ function createGDSStore() {
 			document: GDSDocument,
 			fileName: string,
 			statistics: FileStatistics | null = null,
+			geometry: LayoutGeometry | null = null,
 		) => {
 			const sceneIndex = createLayoutSceneIndex(document);
 			const topCellSelection = sceneIndex.initialSelection;
@@ -72,6 +80,7 @@ function createGDSStore() {
 			update((state) => ({
 				...state,
 				document,
+				geometry,
 				sceneIndex,
 				topCellSelection,
 				renderDocument,
