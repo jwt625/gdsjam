@@ -20,6 +20,9 @@ importers:
       dxf-parser:
         specifier: ^1.1.2
         version: 1.1.2
+      earcut:
+        specifier: ^3.2.4
+        version: 3.2.4
       gdsii:
         specifier: ^0.1.0
         version: 0.1.0
@@ -806,8 +809,8 @@ packages:
   dxf-parser@1.1.2:
     resolution: {integrity: sha512-GPTumUvRkounlIazLIyJMmTWt+nlg+ksS0Hdm8jWvejmZKBTz6gvHTam76wRm4PQMma5sgKLThblQyeIJcH79Q==}
 
-  earcut@3.0.2:
-    resolution: {integrity: sha512-X7hshQbLyMJ/3RPhyObLARM2sNxxmRALLKx1+NVFFnQ9gKzmCrxm9+uLIAdBcvc8FNLpctqlQ2V6AE92Ol9UDQ==}
+  earcut@3.2.4:
+    resolution: {integrity: sha512-FHc6yNpnTORB0tM5kmZ03iD2mDuNakDE2lvf4Hw1XkfxtEHIGVi01B/GqUSwx+NcC1WGjidAfpTXzeALtPtfpg==}
 
   emoji-regex@10.6.0:
     resolution: {integrity: sha512-toUI84YS5YmxW219erniWD0CIVOo46xGKColeNQRgOzDorgBi1v4D71/OFzgD9GO2UGKIv1C3Sp8DAn0+j5w7A==}
@@ -2071,7 +2074,7 @@ snapshots:
     dependencies:
       loglevel: 1.9.2
 
-  earcut@3.0.2: {}
+  earcut@3.2.4: {}
 
   emoji-regex@10.6.0: {}
 
@@ -2401,7 +2404,7 @@ snapshots:
       '@types/earcut': 3.0.0
       '@webgpu/types': 0.1.66
       '@xmldom/xmldom': 0.8.11
-      earcut: 3.0.2
+      earcut: 3.2.4
       eventemitter3: 5.0.1
       gifuct-js: 2.1.2
       ismobilejs: 1.1.1

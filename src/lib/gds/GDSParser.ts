@@ -26,6 +26,8 @@ import {
 } from "../layout/AffineTransform";
 import { decodeGDSUnits, toLegacyDocumentUnits } from "../layout/coordinates";
 import { generateUUID } from "../utils/uuid";
+import { isContextCellName } from "./contextCells";
+import { buildFileStatistics } from "./fileStatistics";
 import { pathToPolygon } from "./pathToPolygon";
 
 /**
@@ -395,7 +397,7 @@ function detectFileFormat(fileData: Uint8Array): string {
 /**
  * Validate GDSII file format
  */
-function validateGDSIIFormat(fileData: Uint8Array): void {
+export function validateGDSIIFormat(fileData: Uint8Array): void {
 	if (fileData.length < 4) {
 		throw new Error("File too small to be a valid GDSII file (minimum 4 bytes required).");
 	}
@@ -663,58 +665,7 @@ export async function parseGDSII(
 
 		// Collect statistics
 		onProgress?.(95, "Collecting statistics...");
-		let totalPolygons = 0;
-		let totalInstances = 0;
-		const layerStats = new Map<
-			string,
-			{
-				layer: number;
-				datatype: number;
-				polygonCount: number;
-			}
-		>();
-
-		for (const cell of document.cells.values()) {
-			totalPolygons += cell.polygons.length;
-			totalInstances += cell.instances.length;
-
-			for (const polygon of cell.polygons) {
-				const layerKey = `${polygon.layer}:${polygon.datatype}`;
-				const existing = layerStats.get(layerKey);
-				if (existing) {
-					existing.polygonCount++;
-				} else {
-					layerStats.set(layerKey, {
-						layer: polygon.layer,
-						datatype: polygon.datatype,
-						polygonCount: 1,
-					});
-				}
-			}
-		}
-
-		// Convert layout dimensions to micrometers
-		// Bounding box is in database units, database unit is in meters
-		// So: (database units) * (database meters) / 1e-6 = micrometers
-		const layoutWidth =
-			((document.boundingBox.maxX - document.boundingBox.minX) * document.units.database) / 1e-6;
-		const layoutHeight =
-			((document.boundingBox.maxY - document.boundingBox.minY) * document.units.database) / 1e-6;
-
-		const statistics: FileStatistics = {
-			fileName,
-			fileSizeBytes: fileBuffer.byteLength,
-			parseTimeMs: parseTime,
-			totalCells: document.cells.size,
-			topCellCount: document.topCells.length,
-			topCellNames: document.topCells,
-			totalPolygons,
-			totalInstances,
-			layerStats,
-			boundingBox: document.boundingBox,
-			layoutWidth,
-			layoutHeight,
-		};
+		const statistics = buildFileStatistics(document, fileName, fileBuffer.byteLength, parseTime);
 
 		onProgress?.(100, "Parsing complete!");
 		return { document, statistics };
@@ -1496,14 +1447,17 @@ export async function buildGDSDocument(
 	const referencedCells = new Set<string>();
 	for (const cell of cells.values()) {
 		// Skip context cells when building referenced cells set
-		const isContextCell = cell.name.includes("CONTEXT_INFO") || cell.name.startsWith("$$$");
-		if (!isContextCell) {
+		if (!isContextCellName(cell.name)) {
 			for (const instance of cell.instances) {
 				referencedCells.add(instance.cellRef);
 			}
 		}
 	}
-	const topCells = Array.from(allCellNames).filter((name) => !referencedCells.has(name));
+	const unreferencedCells = Array.from(allCellNames).filter((name) => !referencedCells.has(name));
+	// Context cells are library metadata, never top cells, unless nothing else is unreferenced
+	// (DevLog-008-01 decision, shared with the geometry store's findTopCells).
+	const designTopCells = unreferencedCells.filter((name) => !isContextCellName(name));
+	const topCells = designTopCells.length > 0 ? designTopCells : unreferencedCells;
 
 	if (DEBUG_PARSER) {
 		console.log(`[GDSParser] Total cells: ${cells.size}, Top cells: ${topCells.length}`);
