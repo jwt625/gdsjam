@@ -224,13 +224,15 @@ export function renderPatternPreview(
 }
 
 /**
- * A `size`-independent tile canvas for Canvas2D `createPattern`: set bits in
- * `color`, clear bits transparent. Returns null without a DOM canvas.
+ * A tile canvas for Canvas2D `createPattern`: set bits in `color`, clear bits
+ * transparent; rows shifted down by `rowOffset` (KLayout stipple offset).
+ * Returns null without a DOM canvas.
  */
 export function createPatternTile(
 	pattern: FillPattern,
 	color: string,
 	alpha = 1,
+	rowOffset = 0,
 ): HTMLCanvasElement | OffscreenCanvas | null {
 	let canvas: HTMLCanvasElement | OffscreenCanvas | null = null;
 	if (typeof OffscreenCanvas !== "undefined") {
@@ -248,9 +250,11 @@ export function createPatternTile(
 	if (!canvas || !ctx) return null;
 	ctx.globalAlpha = alpha;
 	ctx.fillStyle = color;
-	for (let y = 0; y < pattern.height; y++) {
+	const h = pattern.height;
+	for (let y = 0; y < h; y++) {
+		const row = (((y - rowOffset) % h) + h) % h;
 		for (let x = 0; x < pattern.width; x++) {
-			if (pattern.bits[y * pattern.width + x]) ctx.fillRect(x, y, 1, 1);
+			if (pattern.bits[row * pattern.width + x]) ctx.fillRect(x, y, 1, 1);
 		}
 	}
 	return canvas;

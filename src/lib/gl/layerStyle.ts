@@ -25,6 +25,13 @@ export interface LayerStyle {
 	transparent?: boolean;
 	/** Frame width in CSS px (0 or missing = 1). */
 	frameWidthPx?: number;
+	/**
+	 * Pattern rows shift down by this many pixels (KLayout "stipple offset",
+	 * on by default there): the layer's depth-first node index in the KLayout
+	 * layer list, group nodes included. Default: the layer's rank in the
+	 * stacking order, bottom first.
+	 */
+	stippleOffset?: number;
 }
 
 export interface ResolvedLayerStyle {
@@ -32,6 +39,7 @@ export interface ResolvedLayerStyle {
 	frameColor: string;
 	pattern: string;
 	frameWidthPx: number;
+	stippleOffset: number;
 	/** The pattern came from the auto cycle. */
 	auto: boolean;
 }
@@ -47,6 +55,10 @@ export interface LayerStyleArrays {
 	frameWidthCss: Float32Array;
 	/** Layer has a fill draw in pattern mode (false for hollow). */
 	patternFill: Uint8Array;
+	/** Pattern row shift per layer id (KLayout stipple offset). */
+	patternOffset: Int32Array;
+	/** Layer ids bottom to top (default order, then `setLayerOrder` keys above it). */
+	drawOrder: Int32Array;
 	/** Bumps on every change (minimap cache key). */
 	version: number;
 }
@@ -86,6 +98,7 @@ export function resolveLayerStyles(
 	styles: ReadonlyMap<string, LayerStyle>,
 	mode: FillMode,
 	version: number,
+	order: readonly string[] | null = null,
 ): LayerStyleArrays {
 	const layers = scene.source.layers;
 	const count = layers.length;
@@ -95,6 +108,12 @@ export function resolveLayerStyles(
 	const frameRGB = new Float32Array(3 * count);
 	const frameWidthCss = new Float32Array(count);
 	const patternFill = new Uint8Array(count);
+	const patternOffset = new Int32Array(count);
+	const drawOrder = layerDrawOrder(scene, keys, order);
+	const rank = new Int32Array(count);
+	drawOrder.forEach((layerId, r) => {
+		rank[layerId] = r;
+	});
 	const patterns: string[] = [];
 	for (let l = 0; l < count; l++) {
 		const key = keys[l] as string;
@@ -113,8 +132,48 @@ export function resolveLayerStyles(
 		const pattern = explicit?.id ?? (auto.get(key) as string);
 		patterns.push(pattern);
 		patternFill[l] = pattern === HOLLOW_PATTERN_ID ? 0 : 1;
+		const offset = style?.stippleOffset;
+		patternOffset[l] =
+			offset !== undefined && Number.isFinite(offset) ? Math.trunc(offset) : (rank[l] as number);
 	}
-	return { mode, fillRGB, frameRGB, patterns, frameWidthCss, patternFill, version };
+	return {
+		mode,
+		fillRGB,
+		frameRGB,
+		patterns,
+		frameWidthCss,
+		patternFill,
+		patternOffset,
+		drawOrder,
+		version,
+	};
+}
+
+/**
+ * Bottom-to-top layer ids. `order` lists keys bottom first, as in a KLayout
+ * layer list (later entries are drawn on top; verified with the klayout
+ * module, 2026-12-05). Listed layers are drawn above unlisted ones, which keep
+ * the scene's default order.
+ */
+export function layerDrawOrder(
+	scene: PreparedScene,
+	keys: readonly string[],
+	order: readonly string[] | null,
+): Int32Array {
+	if (!order || order.length === 0) return scene.layerDrawOrder;
+	const idByKey = new Map(keys.map((key, id) => [key, id]));
+	const listed: number[] = [];
+	const seen = new Set<number>();
+	for (const key of order) {
+		const id = idByKey.get(key);
+		if (id === undefined || seen.has(id)) continue;
+		seen.add(id);
+		listed.push(id);
+	}
+	const out: number[] = [];
+	for (const id of scene.layerDrawOrder) if (!seen.has(id)) out.push(id);
+	out.push(...listed);
+	return Int32Array.from(out);
 }
 
 /** Public per-key view of resolved styles. */
@@ -132,6 +191,7 @@ export function resolvedStyleMap(
 			frameColor: rgbToHex(arrays.frameRGB, 3 * l),
 			pattern: arrays.patterns[l] as string,
 			frameWidthPx: arrays.frameWidthCss[l] as number,
+			stippleOffset: arrays.patternOffset[l] as number,
 			auto: !(explicit && getPattern(explicit)),
 		});
 	});

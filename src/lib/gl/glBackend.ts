@@ -56,7 +56,7 @@ export interface DrawStyle {
 	 * (DevLog-008-08). Needs `layerStyles`.
 	 */
 	pattern?: boolean;
-	/** Alpha of set pattern bits in pattern mode. */
+	/** Alpha of set pattern bits in pattern mode (default 1: opaque, as KLayout). */
 	patternAlpha?: number;
 	/** Per-layer fill/frame colors, patterns and frame widths; null = scene layer colors. */
 	layerStyles?: LayerStyleArrays | null;
@@ -138,7 +138,7 @@ export const DEFAULT_STYLE: DrawStyle = {
 	background: [0x1a / 255, 0x1a / 255, 0x1a / 255],
 	backgroundAlpha: 1,
 	pattern: false,
-	patternAlpha: 0.9,
+	patternAlpha: 1,
 	layerStyles: null,
 };
 
@@ -327,6 +327,7 @@ export class GLBackend {
 		program: WebGLProgram,
 		patternId: string,
 		target: DrawTarget,
+		offset: number,
 	): boolean {
 		const slot = this.patternSlots.get(patternId);
 		if (!slot) return false;
@@ -334,6 +335,7 @@ export class GLBackend {
 		gl.uniform1i(this.uniform(program, "u_patterns"), 1);
 		gl.uniform1i(this.uniform(program, "u_patternLayer"), slot.layer);
 		gl.uniform2i(this.uniform(program, "u_patternSize"), slot.width, slot.height);
+		gl.uniform1i(this.uniform(program, "u_patternOffset"), offset);
 		gl.uniform1f(this.uniform(program, "u_dpr"), target.dpr);
 		gl.uniform1f(this.uniform(program, "u_viewHeight"), target.height);
 		return true;
@@ -709,15 +711,17 @@ export class GLBackend {
 		const patternMode =
 			style.fill && style.pattern === true && override === null && styles !== null;
 		if (patternMode) this.ensurePatternTexture();
-		const patternAlpha = style.patternAlpha ?? 0.9;
+		const patternAlpha = style.patternAlpha ?? 1;
 
-		for (let k = 0; k < scene.layerDrawOrder.length; k++) {
-			const layerId = scene.layerDrawOrder[k] as number;
+		const drawOrder = style.layerStyles?.drawOrder ?? scene.layerDrawOrder;
+		for (let k = 0; k < drawOrder.length; k++) {
+			const layerId = drawOrder[k] as number;
 			if (((visible[layerId >>> 5] as number) & (1 << (layerId & 31))) === 0) continue;
 			const bucket = this.layerBuckets[layerId] as number[];
 			const color = override ?? fillRGB;
 			const colorOffset = override ? 0 : 3 * layerId;
-			// Pattern mode: solid I0 uses the solid program, hollow skips the fill.
+			// Pattern mode: solid I0 uses the solid program (at the pattern alpha, opaque
+			// as in KLayout), hollow skips the fill.
 			let fillPatternId: string | null = null;
 			let drawFill = style.fill;
 			if (patternMode && styles) {
@@ -728,12 +732,17 @@ export class GLBackend {
 			if (bucket.length > 0 && drawFill) {
 				const program = fillPatternId ? this.programs.patternFill : fillProgram;
 				this.setCommonUniforms(program, camera, target);
-				this.setColor(program, color, colorOffset, fillPatternId ? patternAlpha : style.fillAlpha);
+				this.setColor(program, color, colorOffset, patternMode ? patternAlpha : style.fillAlpha);
 				if (fillPatternId) {
 					gl.activeTexture(gl.TEXTURE1);
 					gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.patternTexture);
 					gl.activeTexture(gl.TEXTURE0);
-					this.setPatternUniforms(program, fillPatternId, target);
+					this.setPatternUniforms(
+						program,
+						fillPatternId,
+						target,
+						styles?.patternOffset[layerId] ?? 0,
+					);
 				}
 				for (let i = 0; i < bucket.length; i += 2) {
 					const run = bucket[i] as number;
@@ -792,17 +801,17 @@ export class GLBackend {
 				if (!patternMode || drawFill) {
 					const program = fillPatternId ? this.programs.patternProxy : proxyProgram;
 					this.setCommonUniforms(program, camera, target);
-					this.setColor(
-						program,
-						color,
-						colorOffset,
-						fillPatternId ? patternAlpha : style.proxyAlpha,
-					);
+					this.setColor(program, color, colorOffset, patternMode ? patternAlpha : style.proxyAlpha);
 					if (fillPatternId) {
 						gl.activeTexture(gl.TEXTURE1);
 						gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.patternTexture);
 						gl.activeTexture(gl.TEXTURE0);
-						this.setPatternUniforms(program, fillPatternId, target);
+						this.setPatternUniforms(
+							program,
+							fillPatternId,
+							target,
+							styles?.patternOffset[layerId] ?? 0,
+						);
 					}
 					gl.bindVertexArray(this.proxyVao);
 					gl.bindBuffer(gl.ARRAY_BUFFER, this.proxyBuffer);

@@ -49,16 +49,21 @@ function coverageMask(pixels: number[]): Uint8Array {
 	return mask;
 }
 
-/** Mismatches between the mask and the pattern tiled from the target's top-left. */
+/**
+ * Mismatches between the mask and the pattern tiled from the target's top-left,
+ * rows shifted down by the layer's stipple offset.
+ */
 function tileMismatches(
 	mask: Uint8Array,
 	pattern: { width: number; height: number; bits: number[] },
+	offset = 0,
 ): number {
 	let mismatches = 0;
+	const h = pattern.height;
 	for (let y = 0; y < SIZE; y++) {
+		const row = (((y - offset) % h) + h) % h;
 		for (let x = 0; x < SIZE; x++) {
-			const expected =
-				pattern.bits[(y % pattern.height) * pattern.width + (x % pattern.width)] ?? 0;
+			const expected = pattern.bits[row * pattern.width + (x % pattern.width)] ?? 0;
 			if ((mask[y * SIZE + x] as number) !== expected) mismatches++;
 		}
 	}
@@ -94,14 +99,19 @@ test.describe("Fill patterns", () => {
 		await page.screenshot({ path: `${dir}/layers-8-pattern.png` });
 		const styles = (await page.evaluate(() =>
 			window.__GL_HARNESS__?.effectiveLayerStyles(),
-		)) as Record<string, { pattern: string; fillColor: string; auto: boolean }>;
+		)) as Record<
+			string,
+			{ pattern: string; fillColor: string; auto: boolean; stippleOffset: number }
+		>;
 		const patterns = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => styles[`${n}:0`]?.pattern);
 		expect(new Set(patterns).size).toBe(8);
 		expect(patterns.every((p) => p && p !== "I0" && p !== "I1")).toBe(true);
 		const report: string[] = [];
 		for (let n = 1; n <= 8; n++) {
 			const key = `${n}:0`;
-			const style = styles[key] as { pattern: string; fillColor: string };
+			const style = styles[key] as { pattern: string; fillColor: string; stippleOffset: number };
+			// Default stipple offset: the layer's stacking rank (layers 1..8 -> 0..7).
+			expect(style.stippleOffset).toBe(n - 1);
 			const bits = (await page.evaluate(
 				(id) => window.__GL_HARNESS__?.patternBits(id),
 				style.pattern,
@@ -110,15 +120,15 @@ test.describe("Fill patterns", () => {
 			const mask = coverageMask(pixels);
 			const coverage = mask.reduce((a, b) => a + b, 0) / mask.length;
 			const density = bits.bits.reduce((a, b) => a + b, 0) / bits.bits.length;
-			const mismatches = tileMismatches(mask, bits);
+			const mismatches = tileMismatches(mask, bits, style.stippleOffset);
 			report.push(
 				`${key} ${style.pattern} coverage ${coverage.toFixed(4)} density ${density.toFixed(4)} mismatches ${mismatches}`,
 			);
 			expect(mismatches).toBe(0);
 			expect(Math.abs(coverage - density)).toBeLessThan(0.02);
-			// Set bits: fill color at the pattern alpha (0.9).
+			// Set bits: fill color at the pattern alpha (1, opaque as in KLayout).
 			const first = mask.indexOf(1);
-			expectColor(pixels, first, blended(hexToRGB(style.fillColor), 0.9));
+			expectColor(pixels, first, blended(hexToRGB(style.fillColor), 1));
 			// Solid mode: uniform fill color at alpha 0.7, as before patterns existed.
 			const solid = await readback(page, squareInterior(n), "solid");
 			const expected = blended(hexToRGB(style.fillColor), 0.7);
@@ -143,7 +153,13 @@ test.describe("Fill patterns", () => {
 			const h = window.__GL_HARNESS__;
 			h?.registerCustomPattern("C0", r);
 			h?.setLayerStyles({
-				"1:0": { pattern: "C0", fillColor: "#ff4040", frameColor: "#40ff40", frameWidthPx: 3 },
+				"1:0": {
+					pattern: "C0",
+					fillColor: "#ff4040",
+					frameColor: "#40ff40",
+					frameWidthPx: 3,
+					stippleOffset: 7,
+				},
 				"2:0": { pattern: "I1", fillColor: "#4080ff" },
 				"3:0": { pattern: "I0", fillColor: "#ffffff" },
 			});
@@ -159,13 +175,14 @@ test.describe("Fill patterns", () => {
 		expect(c0.width).toBe(5);
 		expect(c0.height).toBe(3);
 		const p1 = await readback(page, squareInterior(1), "pattern");
-		expect(tileMismatches(coverageMask(p1), c0)).toBe(0);
+		expect(tileMismatches(coverageMask(p1), c0, 7)).toBe(0);
+		expect(tileMismatches(coverageMask(p1), c0, 0)).toBeGreaterThan(0);
 		// Hollow: nothing inside.
 		const p2 = await readback(page, squareInterior(2), "pattern");
 		expect(coverageMask(p2).reduce((a, b) => a + b, 0)).toBe(0);
-		// I0 in pattern mode is a solid fill at the solid alpha.
+		// I0 in pattern mode is an opaque solid fill (as in KLayout).
 		const p3 = await readback(page, squareInterior(3), "pattern");
-		expectColor(p3, 100, blended([255, 255, 255], 0.7));
+		expectColor(p3, 100, blended([255, 255, 255], 1));
 		// Frame of layer 1: a crop across the left edge (x = 0) shows the frame color.
 		const edge = await page.evaluate(
 			({ size }) =>

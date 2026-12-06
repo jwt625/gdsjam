@@ -35,7 +35,7 @@ export interface MinimapSourceOptions {
 	proxyPx?: number;
 	maxFrameItems?: number;
 	fillAlpha?: number;
-	/** Alpha of set pattern bits in pattern mode (default 0.9, as the main view). */
+	/** Alpha of set pattern bits in pattern mode (default 1, as the main view and KLayout). */
 	patternAlpha?: number;
 	/**
 	 * Resolved layer styles and fill mode (WebGLRenderer.getLayerStyleArrays).
@@ -66,16 +66,18 @@ export function createMinimapSource(
 		ctx: CanvasRenderingContext2D,
 		id: string,
 		color: string,
+		rowOffset: number,
 	): CanvasPattern | null => {
 		if (patternCacheVersion !== patternRegistryVersion()) {
 			patternCache.clear();
 			patternCacheVersion = patternRegistryVersion();
 		}
-		const key = `${id}|${color}`;
+		const pattern = getPattern(id);
+		const shift = pattern ? ((rowOffset % pattern.height) + pattern.height) % pattern.height : 0;
+		const key = `${id}|${color}|${shift}`;
 		let entry = patternCache.get(key);
 		if (entry === undefined) {
-			const pattern = getPattern(id);
-			const tile = pattern ? createPatternTile(pattern, color) : null;
+			const tile = pattern ? createPatternTile(pattern, color, 1, shift) : null;
 			entry = tile ? ctx.createPattern(tile, "repeat") : null;
 			patternCache.set(key, entry);
 		}
@@ -116,8 +118,9 @@ export function createMinimapSource(
 			const patternMode = style?.mode === "pattern";
 			ctx.save();
 			ctx.globalAlpha = alpha;
-			for (let k = 0; k < scene.layerDrawOrder.length; k++) {
-				const layerId = scene.layerDrawOrder[k] as number;
+			const drawOrder = style?.drawOrder ?? scene.layerDrawOrder;
+			for (let k = 0; k < drawOrder.length; k++) {
+				const layerId = drawOrder[k] as number;
 				if (((visible[layerId >>> 5] as number) & (1 << (layerId & 31))) === 0) continue;
 				const fillColor = style
 					? rgbToHex(style.fillRGB, 3 * layerId)
@@ -130,12 +133,18 @@ export function createMinimapSource(
 				if (patternMode && style) {
 					const id = style.patterns[layerId] as string;
 					fillLayer = style.patternFill[layerId] === 1;
-					if (id !== SOLID_PATTERN_ID) layerPattern = canvasPattern(ctx, id, fillColor);
+					if (id !== SOLID_PATTERN_ID)
+						layerPattern = canvasPattern(
+							ctx,
+							id,
+							fillColor,
+							style.patternOffset[layerId] as number,
+						);
 					frameColor = rgbToHex(style.frameRGB, 3 * layerId);
 					ctx.lineWidth = 1;
 					ctx.strokeStyle = frameColor;
 				}
-				const layerAlpha = layerPattern ? (options.patternAlpha ?? 0.9) : alpha;
+				const layerAlpha = patternMode ? (options.patternAlpha ?? 1) : alpha;
 				for (let run = 0; run < frame.runCount; run++) {
 					const cellId = frame.cellRuns[3 * run] as number;
 					// cellId is a draw-unit id; a unit holds at most one batch per layer.

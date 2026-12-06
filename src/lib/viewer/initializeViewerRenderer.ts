@@ -56,6 +56,7 @@ type WebGLOnlyMethods =
 	| "getFrameTelemetry"
 	// Layer styles and fill patterns (DevLog-008-08).
 	| "setLayerStyles"
+	| "setLayerOrder"
 	| "getLayerStyles"
 	| "getEffectiveLayerStyles"
 	| "getLayerStyleArrays"

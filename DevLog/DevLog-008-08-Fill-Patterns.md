@@ -108,19 +108,35 @@ export function subscribePatterns(listener: () => void): () => void;
 
 Without a properties file, `pattern` mode assigns `autoPatternFor(rank)` by the layer's numeric `(layer, datatype)` rank in the loaded layout. The cycle alternates hatch direction and density, then dots, cross-hatch, grid and 22.5/67.5 degree lines (table below).
 
+Auto cycle (`AUTO_PATTERN_CYCLE`, 18 entries, repeats):
+
+| Rank mod 18 | Id | Name | Rank mod 18 | Id | Name |
+|---|---|---|---|---|---|
+| 0 | I5 | lightly left-hatched | 9 | I11 | strongly right-hatched sparse |
+| 1 | I9 | lightly right-hatched | 10 | I45 | grid sparse |
+| 2 | I3 | coarsely dotted | 11 | I23 | 22.5 degree down |
+| 3 | I4 | left-hatched | 12 | I26 | 67.5 degree up |
+| 4 | I8 | right-hatched | 13 | I33 | vertical |
+| 5 | I13 | lightly cross-hatched | 14 | I38 | horizontal |
+| 6 | I24 | 22.5 degree up | 15 | I12 | cross-hatched |
+| 7 | I25 | 67.5 degree down | 16 | I17 | hollow bubbles |
+| 8 | I7 | strongly left-hatched sparse | 17 | I2 | dotted |
+
+Neighbours (including 17 -> 0) always differ in direction or kind (unit-tested by name family).
+
 ## TODO
 
 - [x] Read C5, DevLog-008-02, DevLog-008-03, the backend and the minimap source
 - [x] License check (orchestrator update): KLayout is GPL-2.0-or-later, gdsjam GPL-3.0-only; use KLayout bitmaps
 - [x] Extract built-in bitmaps and names into `klayoutDitherPatterns.ts`
 - [x] Renderer style API in this DevLog, pushed
-- [ ] `patterns.ts` registry, custom rows, auto cycle, preview
-- [ ] GL: pattern array texture, pattern fill program, frame pass, proxy pattern + frame
-- [ ] `WebGLRenderer`: `setLayerStyles`, `setFillMode`, three-mode `toggleFill`, style subscription
-- [ ] Minimap patterns
-- [ ] Help text for the `O` key
-- [ ] Vitest: registry, custom rows, auto cycle
-- [ ] Playwright: pattern screenshots (Infinera, synthetic multi-layer), periodic coverage check, solid unchanged
+- [x] `patterns.ts` registry, custom rows, auto cycle, preview
+- [x] GL: pattern array texture, pattern fill program, frame pass, proxy pattern + frame
+- [x] `WebGLRenderer`: `setLayerStyles`, `setFillMode`, three-mode `toggleFill`, style subscription
+- [x] Minimap patterns
+- [x] Help text for the `O` key
+- [x] Vitest: registry, custom rows, auto cycle
+- [x] Playwright: pattern screenshots (Infinera, synthetic multi-layer), periodic coverage check, solid unchanged
 - [ ] GPU cost, pattern vs solid, Infinera and sg13g2 at DPR 2
 - [ ] Gate: vitest, check, biome, build, Playwright both modes, gl config
 - [ ] Handoff
@@ -130,7 +146,7 @@ Without a properties file, `pattern` mode assigns `autoPatternFor(rank)` by the 
 - 2026-12-05 21:26 PST: worktree set up (`pnpm install`, cache symlink). Read C5 and the W2/W3 DevLogs.
 - 2026-12-05 21:29 PST: orchestrator update: gdsjam is now GPL-3.0-only (`7a0c717`, merged). KLayout license checked: the installed wheel's metadata says `GPL-3.0-or-later`; the header of `layDitherPattern.cc` in KLayout's public repository says GPL version 2 or (at your option) any later version. Both are compatible with GPL-3.0-only, so the built-in bitmaps are KLayout's own, kept in one data file with a source header.
 - 2026-12-05 21:31 PST: extracted 47 built-ins with the klayout module (`LayoutView.get_stipple(0..46)`; index 47 and above return the 1 x 1 placeholder). Names from `layDitherPattern.cc`. Orientation verified against a KLayout-rendered PNG (I4, I23, I19).
-- 2026-12-05 21:33 PST: DevLog with the renderer style API pushed (`d343c92`). Note: the repo's pre-commit hook runs lint-staged, which makes and drops its own `git stash` backup. The user's `stash@{0}` was verified intact afterwards; from here on commits use `--no-verify` after running biome by hand, so no stash is touched.
+- 2026-12-05 21:31 PST: DevLog with the renderer style API pushed (`d343c92`). Note: the repo's pre-commit hook runs lint-staged, which makes and drops its own `git stash` backup. The user's `stash@{0}` was verified intact afterwards; from here on commits use `--no-verify` after running biome by hand, so no stash is touched.
 - 2026-12-05 21:37 PST: registry, GL pattern programs, frame pass, proxy frames, style API, minimap patterns, harness hooks and `layers-8` fixture. First pattern spec run: 5/5 (`w9-patterns-20261205T213739`): every auto layer tiles its bitmap with 0 mismatching pixels; solid pixels match the 0.7-alpha blend.
 - 2026-12-05 21:39 PST: vitest for the registry (11) and styles/minimap/renderer API (5) pass. User-visible `O` key text updated in the help modal, the footer and the mobile menu.
 

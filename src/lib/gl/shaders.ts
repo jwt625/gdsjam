@@ -100,6 +100,7 @@ void main() {
  * top-left of the view. Clear bits are discarded. Patterns live in an R8
  * array texture, one 32 x 32 layer per pattern; `u_patternSize` is the
  * pattern's own width and height, so any size up to 32 tiles exactly.
+ * `u_patternOffset` shifts rows down per layer (KLayout's stipple offset).
  */
 export const PATTERN_FS = /* glsl */ `#version 300 es
 precision mediump float;
@@ -108,6 +109,7 @@ precision mediump sampler2DArray;
 uniform sampler2DArray u_patterns;
 uniform int u_patternLayer;
 uniform ivec2 u_patternSize;
+uniform int u_patternOffset;
 uniform float u_dpr;
 uniform float u_viewHeight;
 uniform vec4 u_color;
@@ -115,7 +117,8 @@ out vec4 outColor;
 void main() {
 	vec2 css = floor(vec2(gl_FragCoord.x, u_viewHeight - gl_FragCoord.y) / u_dpr);
 	ivec2 p = ivec2(max(css, vec2(0.0)));
-	ivec2 t = ivec2(p.x % u_patternSize.x, p.y % u_patternSize.y);
+	int row = (p.y - u_patternOffset) % u_patternSize.y;
+	ivec2 t = ivec2(p.x % u_patternSize.x, row < 0 ? row + u_patternSize.y : row);
 	if (texelFetch(u_patterns, ivec3(t, u_patternLayer), 0).r < 0.5) discard;
 	outColor = u_color;
 }

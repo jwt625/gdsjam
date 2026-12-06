@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { colorToRGB, resolveLayerStyles, rgbToHex } from "../../src/lib/gl/layerStyle";
+import {
+	colorToRGB,
+	layerDrawOrder,
+	resolveLayerStyles,
+	rgbToHex,
+} from "../../src/lib/gl/layerStyle";
 import { createMinimapSource } from "../../src/lib/gl/minimapSource";
 import { prepareScene } from "../../src/lib/gl/prepareScene";
 import { multiLayerScene } from "../../src/lib/gl/syntheticScenes";
@@ -51,6 +56,44 @@ describe("layer style resolution", () => {
 		expect(r.patternFill[id("2:0")]).toBe(0);
 		// An unknown pattern id falls back to the auto pattern.
 		expect(r.patterns[id("3:0")]).toBe(autoPatternFor(2));
+	});
+});
+
+describe("stacking order and stipple offset", () => {
+	it("listed keys draw above unlisted ones, later entries on top (KLayout list order)", () => {
+		const scene = prepareScene(multiLayerScene());
+		const keyOf = (id: number) => {
+			const l = scene.source.layers[id] as { layer: number; datatype: number };
+			return `${l.layer}:${l.datatype}`;
+		};
+		const keys = scene.source.layers.map((_, id) => keyOf(id));
+		expect(Array.from(layerDrawOrder(scene, keys, null)).map(keyOf)).toEqual([
+			"1:0",
+			"2:0",
+			"3:0",
+			"4:0",
+			"5:0",
+			"6:0",
+			"7:0",
+			"8:0",
+		]);
+		const order = Array.from(layerDrawOrder(scene, keys, ["8:0", "2:0", "9:9", "2:0"])).map(keyOf);
+		expect(order).toEqual(["1:0", "3:0", "4:0", "5:0", "6:0", "7:0", "8:0", "2:0"]);
+	});
+
+	it("stipple offset defaults to the stacking rank; an explicit value wins", () => {
+		const scene = prepareScene(multiLayerScene());
+		const id = (key: string) =>
+			scene.source.layers.findIndex((l) => `${l.layer}:${l.datatype}` === key);
+		const r = resolveLayerStyles(scene, new Map([["3:0", { stippleOffset: 11 }]]), "pattern", 1, [
+			"2:0",
+			"1:0",
+		]);
+		// Bottom to top: 3..8 (default), then 2:0, then 1:0 on top.
+		expect(r.patternOffset[id("4:0")]).toBe(1);
+		expect(r.patternOffset[id("2:0")]).toBe(6);
+		expect(r.patternOffset[id("1:0")]).toBe(7);
+		expect(r.patternOffset[id("3:0")]).toBe(11);
 	});
 });
 

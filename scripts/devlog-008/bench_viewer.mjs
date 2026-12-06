@@ -10,7 +10,10 @@
  * Usage:
  *   node scripts/devlog-008/bench_viewer.mjs --label pixi-baseline [--repeats 3] [--port 48101]
  *     [--layouts infinera,sg13g2,...] [--run-id <id>] [--env KEY=VALUE ...] [--skip-build]
- *     [--gpu hardware|swiftshader]
+ *     [--gpu hardware|swiftshader] [--fill-mode solid|pattern|outline]
+ *
+ * --fill-mode (WebGL2, DevLog-008-08): presses the O key (cycle solid -> pattern -> outline)
+ * right after the layout loads, so every measurement after the first frame runs in that mode.
  *
  * Inputs: cached layouts in artifacts/devlog-008/cache/ (see LAYOUTS below).
  * Outputs (artifacts/devlog-008/<run-id>/): samples-<label>-<ts>.jsonl, summary-<label>-<ts>.json,
@@ -65,6 +68,7 @@ function args() {
 		runId: get("--run-id", `${timestamp.slice(0, 8)}-bench`),
 		skipBuild: argv.includes("--skip-build"),
 		gpu: get("--gpu", "hardware"),
+		fillMode: get("--fill-mode", "solid"),
 		env,
 		timestamp,
 	};
@@ -138,7 +142,7 @@ function loadLayoutBytes(id) {
 }
 
 /** One full measurement of one layout in a fresh browser context. */
-async function measure(browser, baseURL, id, takeScreenshot, outDir, label) {
+async function measure(browser, baseURL, id, takeScreenshot, outDir, label, fillMode = "solid") {
 	const { bytes, fileName } = loadLayoutBytes(id);
 	const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: DPR });
 	const page = await context.newPage();
@@ -155,6 +159,8 @@ async function measure(browser, baseURL, id, takeScreenshot, outDir, label) {
 	await page.waitForFunction(() => window.__GDSJAM_TEST__?.version === 1, null, {
 		timeout: 60_000,
 	});
+	const fillPresses = { solid: 0, pattern: 1, outline: 2 }[fillMode];
+	if (fillPresses === undefined) throw new Error(`Unknown --fill-mode ${fillMode}`);
 
 	const cdp = await context.newCDPSession(page);
 	await cdp.send("HeapProfiler.enable");
@@ -202,6 +208,15 @@ async function measure(browser, baseURL, id, takeScreenshot, outDir, label) {
 		},
 		{ fileName, timeoutMs: RENDER_TIMEOUT_MS },
 	);
+	// The viewer's key handler exists once a layout is shown: switch the fill mode after load
+	// (the first-frame time above is therefore always the solid mode).
+	for (let i = 0; i < fillPresses; i++) await page.keyboard.press("o");
+	if (fillPresses > 0) {
+		await page.evaluate(
+			(timeoutMs) => window.__GDSJAM_TEST__.waitForRenderIdle({ timeoutMs }),
+			RENDER_TIMEOUT_MS,
+		);
+	}
 	const bannerVisible = await page.getByTestId("render-diagnostics-warning").isVisible();
 	const loadViewport = await page.evaluate(() => window.__GDSJAM_TEST__.getWorldViewport());
 	let screenshot = null;
@@ -487,7 +502,15 @@ async function main() {
 		for (const id of opts.layouts) {
 			for (let r = 0; r < opts.repeats; r++) {
 				const started = Date.now();
-				const sample = await measure(browser, baseURL, id, r === 0, outDir, opts.label);
+				const sample = await measure(
+					browser,
+					baseURL,
+					id,
+					r === 0,
+					outDir,
+					opts.label,
+					opts.fillMode,
+				);
 				sample.repeat = r;
 				sample.label = opts.label;
 				samples.push(sample);
@@ -515,6 +538,7 @@ async function main() {
 			deviceScaleFactor: DPR,
 			repeats: opts.repeats,
 			gpu: opts.gpu,
+			fillMode: opts.fillMode,
 			zoomFrames: ZOOM_FRAMES,
 			panFrames: PAN_FRAMES,
 			settleMs: SETTLE_MS,

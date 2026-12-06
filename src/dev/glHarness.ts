@@ -394,6 +394,7 @@ const api = {
 	setFillMode: (mode: FillMode) => renderer.setFillMode(mode),
 	getFillMode: () => renderer.getFillMode(),
 	setLayerStyles: (styles: Record<string, LayerStyle>) => renderer.setLayerStyles(styles),
+	setLayerOrder: (keys: string[] | null) => renderer.setLayerOrder(keys),
 	effectiveLayerStyles: () => Object.fromEntries(renderer.getEffectiveLayerStyles()),
 	patternBits: (id: string) => {
 		const pattern = getPattern(id);

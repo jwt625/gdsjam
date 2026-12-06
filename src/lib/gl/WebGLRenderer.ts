@@ -169,6 +169,7 @@ export class WebGLRenderer {
 	private gridVisible = true;
 	private fillMode: FillMode = "solid";
 	private layerStyles = new Map<string, LayerStyle>();
+	private layerOrder: string[] | null = null;
 	private styleArrays: LayerStyleArrays | null = null;
 	private styleArraysScene: PreparedScene | null = null;
 	private styleVersion = 0;
@@ -547,6 +548,17 @@ export class WebGLRenderer {
 		this.styleChanged();
 	}
 
+	/**
+	 * Stacking order, keys bottom first: pass a KLayout layer list in file order
+	 * (later entries are drawn on top). Listed layers draw above unlisted ones;
+	 * null resets to the default (ascending layer, datatype; higher on top).
+	 * Applies in every fill mode, to the minimap and to pick priority.
+	 */
+	setLayerOrder(keysBottomFirst: readonly string[] | null): void {
+		this.layerOrder = keysBottomFirst ? [...keysBottomFirst] : null;
+		this.styleChanged();
+	}
+
 	getLayerStyles(): Map<string, LayerStyle> {
 		return new Map([...this.layerStyles].map(([key, style]) => [key, { ...style }]));
 	}
@@ -568,6 +580,7 @@ export class WebGLRenderer {
 				this.layerStyles,
 				this.fillMode,
 				this.styleVersion,
+				this.layerOrder,
 			);
 			this.styleArraysScene = scene;
 		}
@@ -909,7 +922,7 @@ export class WebGLRenderer {
 		if (!scene) return [];
 		const world = this.screenToWorld(screenX, screenY);
 		const layerRank = new Int32Array(scene.layerCount);
-		scene.layerDrawOrder.forEach((layerId, rank) => {
+		(this.getLayerStyleArrays()?.drawOrder ?? scene.layerDrawOrder).forEach((layerId, rank) => {
 			layerRank[layerId] = rank;
 		});
 		return pickAll(
