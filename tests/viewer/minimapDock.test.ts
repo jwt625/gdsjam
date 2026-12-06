@@ -31,6 +31,7 @@ describe("parseMinimapState", () => {
 			size: null,
 			collapsed: false,
 			docked: false,
+			minimized: false,
 		});
 	});
 
@@ -47,6 +48,37 @@ describe("parseMinimapState", () => {
 			size: { width: 270, height: 202.5 },
 			collapsed: true,
 			docked: false,
+			minimized: false,
+		});
+	});
+
+	it("migrates a docked, collapsed minimap saved before the rail to minimized", () => {
+		const s = parseMinimapState(
+			JSON.stringify({
+				position: { x: 10, y: 20 },
+				size: { width: 200, height: 150 },
+				collapsed: true,
+				docked: true,
+			}),
+		);
+		expect(s.minimized).toBe(true);
+		expect(s.collapsed).toBe(false);
+		expect(s.docked).toBe(true);
+	});
+
+	it("keeps a saved minimized flag and the floating collapse apart", () => {
+		const both = parseMinimapState(
+			JSON.stringify({ collapsed: true, docked: true, minimized: false }),
+		);
+		expect(both).toMatchObject({ collapsed: true, docked: true, minimized: false });
+		const floating = parseMinimapState(
+			JSON.stringify({ collapsed: false, docked: false, minimized: true }),
+		);
+		expect(floating).toMatchObject({ collapsed: false, docked: false, minimized: true });
+		// An undocked, collapsed minimap saved before the rail stays collapsed.
+		expect(parseMinimapState(JSON.stringify({ collapsed: true, docked: false }))).toMatchObject({
+			collapsed: true,
+			minimized: false,
 		});
 	});
 
@@ -71,7 +103,14 @@ describe("parseMinimapState", () => {
 				docked: "yes",
 			}),
 		);
-		expect(s).toEqual({ position: { x: -1, y: -1 }, size: null, collapsed: false, docked: false });
+		expect(s).toEqual({
+			position: { x: -1, y: -1 },
+			size: null,
+			collapsed: false,
+			docked: false,
+			minimized: false,
+		});
+		expect(parseMinimapState(JSON.stringify({ minimized: "yes" })).minimized).toBe(false);
 		expect(parseMinimapState("{not json")).toEqual(parseMinimapState(null));
 		expect(parseMinimapState("null")).toEqual(parseMinimapState(null));
 	});
