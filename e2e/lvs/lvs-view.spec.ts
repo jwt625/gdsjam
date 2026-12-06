@@ -308,9 +308,6 @@ test("Infinera example: LVS tab, split view, tree to layout and layout to tree",
 /** Loads the Infinera example and opens the docked LVS view. */
 async function openInfineraLvs(page: Page, matchedText: string): Promise<void> {
 	await page.waitForFunction(() => window.__GDSJAM_TEST__?.version === 1);
-	rendererKind = await page.evaluate(() =>
-		(window.__GDSJAM_TEST__ as GDSJamTestApi).getRendererKind(),
-	);
 	await page.getByTestId("side-panel-example-infinera-pic").click();
 	await page.evaluate(async () => {
 		await (window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 200_000 });
