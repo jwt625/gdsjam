@@ -98,7 +98,15 @@ function keepAnchor() {
 }
 
 $effect(() => {
-	if (!visible) return;
+	if (!visible) {
+		// Hidden at its unsaved default spot: forget it, so the next show finds a slot in the layout
+		// of that moment (the viewer may have moved, e.g. beside the LVS pane; DevLog-008-20).
+		if (anchorRight !== null) {
+			anchorRight = null;
+			panelPosition = { x: -1, y: -1 };
+		}
+		return;
+	}
 	initDefaultPosition();
 	const el = panelElement;
 	if (!el || typeof ResizeObserver === "undefined") return;

@@ -199,6 +199,9 @@ function saveState() {
 const PANEL_WIDTH = 320;
 let panelElement: HTMLDivElement | null = $state(null);
 
+/** At the default spot placed on show, not dragged since. */
+let atDefault = false;
+
 /**
  * No saved position: placed when first shown, below the FPS readout in the rightmost free slot
  * along the viewer top (DevLog-008-18). The panel is positioned in the viewer container, so the
@@ -215,10 +218,17 @@ function initDefaultPosition() {
 		x: Math.round(x - (container?.left ?? 0)),
 		y: Math.round(y - (container?.top ?? 0)),
 	};
+	atDefault = true;
 }
 
 $effect(() => {
 	if (visible) initDefaultPosition();
+	else if (atDefault) {
+		// Hidden at its default spot: the next show finds a slot in the layout of that moment
+		// (the viewer may have moved or narrowed, e.g. beside the LVS pane; DevLog-008-20).
+		atDefault = false;
+		panelPosition = { x: -1, y: -1 };
+	}
 });
 
 /** Expanded: bottom above the readout row, the menu button and the minimap below it. */
@@ -280,7 +290,10 @@ function handlePointerMove(clientX: number, clientY: number) {
 	const dx = Math.abs(clientX - mouseDownPos.x);
 	const dy = Math.abs(clientY - mouseDownPos.y);
 	if (!isDragging && (dx > DRAG_THRESHOLD_PX || dy > DRAG_THRESHOLD_PX)) isDragging = true;
-	if (isDragging) panelPosition = { x: clientX - dragStart.x, y: clientY - dragStart.y };
+	if (isDragging) {
+		atDefault = false;
+		panelPosition = { x: clientX - dragStart.x, y: clientY - dragStart.y };
+	}
 }
 
 function handlePointerEnd(clientX: number, clientY: number) {

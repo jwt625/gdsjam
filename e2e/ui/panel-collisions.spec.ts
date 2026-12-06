@@ -16,7 +16,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page, TestInfo } from "@playwright/test";
 import type { GDSJamTestApi } from "../../src/lib/testing/e2eTestApi";
-import { expect, test } from "../fixtures";
+import { PANEL_GAP_PX, SLOT_MARGIN_PX } from "../../src/lib/viewer/panelLayout";
+import { expect as baseExpect, test } from "../fixtures";
+
+// DevLog-008-14 policy: layout and panel updates on the Infinera layout settle within a few
+// seconds; 20 s covers a loaded machine (5 s polls failed under load, DevLog-008-19).
+const expect = baseExpect.configure({ timeout: 20_000 });
 
 const repo = (rel: string) => fileURLToPath(new URL(`../../${rel}`, import.meta.url));
 const cacheDir =
@@ -158,7 +163,7 @@ function expectReadoutsInside(g: Layout) {
 async function expectNoOverlap(page: Page, state: string, skip?: ReadonlySet<string>) {
 	// Panels settle within a frame or two (ResizeObserver, store updates).
 	await expect
-		.poll(async () => overlapsOf(await layout(page), skip), { message: state, timeout: 5_000 })
+		.poll(async () => overlapsOf(await layout(page), skip), { message: state })
 		.toEqual([]);
 	expectReadoutsInside(await layout(page));
 }
@@ -335,9 +340,27 @@ for (const size of [
 			await expectNoOverlap(page, "LVS, all floating");
 			await shot(page, testInfo, `${tag}-08-lvs-floating`);
 
-			// The performance panel opened in the LVS view finds a free slot too.
+			// The performance panel opened in the LVS view is placed in the layout of that moment
+			// (not where it was first shown, before the LVS pane moved the viewer): inside the viewer,
+			// clear of the side panel and the LVS pane. When the viewer is narrower than the floating
+			// layer panel and the performance panel side by side (1280 px: the LVS pane takes half,
+			// the viewer is about 620 px), no free slot exists and the slot rule takes the least
+			// overlap with the layer panel; that pair is checked only when both fit.
 			await togglePerformance(page);
-			await expectNoOverlap(page, "LVS, all floating, performance panel");
+			await expect(page.locator(".performance-panel")).toBeVisible();
+			const g = await layout(page);
+			const lp = g.items.layerPanel as Box;
+			const pp = g.items.performancePanel as Box;
+			const bothFit =
+				lp.r - lp.l + (pp.r - pp.l) + SLOT_MARGIN_PX + 2 * PANEL_GAP_PX <= g.viewer.r - g.viewer.l;
+			await expectNoOverlap(
+				page,
+				"LVS, all floating, performance panel",
+				bothFit ? undefined : new Set(["layerPanel|performancePanel"]),
+			);
+			const placed = (await layout(page)).items.performancePanel as Box;
+			expect(placed.l).toBeGreaterThanOrEqual(g.viewer.l);
+			if (!bothFit) expect(size.name).toBe("1280x720");
 			expect(consoleErrors(consoleMessages)).toEqual([]);
 		});
 	});
@@ -467,8 +490,7 @@ test.describe("Infinera at 1440 x 900, LVS pane against the docked column", () =
 		await expect.poll(column).toBe(33);
 		await expect(minimap(page)).toHaveAttribute("data-placement", "corner");
 		await expectNeverSqueezed();
-		// (The viewer is about 207 px wide here, narrower than the coordinate readout alone: the
-		// overlap matrix is checked at the default LVS width in the other test.)
+		// (The overlap matrix is checked at the default LVS width in the other test.)
 		await shot(page, testInfo, "fold-01-lvs-wide-rail");
 		// Not saved as the user's choice.
 		expect(

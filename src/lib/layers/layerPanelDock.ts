@@ -114,6 +114,8 @@ export const DOCK_WIDTH_MIN = 220;
 export const DOCK_WIDTH_MAX_FRACTION = 0.5;
 /** The viewer keeps at least this width next to the docked column (the docked viewer minimum). */
 export const DOCK_VIEWER_MIN = 240;
+/** Width of the docked column folded to its rail: 32 px rail plus the 1 px divider. */
+export const DOCK_RAIL_WIDTH = 33;
 /** Splitter keyboard steps (px), like the side panel and the LVS pane. */
 export const DOCK_WIDTH_STEP = 16;
 export const DOCK_WIDTH_STEP_LARGE = 64;

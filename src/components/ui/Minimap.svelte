@@ -20,7 +20,7 @@ import {
 	setDockedMinimapRect,
 	setMinimapRect,
 } from "../../lib/viewer/minimapDock";
-import { defaultMinimapPosition, viewerAreaNow } from "../../lib/viewer/panelLayout";
+import { defaultMinimapPosition, viewerArea, viewerAreaNow } from "../../lib/viewer/panelLayout";
 import { layerStore } from "../../stores/layerStore";
 import { getPanelZIndex, panelZIndexStore } from "../../stores/panelZIndexStore";
 import type { BoundingBox, GDSDocument } from "../../types/gds";
@@ -236,8 +236,9 @@ function snapTarget(
 		return { left: slot.left, top: slot.bottom - height, width: slot.width, height };
 	}
 	if (!nearViewer) return null;
-	const width = panelSize.width + 1;
-	const height = headerHeight + (isCollapsed ? 0 : panelSize.height) + 1;
+	const size = clampToViewer(panelSize);
+	const width = size.width + 1;
+	const height = headerHeight + (isCollapsed ? 0 : size.height) + 1;
 	return { left: viewer.right - width, top: viewer.bottom - height, width, height };
 }
 
@@ -416,7 +417,8 @@ function handleResizeTouchStart(e: TouchEvent) {
 function startResize(clientX: number, clientY: number) {
 	resizeSign = placement === "corner" ? -1 : 1;
 	isResizing = true;
-	resizeStart = { width: panelSize.width, height: panelSize.height, x: clientX, y: clientY };
+	// From the shown size (the corner can show less than the saved size in a narrow viewer)
+	resizeStart = { width: shownSize.width, height: shownSize.height, x: clientX, y: clientY };
 	window.addEventListener("mousemove", handlePointerMove);
 	window.addEventListener("mouseup", handlePointerUp);
 	window.addEventListener("touchmove", handleTouchMove, { passive: false });
@@ -568,18 +570,33 @@ onDestroy(() => {
 	minimapRenderer = null;
 });
 
+/**
+ * Shown canvas size: in the corner it stays inside the current viewer (e.g. the 240 px viewer
+ * beside the widest LVS pane, DevLog-008-20) without changing the saved size.
+ */
+const shownSize = $derived.by(() => {
+	if (placement !== "corner" || !$viewerArea) return panelSize;
+	const r = $viewerArea.rect;
+	return clampCornerSize(
+		panelSize,
+		{ width: r.right - r.left, height: r.bottom - r.top },
+		headerElement?.offsetHeight ?? 27,
+		{ min: MIN_SIZE, max: MAX_SIZE },
+	);
+});
+
 const panelStyle = $derived.by(() => {
 	const display = `display: ${visible ? "block" : "none"};`;
 	if (placement === "column") return display;
 	// Corner: 1 px left border outside the floating canvas width (canvas size unchanged)
 	if (placement === "corner")
-		return `width: ${panelSize.width + 1}px; z-index: ${DOCKED_Z_INDEX}; ${display}`;
+		return `width: ${shownSize.width + 1}px; z-index: ${DOCKED_Z_INDEX}; ${display}`;
 	return `left: ${panelPosition.x}px; top: ${panelPosition.y}px; z-index: ${$zIndex}; ${display}`;
 });
 const contentStyle = $derived(
 	placement === "column"
 		? `height: ${columnHeight}px; display: ${isCollapsed ? "none" : "block"};`
-		: `width: ${panelSize.width}px; height: ${panelSize.height}px; display: ${isCollapsed ? "none" : "block"};`,
+		: `width: ${shownSize.width}px; height: ${shownSize.height}px; display: ${isCollapsed ? "none" : "block"};`,
 );
 </script>
 

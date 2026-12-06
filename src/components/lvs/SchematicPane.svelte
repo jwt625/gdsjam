@@ -72,11 +72,23 @@ function aspect(v: VB): VB {
 	return [x, y, w, h];
 }
 
+/**
+ * Shows `v` grown to the pane's aspect ratio; `asked` is the box the user framed (kept for resizes
+ * and reported to `onViewChange`, so a link stores the framed box, not this pane's grown one, and
+ * stays the same when opened on a screen of another shape; DevLog-008-20).
+ */
 function setVB(v: VB, notify = true, asked: VB = v): void {
 	want = asked.slice() as VB;
 	vb = aspect(v);
 	svg?.setAttribute("viewBox", vb.join(" "));
-	if (notify) onViewChange?.(vb);
+	if (notify) onViewChange?.(want.slice() as VB);
+}
+
+/** `w` moved by the same pan and zoom that takes the shown box `from` to `to`. */
+function follow(from: VB, to: VB, w: VB): VB {
+	const kx = to[2] / from[2];
+	const ky = to[3] / from[3];
+	return [to[0] + (w[0] - from[0]) * kx, to[1] + (w[1] - from[1]) * ky, w[2] * kx, w[3] * ky];
 }
 
 function animateTo(to: VB, ms = 450): void {
@@ -225,8 +237,8 @@ function onLeave(): void {
 
 // Pointer gestures: one pointer pans (a press without movement is a click or tap), two pointers
 // pinch-zoom around their midpoint. Mouse, pen and touch share the same path.
-let drag: { x: number; y: number; vb: VB; moved: boolean } | null = null;
-let pinch: { d0: number; world: [number, number]; vb: VB } | null = null;
+let drag: { x: number; y: number; vb: VB; want: VB; moved: boolean } | null = null;
+let pinch: { d0: number; world: [number, number]; vb: VB; want: VB } | null = null;
 const pointers = new Map<number, { x: number; y: number }>();
 
 function twoPointers(): [{ x: number; y: number }, { x: number; y: number }] | null {
@@ -245,6 +257,7 @@ function startPinch(): void {
 		d0: Math.max(Math.hypot(pp[0].x - pp[1].x, pp[0].y - pp[1].y), 1),
 		world: [vb[0] + ((mx - r.left) * vb[2]) / r.width, vb[1] + ((my - r.top) * vb[3]) / r.height],
 		vb: vb.slice() as VB,
+		want: want.slice() as VB,
 	};
 	drag = null;
 	panning = true;
@@ -259,7 +272,13 @@ function onPointerDown(ev: PointerEvent): void {
 		// synthetic events in tests have no active pointer
 	}
 	if (pointers.size === 1)
-		drag = { x: ev.clientX, y: ev.clientY, vb: vb.slice() as VB, moved: false };
+		drag = {
+			x: ev.clientX,
+			y: ev.clientY,
+			vb: vb.slice() as VB,
+			want: want.slice() as VB,
+			moved: false,
+		};
 	else if (pointers.size === 2) startPinch();
 }
 function onPointerMove(ev: PointerEvent): void {
@@ -274,7 +293,13 @@ function onPointerMove(ev: PointerEvent): void {
 		const nh = (nw * pinch.vb[3]) / pinch.vb[2];
 		const mx = (pp[0].x + pp[1].x) / 2 - r.left;
 		const my = (pp[0].y + pp[1].y) / 2 - r.top;
-		setVB([pinch.world[0] - (mx * nw) / r.width, pinch.world[1] - (my * nh) / r.height, nw, nh]);
+		const next: VB = [
+			pinch.world[0] - (mx * nw) / r.width,
+			pinch.world[1] - (my * nh) / r.height,
+			nw,
+			nh,
+		];
+		setVB(next, true, follow(pinch.vb, next, pinch.want));
 		return;
 	}
 	if (!drag) return;
@@ -287,7 +312,8 @@ function onPointerMove(ev: PointerEvent): void {
 	}
 	if (drag.moved) {
 		const k = drag.vb[2] / Math.max(rect().width, 1);
-		setVB([drag.vb[0] - dx * k, drag.vb[1] - dy * k, drag.vb[2], drag.vb[3]]);
+		const next: VB = [drag.vb[0] - dx * k, drag.vb[1] - dy * k, drag.vb[2], drag.vb[3]];
+		setVB(next, true, follow(drag.vb, next, drag.want));
 	}
 }
 function onPointerUp(ev: PointerEvent): void {
@@ -297,7 +323,9 @@ function onPointerUp(ev: PointerEvent): void {
 			pinch = null;
 			// the remaining finger keeps panning without producing a tap
 			const rest = [...pointers.values()][0];
-			drag = rest ? { x: rest.x, y: rest.y, vb: vb.slice() as VB, moved: true } : null;
+			drag = rest
+				? { x: rest.x, y: rest.y, vb: vb.slice() as VB, want: want.slice() as VB, moved: true }
+				: null;
 			panning = !!rest;
 		}
 		return;
@@ -319,7 +347,8 @@ function onWheel(ev: WheelEvent): void {
 	const f = Math.exp(ev.deltaY * 0.0015);
 	const nw = Math.min(Math.max(vb[2] * f, full[2] / 40), full[2] * 2);
 	const nh = (nw * vb[3]) / vb[2];
-	setVB([px - ((px - vb[0]) * nw) / vb[2], py - ((py - vb[1]) * nh) / vb[3], nw, nh]);
+	const next: VB = [px - ((px - vb[0]) * nw) / vb[2], py - ((py - vb[1]) * nh) / vb[3], nw, nh];
+	setVB(next, true, follow(vb, next, want));
 }
 
 /** Fit the whole schematic. */

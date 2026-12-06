@@ -30,6 +30,13 @@ const MATCH_TIP: Record<LvsMatchType, string> = {
 	none: "No layout occurrence is claimed for this component",
 };
 
+/**
+ * The design root (no selection, or the single top hierarchy node): title and hint only; the
+ * source and credits are in the toolbar's "i" popover (DevLog-008-20).
+ */
+const isRoot = $derived(
+	sel?.type === "hier" && index.hierRoots.length === 1 && index.hierRoots[0]?.id === sel.key,
+);
 const comp = $derived(sel?.type === "comp" ? (index.compById.get(sel.key) ?? null) : null);
 const mem = $derived(sel && sel.type !== "comp" ? members(index, sel) : []);
 const group = $derived.by(() => {
@@ -139,7 +146,7 @@ function name(id: string): string {
 			<dd><code>{comp.id}</code></dd>
 		</dl>
 		{#if !index.itemsByComp.has(comp.id)}<p class="hint">Not drawn in the schematic.</p>{/if}
-	{:else if group}
+	{:else if group && !isRoot}
 		<h2><span class="sw big" style:background={group.color}></span>{group.name}</h2>
 		{#if group.desc}<p>{group.desc}</p>{/if}
 		{#if sel?.type === "hier" && index.hierById.get(sel.key)?.layout}
@@ -183,11 +190,7 @@ function name(id: string): string {
 		{/if}
 	{:else}
 		{@const d = index.manifest.design}
-		{@const pv = index.manifest.provenance}
-		<h2>{d.name}</h2>
-		<p class="hint">Top cell <code>{d.topCell}</code>{d.gdsFile ? ` in ${d.gdsFile}` : ""}</p>
-		{#if pv.source}<p class="hint">Source: {pv.source}</p>{/if}
-		{#if pv.credit}<p class="hint">Credit: {pv.credit}</p>{/if}
+		<h2 class="one" title={d.name}>{d.name}</h2>
 		<p class="hint">Hover or select a component in the tree, schematic or layout.</p>
 	{/if}
 </div>
@@ -209,6 +212,12 @@ function name(id: string): string {
 		display: flex;
 		align-items: center;
 		gap: 6px;
+	}
+	h2.one {
+		display: block;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	h2.mono {
 		font-family: monospace;

@@ -14,7 +14,11 @@ import { fileURLToPath } from "node:url";
 import type { Page, TestInfo } from "@playwright/test";
 import type { PickingTestApi } from "../../src/lib/picking/e2eHook";
 import type { GDSJamTestApi } from "../../src/lib/testing/e2eTestApi";
-import { expect, test } from "../fixtures";
+import { expect as baseExpect, test } from "../fixtures";
+
+// DevLog-008-14 policy: layout and panel updates on the Infinera layout settle within a few
+// seconds; 20 s covers a loaded machine (5 s polls failed under load, DevLog-008-19).
+const expect = baseExpect.configure({ timeout: 20_000 });
 
 const repo = (rel: string) => fileURLToPath(new URL(`../../${rel}`, import.meta.url));
 const cacheDir =
@@ -429,14 +433,14 @@ test("Infinera: picking after docking, LVS split view next to the docked column"
 	await shot(page, testInfo, "dock-06-infinera-docked-lvs");
 
 	// Splitter all the way right: no room for the 220 px column, so it folds to its 33 px rail
-	// (the LVS pane leaves 240 px for viewer plus rail, so the viewer keeps 207 px).
+	// (the LVS pane leaves the viewer's 240 px plus the rail).
 	const sp = await page.getByTestId("lvs-splitter").boundingBox();
 	if (!sp) throw new Error("no splitter");
 	await page.mouse.move(sp.x + 2, sp.y + sp.height / 2);
 	await page.mouse.down();
 	await page.mouse.move(split.innerWidth - 10, sp.y + sp.height / 2, { steps: 8 });
 	await page.mouse.up();
-	const folded = await checkSplit(206);
+	const folded = await checkSplit();
 	expect(folded.panelWidth).toBeCloseTo(33, 0);
 	await expect(page.getByTestId("layer-dock-expand")).toBeVisible();
 	// And back to the middle: the automatic fold is undone, the column is full width again.

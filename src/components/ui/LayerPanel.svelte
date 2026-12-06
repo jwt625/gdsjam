@@ -1115,14 +1115,11 @@ function testIdKey(key: string): string {
 	.dock-button[aria-pressed="true"] { color: #4a9eff; }
 	.dock-button:focus-visible { outline: 1px solid #4a9eff; outline-offset: 0; }
 
-	/* The rail stays visible beside the LVS pane at its widest (DevLog-008-18): the LVS pane leaves
-	   240 px for the viewer area, which the viewer then shares with the 33 px rail. The slot and
-	   the viewer rule are App's; these apply only while the slot holds the rail. */
+	/* The rail stays visible beside the LVS pane at its widest: the LVS pane leaves the viewer's
+	   240 px plus the 33 px rail (DevLog-008-20). The slot rule is App's; it applies only while the
+	   slot holds the rail. */
 	:global(.layer-dock-slot:has(> .layer-panel.docked.collapsed)) {
 		min-width: 33px;
-	}
-	:global(.app-body:has(> .layer-dock-slot > .layer-panel.docked.collapsed) > .viewer-wrapper) {
-		min-width: 207px;
 	}
 
 	/* Left edge of the docked column, like the LVS pane splitter */

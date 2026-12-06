@@ -8,8 +8,9 @@ export interface LvsToggles {
 
 <script lang="ts">
 /**
- * LVS toolbar: hover mode, display toggles, fit, capability badge; the match summary chip and the
- * "i" icon hold the counts and the manifest details as hover popovers; optional apply-manifest button.
+ * LVS toolbar: hover mode, display toggles, fit; the match count chip and the "i" icon hold the
+ * counts (with the layout highlight capability) and the manifest details as hover popovers;
+ * optional apply-manifest icon. A badge shows only when the layout cannot be highlighted.
  */
 import type { CorrespondenceReport } from "../../lib/lvs/report";
 import type { LvsMode } from "../../lib/lvs/selection";
@@ -28,7 +29,7 @@ interface Props {
 	onMode: (m: LvsMode) => void;
 	onToggle: (k: keyof LvsToggles) => void;
 	onFit: () => void;
-	/** Probe capability badge ("exact highlight", "no layout link"), or null without a layout probe. */
+	/** Probe capability ("exact highlight", "no layout link"), or null without a layout probe. */
 	capabilityLabel?: string | null;
 	capabilityTip?: string;
 	/** Shows the "apply manifest file" button. */
@@ -54,6 +55,8 @@ const {
 }: Props = $props();
 
 const SOURCE_KIND = { example: "Example", url: "URL", file: "File" } as const;
+/** Exact highlight is the normal case: listed in the counts popover, not shown as a badge. */
+const exact = $derived(capabilityLabel === "exact highlight");
 const designName = $derived(manifest.design.name);
 const credits = $derived.by(() => {
 	const out: string[] = [];
@@ -93,12 +96,12 @@ const TOGGLES: [keyof LvsToggles, string, string][] = [
 		{/each}
 	</span>
 	<span class="grp"><button title="Fit schematic and layout (F)" onclick={onFit}>Fit</button></span>
-	{#if capabilityLabel}
-		<span class="cap" class:box={capabilityLabel !== "exact highlight"} title={capabilityTip} data-testid="lvs-capability">{capabilityLabel}</span>
+	{#if capabilityLabel && !exact}
+		<span class="cap" title={capabilityTip} data-testid="lvs-capability-warning">{capabilityLabel}</span>
 	{/if}
 	<span class="end">
 		<LvsHoverInfo label="Correspondence counts" testid="lvs-counts">
-			{#snippet trigger()}<span data-testid="lvs-matched">{report.matched.length}/{report.totalComponents} matched</span>{/snippet}
+			{#snippet trigger()}<span data-testid="lvs-matched">{report.matched.length}/{report.totalComponents}</span>{/snippet}
 			<table class="kv">
 				<tbody>
 					<tr><td>Matched</td><td class="n">{report.matched.length} / {report.totalComponents}</td></tr>
@@ -107,6 +110,9 @@ const TOGGLES: [keyof LvsToggles, string, string][] = [
 					<tr><td>Connections, both ends matched</td><td class="n">{report.connections.bothMatched} / {report.connections.total}</td></tr>
 					<tr><td>Warnings</td><td class="n">{issueCount}</td></tr>
 					<tr><td>Top cell</td><td class="n mono">{manifest.design.topCell}</td></tr>
+					{#if capabilityLabel}
+						<tr title={capabilityTip}><td>Layout link</td><td class="n" data-testid="lvs-capability">{capabilityLabel}</td></tr>
+					{/if}
 				</tbody>
 			</table>
 		</LvsHoverInfo>
@@ -125,6 +131,7 @@ const TOGGLES: [keyof LvsToggles, string, string][] = [
 						{#if source.url}<a href={source.url} target="_blank" rel="noopener noreferrer">{source.label}</a>{:else}{source.label}{/if}
 					</div>
 				{/if}
+				{#if manifest.design.gdsFile}<div><span class="k">Layout file</span> {manifest.design.gdsFile}</div>{/if}
 				{#if manifest.provenance.generatedAt}<div><span class="k">Generated</span> {manifest.provenance.generatedAt}</div>{/if}
 				{#if manifest.provenance.source}<div class="muted">{manifest.provenance.source}</div>{/if}
 				{#each credits as c}<div>{c}</div>{/each}
@@ -186,15 +193,11 @@ const TOGGLES: [keyof LvsToggles, string, string][] = [
 		color: #fff;
 	}
 	.cap {
-		border: 1px solid #35546e;
-		color: #9fd3f0;
+		border: 1px solid #6e5a35;
+		color: #f0cf9f;
 		padding: 1px 5px;
 		font-size: 11px;
 		white-space: nowrap;
-	}
-	.cap.box {
-		border-color: #6e5a35;
-		color: #f0cf9f;
 	}
 	.end {
 		margin-left: auto;

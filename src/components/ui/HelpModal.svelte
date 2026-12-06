@@ -170,7 +170,7 @@ $effect(() => {
 						<ul>
 							<li>Examples with a schematic (SCH) load it with the layout; the LVS tab in the rail is the LVS view (one click)</li>
 							<li>Apply a .lvs.json manifest with the upload icon in the LVS toolbar, the Files tab, by dropping it on the viewer, or with <code>?lvs=</code></li>
-							<li>Hover the "matched" count for the correspondence counts and the info icon for the source and credits</li>
+							<li>Hover the match count (for example 486/489) for the correspondence counts and the info icon for the source and credits</li>
 							<li>The view opens beside the layout: Hierarchy or Report (correspondence of schematic components and layout instances) on the left, the schematic and an info card in the middle</li>
 							<li>In the LVS view, drag the divider between the Hierarchy/Report column and the schematic to resize it.</li>
 							<li>Drag the splitter between the LVS view and the layout to change their widths (double-click resets)</li>

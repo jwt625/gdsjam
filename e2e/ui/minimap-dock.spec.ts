@@ -14,7 +14,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page, TestInfo } from "@playwright/test";
 import type { GDSJamTestApi } from "../../src/lib/testing/e2eTestApi";
-import { expect, test } from "../fixtures";
+import { expect as baseExpect, test } from "../fixtures";
+
+// DevLog-008-14 policy: layout and panel updates on the Infinera layout settle within a few
+// seconds; 20 s covers a loaded machine (5 s polls failed under load, DevLog-008-19).
+const expect = baseExpect.configure({ timeout: 20_000 });
 
 const repo = (rel: string) => fileURLToPath(new URL(`../../${rel}`, import.meta.url));
 const cacheDir =

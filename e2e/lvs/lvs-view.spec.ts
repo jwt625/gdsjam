@@ -14,7 +14,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser, BrowserContext, Page, TestInfo } from "@playwright/test";
 import type { GDSJamTestApi } from "../../src/lib/testing/e2eTestApi";
-import { expect, test } from "../fixtures";
+import { expect as baseExpect, test } from "../fixtures";
+
+// DevLog-008-14 policy: layout and panel updates on the Infinera layout settle within a few
+// seconds; 20 s covers a loaded machine (5 s polls failed under load, DevLog-008-19).
+const expect = baseExpect.configure({ timeout: 20_000 });
 
 const cacheDir =
 	process.env.GDSJAM_E2E_CACHE ??
@@ -128,7 +132,7 @@ async function matchedText(): Promise<{ manifest: ManifestLite; chip: string; ta
 	).length;
 	return {
 		manifest,
-		chip: `${matched}/${manifest.components.length} matched`,
+		chip: `${matched}/${manifest.components.length}`,
 		table: `${matched} / ${manifest.components.length}`,
 	};
 }
@@ -166,15 +170,13 @@ test("Infinera example: the LVS tab is the view, hover details, tree to layout a
 	await expect.poll(() => page.evaluate(() => location.search)).toContain("example=infinera-pic");
 
 	// 2. One click on the LVS rail tab shows the view: LVS area on the left, the viewer right of it.
-	const before = await page.evaluate(() =>
-		(window.__GDSJAM_TEST__ as GDSJamTestApi).getWorldViewport(),
-	);
 	await page.getByTestId("side-panel-tab-lvs").click();
 	const dock = page.getByTestId("lvs-dock");
-	await expect(dock).toBeVisible({ timeout: 20_000 });
+	await expect(dock).toBeVisible();
 	await expect(page.getByTestId("lvs-open-view")).toHaveCount(0);
 	await expect(page.getByTestId("lvs-matched")).toHaveText(chip);
-	await expect(page.getByTestId("lvs-capability")).toHaveText("exact highlight");
+	// exact highlight is the normal case: no toolbar badge, listed in the counts popover
+	await expect(page.getByTestId("lvs-capability-warning")).toHaveCount(0);
 	// one splitter between the LVS area and the layout; the panel's own handle is gone
 	await expect(page.getByTestId("side-panel-resize")).toHaveCount(0);
 	await expect(page.getByTestId("lvs-splitter")).toHaveCount(1);
@@ -204,6 +206,7 @@ test("Infinera example: the LVS tab is the view, hover details, tree to layout a
 	await expect(counts).toContainText("Schematic only");
 	await expect(counts).toContainText(table);
 	await expect(counts).toContainText(manifest.design.topCell);
+	await expect(page.getByTestId("lvs-capability")).toHaveText("exact highlight");
 	await shot(page, testInfo, "02a-counts");
 	if (isTouch(testInfo)) await page.getByTestId("lvs-about").tap();
 	else await page.getByTestId("lvs-about").hover();
@@ -238,34 +241,30 @@ test("Infinera example: the LVS tab is the view, hover details, tree to layout a
 	await expect(page.getByTestId("lvs-view")).toHaveAttribute("data-pin", "hier:tx1_te");
 	const blockPath = te1?.layout?.paths[0] as string;
 	await expect
-		.poll(
-			async () =>
-				page.evaluate((p) => {
-					const h = (window as unknown as { __GDSJAM_LVS__: LvsE2EHandle }).__GDSJAM_LVS__;
-					return h.probe.activeHighlight.flatMap((s) => s.paths).includes(p);
-				}, blockPath),
-			{ timeout: 10_000 },
+		.poll(async () =>
+			page.evaluate((p) => {
+				const h = (window as unknown as { __GDSJAM_LVS__: LvsE2EHandle }).__GDSJAM_LVS__;
+				return h.probe.activeHighlight.flatMap((s) => s.paths).includes(p);
+			}, blockPath),
 		)
 		.toBe(true);
 	// fly-to: the view centers on the block and the block fills most of the view in one axis
 	await expect
-		.poll(
-			async () =>
-				page.evaluate((p) => {
-					const h = (window as unknown as { __GDSJAM_LVS__: LvsE2EHandle }).__GDSJAM_LVS__;
-					const b = h.probe.bbox(p);
-					const v = (window.__GDSJAM_TEST__ as GDSJamTestApi).getWorldViewport();
-					if (!b) return "no bbox";
-					const cx = (b.minX + b.maxX) / 2;
-					const cy = (b.minY + b.maxY) / 2;
-					const inside = cx > v.minX && cx < v.maxX && cy > v.minY && cy < v.maxY;
-					const fill = Math.max(
-						(b.maxX - b.minX) / (v.maxX - v.minX),
-						(b.maxY - b.minY) / (v.maxY - v.minY),
-					);
-					return inside && fill > 0.5 && fill <= 1 ? "ok" : `center inside ${inside}, fill ${fill}`;
-				}, blockPath),
-			{ timeout: 10_000 },
+		.poll(async () =>
+			page.evaluate((p) => {
+				const h = (window as unknown as { __GDSJAM_LVS__: LvsE2EHandle }).__GDSJAM_LVS__;
+				const b = h.probe.bbox(p);
+				const v = (window.__GDSJAM_TEST__ as GDSJamTestApi).getWorldViewport();
+				if (!b) return "no bbox";
+				const cx = (b.minX + b.maxX) / 2;
+				const cy = (b.minY + b.maxY) / 2;
+				const inside = cx > v.minX && cx < v.maxX && cy > v.minY && cy < v.maxY;
+				const fill = Math.max(
+					(b.maxX - b.minX) / (v.maxX - v.minX),
+					(b.maxY - b.minY) / (v.maxY - v.minY),
+				);
+				return inside && fill > 0.5 && fill <= 1 ? "ok" : `center inside ${inside}, fill ${fill}`;
+			}, blockPath),
 		)
 		.toBe("ok");
 	await page.waitForTimeout(600);
@@ -321,9 +320,7 @@ test("Infinera example: the LVS tab is the view, hover details, tree to layout a
 		await page.mouse.move(t.x, t.y);
 		await page.touchscreen.tap(t.x, t.y);
 	} else await page.mouse.click(t.x, t.y);
-	await expect(page.getByTestId("lvs-view")).toHaveAttribute("data-pin", /^comp:/, {
-		timeout: 5_000,
-	});
+	await expect(page.getByTestId("lvs-view")).toHaveAttribute("data-pin", /^comp:/);
 	const pin = (await page.getByTestId("lvs-view").getAttribute("data-pin"))?.slice(5) ?? "";
 	// the selected component's layout occurrence lies under the clicked point
 	const under = await page.evaluate(
@@ -387,9 +384,19 @@ test("Infinera example: the LVS tab is the view, hover details, tree to layout a
 	expect(Math.abs(scaleClosed / scaleOpen - 1)).toBeLessThan(0.01);
 	expect(Math.abs(closed.v.minX - open.v.minX)).toBeLessThan(scaleOpen * 2);
 	expect(Math.abs(closed.v.maxY - open.v.maxY)).toBeLessThan(scaleOpen * 2);
-	// not refit to the whole layout either
-	expect(closed.v.maxX - closed.v.minX).toBeLessThan(before.maxX - before.minX);
 	await shot(page, testInfo, "05-left-tab");
+	// not refit to the whole layout either: the kept scale differs from the whole-layout fit of
+	// this viewer. (Comparing visible world widths with the fit shown before the LVS tab opened
+	// assumed an unchanged viewer width; on desktop the layer column is docked by default and L
+	// above hid it, so the viewer is 300 px wider now and shows more world width at the kept scale.)
+	await page.evaluate(() => (window.__GDSJAM_TEST__ as GDSJamTestApi).fitToView());
+	await waitRenderIdle(page, 20_000);
+	const fitted = await page.evaluate(() => {
+		const v = (window.__GDSJAM_TEST__ as GDSJamTestApi).getWorldViewport();
+		const c = document.querySelector("canvas[data-testid='viewer-canvas']") as HTMLCanvasElement;
+		return (v.maxX - v.minX) / c.getBoundingClientRect().width;
+	});
+	expect(Math.abs(scaleClosed / fitted - 1)).toBeGreaterThan(0.05);
 
 	expect(consoleErrors(consoleMessages)).toEqual([]);
 });
@@ -400,7 +407,7 @@ async function openInfineraLvs(page: Page, chip: string): Promise<void> {
 	await page.getByTestId("side-panel-example-infinera-pic").click();
 	await waitRenderIdle(page);
 	await page.getByTestId("side-panel-tab-lvs").click();
-	await expect(page.getByTestId("lvs-dock")).toBeVisible({ timeout: 20_000 });
+	await expect(page.getByTestId("lvs-dock")).toBeVisible();
 	await expect(page.getByTestId("lvs-matched")).toHaveText(chip);
 	await waitLvsHandle(page);
 }
@@ -557,6 +564,12 @@ const LINK_SVB: [number, number, number, number] = [379.5, -85.76, 290, 381.51];
 const LEGACY_LINK = "/?lvssvb=379.5%2C-85.76%2C290%2C381.51&lvssel=subcat%3Atx1_te%7Ccombiner";
 const EXAMPLE_LINK = `/?example=infinera-pic&lvsmode=subsystem&lvssel=${encodeURIComponent(LINK_SEL)}&lvssvb=${encodeURIComponent(LINK_SVB.join(","))}`;
 
+/** The schematic view box in the page URL (`lvssvb`). */
+async function urlSvb(page: Page): Promise<number[]> {
+	const q = new URLSearchParams(await page.evaluate(() => location.search));
+	return (q.get("lvssvb") ?? "").split(",").map(Number);
+}
+
 /** A new browser context (no shared storage or history) with the project's device settings. */
 async function freshPage(
 	browser: Browser,
@@ -596,53 +609,50 @@ async function expectRestored(
 	).toHaveCount(1);
 	// every member's layout path is highlighted, and the layout is flown to them
 	await expect
-		.poll(
-			() =>
-				page.evaluate((key) => {
-					const h = (
-						window as unknown as {
-							__GDSJAM_LVS__: LvsE2EHandle & {
-								index: {
-									manifest: {
-										components: {
-											id: string;
-											category: string;
-											subsystem: string | null;
-											layout: { paths: string[] };
-										}[];
-									};
+		.poll(() =>
+			page.evaluate((key) => {
+				const h = (
+					window as unknown as {
+						__GDSJAM_LVS__: LvsE2EHandle & {
+							index: {
+								manifest: {
+									components: {
+										id: string;
+										category: string;
+										subsystem: string | null;
+										layout: { paths: string[] };
+									}[];
 								};
 							};
-						}
-					).__GDSJAM_LVS__;
-					const [hier, cat] = key.slice("subcat:".length).split("|");
-					const paths = h.index.manifest.components
-						.filter((c) => c.subsystem === hier && c.category === cat)
-						.flatMap((c) => c.layout.paths);
-					const lit = new Set(h.probe.activeHighlight.flatMap((s) => s.paths));
-					if (!paths.length || !paths.every((p) => lit.has(p))) return "not highlighted";
-					const boxes = paths.map((p) => h.probe.bbox(p)).filter((b) => !!b) as {
-						minX: number;
-						minY: number;
-						maxX: number;
-						maxY: number;
-					}[];
-					const u = boxes.reduce((a, b) => ({
-						minX: Math.min(a.minX, b.minX),
-						minY: Math.min(a.minY, b.minY),
-						maxX: Math.max(a.maxX, b.maxX),
-						maxY: Math.max(a.maxY, b.maxY),
-					}));
-					const v = (window.__GDSJAM_TEST__ as GDSJamTestApi).getWorldViewport();
-					const inside =
-						u.minX >= v.minX && u.maxX <= v.maxX && u.minY >= v.minY && u.maxY <= v.maxY;
-					const fill = Math.max(
-						(u.maxX - u.minX) / (v.maxX - v.minX),
-						(u.maxY - u.minY) / (v.maxY - v.minY),
-					);
-					return inside && fill > 0.4 ? "ok" : `inside ${inside}, fill ${fill.toFixed(3)}`;
-				}, sel),
-			{ timeout: 15_000 },
+						};
+					}
+				).__GDSJAM_LVS__;
+				const [hier, cat] = key.slice("subcat:".length).split("|");
+				const paths = h.index.manifest.components
+					.filter((c) => c.subsystem === hier && c.category === cat)
+					.flatMap((c) => c.layout.paths);
+				const lit = new Set(h.probe.activeHighlight.flatMap((s) => s.paths));
+				if (!paths.length || !paths.every((p) => lit.has(p))) return "not highlighted";
+				const boxes = paths.map((p) => h.probe.bbox(p)).filter((b) => !!b) as {
+					minX: number;
+					minY: number;
+					maxX: number;
+					maxY: number;
+				}[];
+				const u = boxes.reduce((a, b) => ({
+					minX: Math.min(a.minX, b.minX),
+					minY: Math.min(a.minY, b.minY),
+					maxX: Math.max(a.maxX, b.maxX),
+					maxY: Math.max(a.maxY, b.maxY),
+				}));
+				const v = (window.__GDSJAM_TEST__ as GDSJamTestApi).getWorldViewport();
+				const inside = u.minX >= v.minX && u.maxX <= v.maxX && u.minY >= v.minY && u.maxY <= v.maxY;
+				const fill = Math.max(
+					(u.maxX - u.minX) / (v.maxX - v.minX),
+					(u.maxY - u.minY) / (v.maxY - v.minY),
+				);
+				return inside && fill > 0.4 ? "ok" : `inside ${inside}, fill ${fill.toFixed(3)}`;
+			}, sel),
 		)
 		.toBe("ok");
 	if (!svb) return;
@@ -671,6 +681,8 @@ test("deep link with the example opens the layout, the LVS view, the selection a
 		await expect(page.getByTestId("lvs-view")).toHaveAttribute("data-mode", "subsystem");
 		await expect(page.getByTestId("side-panel-tab-lvs")).toHaveAttribute("aria-pressed", "true");
 		await page.waitForTimeout(500);
+		// the URL keeps the linked schematic box (the framed box, not the one grown to this pane)
+		expect(await urlSvb(page)).toEqual(LINK_SVB);
 		await shot(page, testInfo, "21-deep-link");
 		expect(consoleErrors(messages)).toEqual([]);
 	} finally {
@@ -730,6 +742,9 @@ test("the URL after a selection reproduces the LVS state in a fresh page", async
 
 	const { context, page: copy, messages } = await freshPage(browser, testInfo);
 	try {
+		// another screen shape: the schematic pane has another aspect ratio
+		const vp = copy.viewportSize();
+		if (vp) await copy.setViewportSize({ width: vp.width - 180, height: vp.height + 120 });
 		await copy.goto(href);
 		await expect(copy.getByTestId("lvs-dock")).toBeVisible({ timeout: 60_000 });
 		await expect(copy.getByTestId("lvs-view")).toHaveAttribute("data-pin", "hier:tx1_te");
@@ -743,6 +758,9 @@ test("the URL after a selection reproduces the LVS state in a fresh page", async
 				}),
 			)
 			.toBe(true);
+		// the schematic box in the URL is the one linked, not regrown to this pane's aspect ratio
+		await copy.waitForTimeout(800);
+		expect(await urlSvb(copy)).toEqual(svb);
 		await shot(copy, testInfo, "22-copied-link");
 		expect(consoleErrors(messages)).toEqual([]);
 	} finally {
@@ -760,7 +778,7 @@ test("?url= and ?lvs= still load the layout and manifest; a manifest file applie
 	await page.waitForFunction(() => window.__GDSJAM_TEST__?.version === 1);
 	await waitRenderIdle(page);
 	await page.getByTestId("side-panel-tab-lvs").click();
-	await expect(page.getByTestId("lvs-dock")).toBeVisible({ timeout: 20_000 });
+	await expect(page.getByTestId("lvs-dock")).toBeVisible();
 	await expect(page.getByTestId("lvs-matched")).toHaveText(chip);
 	const search = await page.evaluate(() => location.search);
 	expect(new URLSearchParams(search).get("url")).toBe(GDS_URL);
@@ -776,7 +794,7 @@ test("?url= and ?lvs= still load the layout and manifest; a manifest file applie
 	const chooser = page.waitForEvent("filechooser");
 	await page.getByTestId("lvs-apply-manifest").click();
 	await (await chooser).setFiles(manifestPath);
-	await expect(page.getByTestId("lvs-dock")).toBeVisible({ timeout: 20_000 });
+	await expect(page.getByTestId("lvs-dock")).toBeVisible();
 	await expect(page.getByTestId("lvs-matched")).toHaveText(chip);
 	if (isTouch(testInfo)) await page.getByTestId("lvs-about").tap();
 	else await page.getByTestId("lvs-about").hover();
@@ -804,6 +822,6 @@ test("a manifest that fails to load: the LVS tab shows one line and applies a ma
 	const chooser = page.waitForEvent("filechooser");
 	await page.getByTestId("lvs-pick-file").click();
 	await (await chooser).setFiles(manifestPath);
-	await expect(page.getByTestId("lvs-dock")).toBeVisible({ timeout: 20_000 });
+	await expect(page.getByTestId("lvs-dock")).toBeVisible();
 	await expect(page.getByTestId("lvs-matched")).toHaveText(chip);
 });

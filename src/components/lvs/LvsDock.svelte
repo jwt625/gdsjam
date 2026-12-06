@@ -7,10 +7,12 @@
  */
 import { onDestroy, onMount } from "svelte";
 import { get } from "svelte/store";
+import { DOCK_RAIL_WIDTH } from "../../lib/layers/layerPanelDock";
 import type { LvsIndex } from "../../lib/lvs/lvsIndex";
 import { type C3LayoutProbe, createRendererProbe } from "../../lib/lvs/rendererProbe";
 import type { LvsSource } from "../../lib/lvs/session";
 import type { LvsIssue } from "../../lib/lvs/types";
+import { layerDockColumn } from "../../lib/viewer/minimapDock";
 import { gdsStore } from "../../stores/gdsStore";
 import { measurementStore } from "../../stores/measurementStore";
 import LvsView from "./LvsView.svelte";
@@ -59,7 +61,19 @@ function storedWidth(): number | null {
 }
 
 let dock = $state<HTMLDivElement>();
-let width = $state(storedWidth() ?? defaultWidth());
+/** The user's width (dragged, stepped or stored); the pane shows it clamped to the room left. */
+let preferred = $state(storedWidth() ?? defaultWidth());
+/** Bumped when the room may have changed (mount, window resize). */
+let layoutTick = $state(0);
+/**
+ * A docked layer column on the right can always fold to its rail, so the pane leaves the rail's
+ * width beside the viewer's minimum (DevLog-008-20): the viewer keeps 240 px at the widest pane.
+ */
+const railReserve = $derived($layerDockColumn === "none" ? 0 : DOCK_RAIL_WIDTH);
+const width = $derived.by(() => {
+	void layoutTick;
+	return clampWidth(preferred, railReserve);
+});
 let probe = $state<C3LayoutProbe | null>(null);
 
 const geometry = $derived($gdsStore.geometry);
@@ -75,9 +89,9 @@ function trailing(): number {
 	return Math.max(0, aside.getBoundingClientRect().right - dock.getBoundingClientRect().right);
 }
 
-function clampWidth(px: number): number {
+function clampWidth(px: number, reserve = railReserve): number {
 	const max = Math.floor(
-		Math.max(MIN_WIDTH, window.innerWidth - areaLeft() - trailing() - MIN_VIEWER),
+		Math.max(MIN_WIDTH, window.innerWidth - areaLeft() - trailing() - MIN_VIEWER - reserve),
 	);
 	return Math.round(Math.min(max, Math.max(MIN_WIDTH, px)));
 }
@@ -122,7 +136,7 @@ function onDown(ev: PointerEvent): void {
 }
 function onMove(ev: PointerEvent): void {
 	if (!dragging || !dock) return;
-	width = clampWidth(ev.clientX - dock.getBoundingClientRect().left);
+	preferred = clampWidth(ev.clientX - dock.getBoundingClientRect().left);
 }
 function onUp(): void {
 	if (!dragging) return;
@@ -131,8 +145,8 @@ function onUp(): void {
 }
 function onKey(ev: KeyboardEvent): void {
 	const step = ev.shiftKey ? 64 : 16;
-	if (ev.key === "ArrowLeft") width = clampWidth(width - step);
-	else if (ev.key === "ArrowRight") width = clampWidth(width + step);
+	if (ev.key === "ArrowLeft") preferred = clampWidth(width - step);
+	else if (ev.key === "ArrowRight") preferred = clampWidth(width + step);
 	else return;
 	ev.preventDefault();
 	ev.stopPropagation();
@@ -140,7 +154,7 @@ function onKey(ev: KeyboardEvent): void {
 }
 function persist(): void {
 	try {
-		localStorage.setItem(WIDTH_KEY, String(width));
+		localStorage.setItem(WIDTH_KEY, String(preferred));
 	} catch {
 		// storage unavailable
 	}
@@ -152,15 +166,15 @@ function onReset(): void {
 	} catch {
 		// storage unavailable
 	}
-	width = clampWidth(defaultWidth());
+	preferred = defaultWidth();
 }
 
 function onWindowResize(): void {
-	width = clampWidth(width);
+	layoutTick++;
 }
 onMount(() => {
 	session.openView();
-	width = clampWidth(width);
+	layoutTick++;
 	window.addEventListener("resize", onWindowResize);
 });
 onDestroy(() => {
