@@ -200,8 +200,6 @@ This project uses the following open-source libraries:
 - **[gdsii](https://github.com/TinyTapeout/gdsii)** - GDSII parser by TinyTapeout (MIT/Apache-2.0)
 - **[earcut](https://github.com/mapbox/earcut)** - Polygon triangulation by Mapbox (ISC)
 - **[KLayout](https://github.com/KLayout/klayout)** - Built-in dither patterns (`layDitherPattern.cc`) by Matthias Koefferlein (GPL-2.0-or-later)
-- **[Pixi.js](https://pixijs.com/)** - Legacy renderer, being removed (MIT)
-- **[rbush](https://github.com/mourner/rbush)** - R-tree spatial index used by the legacy renderer, by Vladimir Agafonkin (MIT)
 - **[Y.js](https://yjs.dev/)** - CRDT for collaboration sessions (MIT)
 - **[Svelte](https://svelte.dev/)** - Reactive UI framework (MIT)
 
