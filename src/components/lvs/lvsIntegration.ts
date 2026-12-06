@@ -29,7 +29,12 @@ export function lvsSession(): LvsSession {
 			layout: gdsStore,
 			exampleLoadingId,
 			examples: EXAMPLES,
-			reportError: (message) => gdsStore.setError(message),
+			// setError also ends the loading state; while another layout is loading, the stale
+			// session is about to be reset, so only log.
+			reportError: (message) => {
+				if (get(gdsStore).isLoading) console.warn(`[lvs] ${message}`);
+				else gdsStore.setError(message);
+			},
 			initialLvsUrl: typeof location !== "undefined" ? lvsParamFromSearch(location.search) : null,
 		});
 	}
