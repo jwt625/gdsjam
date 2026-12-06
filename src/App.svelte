@@ -1,6 +1,7 @@
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
 import EditorLayout from "./components/code/EditorLayout.svelte";
+import SidePanel from "./components/sidepanel/SidePanel.svelte";
 import ErrorToast from "./components/ui/ErrorToast.svelte";
 import FileUpload from "./components/ui/FileUpload.svelte";
 import HeaderBar from "./components/ui/HeaderBar.svelte";
@@ -40,6 +41,12 @@ const editorModeActive = $derived($editorStore.editorModeActive);
 
 // Embed mode state (iframe-friendly, viewer-only)
 let embedMode = $state(false);
+// In embed mode the side panel is hidden unless ?sidepanel=1 (or true) is given.
+let embedSidePanelRequested = $state(false);
+const showSidePanel = $derived(
+	!fullscreenMode && !editorModeActive && (!embedMode || embedSidePanelRequested),
+);
+let viewerWrapper = $state<HTMLDivElement>();
 let embedApi: EmbedAPI | null = null;
 let activeRenderer: PixiRenderer | null = null;
 let removeE2ETestApi: (() => void) | null = null;
@@ -47,6 +54,27 @@ let removeE2ETestApi: (() => void) | null = null;
 function handleRendererReady(renderer: PixiRenderer | null): void {
 	activeRenderer = renderer;
 }
+
+/**
+ * The viewer area changes size when the side panel opens, collapses or is resized.
+ * Tell the viewer through the same `viewer-resize` event the code editor toggle uses.
+ */
+$effect(() => {
+	const wrapper = viewerWrapper;
+	if (!wrapper || typeof ResizeObserver === "undefined") return;
+	let frame = 0;
+	const observer = new ResizeObserver(() => {
+		cancelAnimationFrame(frame);
+		frame = requestAnimationFrame(() => {
+			wrapper.querySelector(".viewer-container")?.dispatchEvent(new CustomEvent("viewer-resize"));
+		});
+	});
+	observer.observe(wrapper);
+	return () => {
+		cancelAnimationFrame(frame);
+		observer.disconnect();
+	};
+});
 
 // Rate limit countdown interval (needs cleanup on unmount)
 let rateLimitCountdownInterval: NodeJS.Timeout | null = null;
@@ -361,6 +389,7 @@ onMount(async () => {
 		isInIframe = true;
 	}
 	embedMode = urlParams.get("embed") === "true" || isInIframe;
+	embedSidePanelRequested = ["1", "true"].includes(urlParams.get("sidepanel") ?? "");
 
 	if (!embedMode && !hasSeenHelpModal) {
 		showHelpModal = true;
@@ -556,7 +585,12 @@ onDestroy(() => {
 		<HeaderBar />
 	{/if}
 
-	<div class="viewer-wrapper">
+	<div class="app-body">
+	{#if showSidePanel}
+		<SidePanel />
+	{/if}
+
+	<div class="viewer-wrapper" bind:this={viewerWrapper}>
 		<RenderDiagnosticsBanner diagnostics={$gdsStore.renderDiagnostics} />
 		{#if $gdsStore.sceneIndex}
 			<TopCellSelector
@@ -616,6 +650,7 @@ onDestroy(() => {
 		<!-- Help Modal (shown on first page load) -->
 		<HelpModal visible={showHelpModal} onClose={handleCloseHelpModal} />
 	</div>
+	</div>
 
 	{#if !fullscreenMode}
 		{#if !embedMode}
@@ -645,8 +680,15 @@ onDestroy(() => {
 		background-color: #1a1a1a;
 	}
 
+	.app-body {
+		flex: 1;
+		display: flex;
+		min-height: 0;
+	}
+
 	.viewer-wrapper {
 		flex: 1;
+		min-width: 0;
 		overflow: hidden;
 		position: relative;
 	}
