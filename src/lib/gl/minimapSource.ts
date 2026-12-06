@@ -138,7 +138,8 @@ export function createMinimapSource(
 							ctx,
 							id,
 							fillColor,
-							style.patternOffset[layerId] as number,
+							// anchored at the bottom edge, as in the main view (KLayout)
+							(style.patternOffset[layerId] as number) + (ctx.canvas?.height ?? 0),
 						);
 					frameColor = rgbToHex(style.frameRGB, 3 * layerId);
 					ctx.lineWidth = 1;

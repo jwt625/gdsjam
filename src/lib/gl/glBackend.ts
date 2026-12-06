@@ -335,9 +335,11 @@ export class GLBackend {
 		gl.uniform1i(this.uniform(program, "u_patterns"), 1);
 		gl.uniform1i(this.uniform(program, "u_patternLayer"), slot.layer);
 		gl.uniform2i(this.uniform(program, "u_patternSize"), slot.width, slot.height);
-		gl.uniform1i(this.uniform(program, "u_patternOffset"), offset);
+		gl.uniform1i(
+			this.uniform(program, "u_patternOffset"),
+			((offset % slot.height) + slot.height) % slot.height,
+		);
 		gl.uniform1f(this.uniform(program, "u_dpr"), target.dpr);
-		gl.uniform1f(this.uniform(program, "u_viewHeight"), target.height);
 		return true;
 	}
 
@@ -529,6 +531,15 @@ export class GLBackend {
 		gl.useProgram(program);
 		gl.uniform1f(this.uniform(program, "u_scale"), camera.scale);
 		gl.uniform2f(this.uniform(program, "u_cssToClip"), 2 / target.cssWidth, 2 / target.cssHeight);
+	}
+
+	/** Pattern-mode frames snap to the CSS pixel grid (as in KLayout); off elsewhere. */
+	private setSnap(program: WebGLProgram, target: DrawTarget, on: boolean): void {
+		this.gl.uniform2f(
+			this.uniform(program, "u_snap"),
+			on ? target.cssWidth / 2 : 0,
+			on ? target.cssHeight / 2 : 0,
+		);
 	}
 
 	private setColor(
@@ -774,6 +785,7 @@ export class GLBackend {
 					edgeWidth = styles.frameWidthCss[layerId] as number;
 				} else if (!style.fill) edgeColor = frameRGB;
 				this.setCommonUniforms(outlineProgram, camera, target);
+				this.setSnap(outlineProgram, target, patternMode && override === null);
 				this.setColor(outlineProgram, edgeColor, colorOffset, edgeAlpha);
 				gl.uniform1f(this.uniform(outlineProgram, "u_halfWidth"), edgeWidth / 2);
 				gl.uniform1i(this.uniform(outlineProgram, "u_edges"), 0);
@@ -825,6 +837,7 @@ export class GLBackend {
 					// Proxy frame in the frame color, so sparse patterns never hide a proxy.
 					const program = this.programs.proxyFrame;
 					this.setCommonUniforms(program, camera, target);
+					this.setSnap(program, target, true);
 					this.setColor(program, frameRGB, colorOffset, 1);
 					gl.uniform1f(
 						this.uniform(program, "u_halfWidth"),

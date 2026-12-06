@@ -5,8 +5,8 @@
  *   so a layer properties file renders as it does in KLayout.
  * - Custom patterns (`C<n>` from a `.lyp` file, or any other id) are rows of
  *   "*"/"." or "1"/"0", up to 32 x 32.
- * - A pattern bit maps to one CSS pixel and is anchored to the view, not to the
- *   layout (as in KLayout).
+ * - A pattern bit maps to one CSS pixel and is anchored to the bottom-left of
+ *   the view, not to the layout (as in KLayout).
  */
 
 import { KLAYOUT_DITHER_PATTERNS } from "./klayoutDitherPatterns";

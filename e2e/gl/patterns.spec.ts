@@ -50,8 +50,9 @@ function coverageMask(pixels: number[]): Uint8Array {
 }
 
 /**
- * Mismatches between the mask and the pattern tiled from the target's top-left,
- * rows shifted down by the layer's stipple offset.
+ * Mismatches between the mask and the pattern tiled from the target's
+ * bottom-left (as in KLayout: row = (-1 - yFromBottom - offset) mod h, rows
+ * running top to bottom), shifted down by the layer's stipple offset.
  */
 function tileMismatches(
 	mask: Uint8Array,
@@ -61,7 +62,7 @@ function tileMismatches(
 	let mismatches = 0;
 	const h = pattern.height;
 	for (let y = 0; y < SIZE; y++) {
-		const row = (((y - offset) % h) + h) % h;
+		const row = (((y - SIZE - offset) % h) + h) % h;
 		for (let x = 0; x < SIZE; x++) {
 			const expected = pattern.bits[row * pattern.width + (x % pattern.width)] ?? 0;
 			if ((mask[y * SIZE + x] as number) !== expected) mismatches++;
@@ -206,6 +207,47 @@ test.describe("Fill patterns", () => {
 		expect(green.length).toBeLessThanOrEqual(4);
 		expect(Math.min(...green)).toBeGreaterThanOrEqual(30);
 		expect(Math.max(...green)).toBeLessThanOrEqual(33);
+	});
+
+	test("pattern-mode frames land on whole pixels, as in KLayout", async ({ page }, testInfo) => {
+		onlyGlProject(testInfo);
+		await openHarness(page, "layers-8", "&ui=0");
+		await page.evaluate(() => window.__GL_HARNESS__?.setFillMode("pattern"));
+		await idle(page);
+		const styles = (await page.evaluate(() =>
+			window.__GL_HARNESS__?.effectiveLayerStyles(),
+		)) as Record<string, { fillColor: string }>;
+		const color = hexToRGB((styles["1:0"] as { fillColor: string }).fillColor);
+		// Square 1 spans x 0..100 um, y 120..220 um. 0.3 um per pixel; the left
+		// edge sits 16.4 px from the crop's left side and the top edge 12.6 px
+		// below its top: KLayout draws them on pixel columns/rows round(s).
+		const minX = -4_920;
+		const maxY = 223_780;
+		const crop = { minX, minY: maxY - 19_200, maxX: minX + 19_200, maxY };
+		const pixels = (await page.evaluate(
+			({ crop, size }) => window.__GL_HARNESS__?.readbackStyled(crop, size, size, "pattern", 4),
+			{ crop, size: SIZE },
+		)) as number[];
+		// With 4x MSAA, any partial coverage would blend: only background and the
+		// layer color may appear.
+		let blendedPixels = 0;
+		for (let i = 0; i < SIZE * SIZE; i++) {
+			const px = [0, 1, 2].map((c) => pixels[4 * i + c] as number);
+			const isBg = px.every((v) => Math.abs(v - BG) <= 1);
+			const isLayer = px.every((v, c) => Math.abs(v - (color[c] as number)) <= 1);
+			if (!isBg && !isLayer) blendedPixels++;
+		}
+		expect(blendedPixels).toBe(0);
+		// Left frame on column round(16.4) = 16, top frame on row (from the top) 64 - 1 - round(64 - 12.6) = 12.
+		const at = (x: number, y: number) => pixels[4 * (y * SIZE + x)] as number;
+		for (const y of [30, 40, 50]) {
+			expect(Math.abs(at(16, y) - (color[0] as number))).toBeLessThanOrEqual(1);
+			expect(Math.abs(at(15, y) - BG)).toBeLessThanOrEqual(1);
+		}
+		for (const x of [30, 40, 50]) {
+			expect(Math.abs(at(x, 12) - (color[0] as number))).toBeLessThanOrEqual(1);
+			expect(Math.abs(at(x, 11) - BG)).toBeLessThanOrEqual(1);
+		}
 	});
 
 	test("proxies use the layer pattern with a frame; highlight stays solid", async ({

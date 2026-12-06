@@ -696,7 +696,8 @@ export class WebGLRenderer {
 		return this.isViewportLocked;
 	}
 
-	private camera(): Camera {
+	/** The view's camera (no pattern-mode grid shift). */
+	private viewCamera(): Camera {
 		return {
 			centerX: (this.cssWidth / 2 - this.vx) / this.vscale,
 			centerY: (this.vy - this.cssHeight / 2) / this.vscale,
@@ -704,6 +705,24 @@ export class WebGLRenderer {
 			widthCss: this.cssWidth,
 			heightCss: this.cssHeight,
 		};
+	}
+
+	/** Camera for drawing. */
+	private camera(): Camera {
+		return this.patternGridCamera(this.viewCamera());
+	}
+
+	/**
+	 * Pattern mode samples the layout as KLayout does: KLayout puts a coordinate
+	 * s (CSS px from the bottom-left) on pixel round(s), i.e. it samples pixel p
+	 * at s = p, while WebGL samples at the pixel center p + 0.5. Moving the
+	 * geometry up and right by half a CSS pixel makes fills and frames land on the
+	 * same pixels as in KLayout. Solid and outline modes are unchanged.
+	 */
+	private patternGridCamera(camera: Camera): Camera {
+		if (this.fillMode !== "pattern") return camera;
+		const half = 0.5 / camera.scale;
+		return { ...camera, centerX: camera.centerX - half, centerY: camera.centerY - half };
 	}
 
 	private viewportBounds(): BoundingBox {
@@ -799,7 +818,7 @@ export class WebGLRenderer {
 			this.documentUnits,
 		);
 		const target = { cx: (bbox.minX + bbox.maxX) / 2, cy: (bbox.minY + bbox.maxY) / 2, scale };
-		const camera = this.camera();
+		const camera = this.viewCamera();
 		if (options.animate === false || (options.durationMs ?? 300) <= 0) {
 			this.setViewportCenterAndScale(target.cx, target.cy, target.scale);
 			return true;
@@ -1173,13 +1192,13 @@ export class WebGLRenderer {
 		const scene = this.scene;
 		if (!backend || !scene) throw new Error("renderer has no scene");
 		const scale = width / (worldBounds.maxX - worldBounds.minX);
-		const camera: Camera = {
+		const camera: Camera = this.patternGridCamera({
 			centerX: (worldBounds.minX + worldBounds.maxX) / 2,
 			centerY: (worldBounds.minY + worldBounds.maxY) / 2,
 			scale,
 			widthCss: width,
 			heightCss: height,
-		};
+		});
 		const frame = new FrameBuilder();
 		frame.traverse(
 			scene,

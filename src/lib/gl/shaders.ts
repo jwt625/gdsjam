@@ -34,6 +34,26 @@ void main() {
  * texel). Six vertices per edge build a screen-space quad of constant CSS
  * width with square caps.
  */
+/**
+ * Pattern-mode frames are snapped to the CSS pixel grid as KLayout draws them
+ * (measured with the klayout module 0.30.5, 2026-12-05): KLayout puts a vertex
+ * at s CSS px from the bottom-left on pixel round(s); an odd-width line is
+ * centred on that pixel, an even-width one takes the extra pixel to the right
+ * and below. In pattern mode the renderer already moves the geometry by half a
+ * pixel (s' = s + 0.5, see WebGLRenderer.patternGridCamera), so the pixel is
+ * floor(s'). An axis-aligned frame then covers whole pixels (no partial
+ * coverage). `u_snap` = half the view in CSS px (0 = off).
+ */
+const SNAP = /* glsl */ `
+uniform vec2 u_snap;
+vec2 snapCss(vec2 p, float halfWidth) {
+	if (u_snap.x <= 0.0) return p;
+	float even = 1.0 - mod(floor(2.0 * halfWidth + 0.5), 2.0);
+	vec2 q = floor(p + u_snap) + 0.5 + even * vec2(0.5, -0.5);
+	return q - u_snap;
+}
+`;
+
 export const OUTLINE_VS = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
@@ -42,12 +62,13 @@ uniform sampler2D u_edges;
 uniform int u_texWidth;
 uniform float u_halfWidth;
 ${INSTANCE_ATTRIBUTES}
+${SNAP}
 void main() {
 	int edge = gl_VertexID / 6;
 	int corner = gl_VertexID - edge * 6;
 	vec4 e = texelFetch(u_edges, ivec2(edge % u_texWidth, edge / u_texWidth), 0);
-	vec2 s0 = toEye(e.xy) * u_scale;
-	vec2 s1 = toEye(e.zw) * u_scale;
+	vec2 s0 = snapCss(toEye(e.xy) * u_scale, u_halfWidth);
+	vec2 s1 = snapCss(toEye(e.zw) * u_scale, u_halfWidth);
 	vec2 d = s1 - s0;
 	float len = length(d);
 	vec2 dir = len > 1e-6 ? d / len : vec2(1.0, 0.0);
@@ -97,7 +118,7 @@ void main() {
 
 /**
  * Pattern fill (DevLog-008-08): one pattern bit per CSS pixel, anchored to the
- * top-left of the view. Clear bits are discarded. Patterns live in an R8
+ * bottom-left of the view (as in KLayout). Clear bits are discarded. Patterns live in an R8
  * array texture, one 32 x 32 layer per pattern; `u_patternSize` is the
  * pattern's own width and height, so any size up to 32 tiles exactly.
  * `u_patternOffset` shifts rows down per layer (KLayout's stipple offset).
@@ -111,14 +132,15 @@ uniform int u_patternLayer;
 uniform ivec2 u_patternSize;
 uniform int u_patternOffset;
 uniform float u_dpr;
-uniform float u_viewHeight;
 uniform vec4 u_color;
 out vec4 outColor;
 void main() {
-	vec2 css = floor(vec2(gl_FragCoord.x, u_viewHeight - gl_FragCoord.y) / u_dpr);
-	ivec2 p = ivec2(max(css, vec2(0.0)));
-	int row = (p.y - u_patternOffset) % u_patternSize.y;
-	ivec2 t = ivec2(p.x % u_patternSize.x, row < 0 ? row + u_patternSize.y : row);
+	// CSS pixel from the bottom-left of the view. As in KLayout, rows run top to
+	// bottom and are anchored at the bottom edge: row = (-1 - y - offset) mod h.
+	// u_patternOffset is pre-reduced to 0..h-1, so both % operands are >= 0.
+	ivec2 p = ivec2(max(floor(gl_FragCoord.xy / u_dpr), vec2(0.0)));
+	int row = u_patternSize.y - 1 - (p.y + u_patternOffset) % u_patternSize.y;
+	ivec2 t = ivec2(p.x % u_patternSize.x, row);
 	if (texelFetch(u_patterns, ivec3(t, u_patternLayer), 0).r < 0.5) discard;
 	outColor = u_color;
 }
@@ -136,14 +158,15 @@ layout(location = 2) in vec4 i_q1;
 uniform float u_scale;
 uniform vec2 u_cssToClip;
 uniform float u_halfWidth;
+${SNAP}
 vec2 corner(int k) {
 	return k == 0 ? i_q0.xy : k == 1 ? i_q0.zw : k == 2 ? i_q1.xy : i_q1.zw;
 }
 void main() {
 	int edge = gl_VertexID / 6;
 	int c = gl_VertexID - edge * 6;
-	vec2 s0 = corner(edge) * u_scale;
-	vec2 s1 = corner((edge + 1) & 3) * u_scale;
+	vec2 s0 = snapCss(corner(edge) * u_scale, u_halfWidth);
+	vec2 s1 = snapCss(corner((edge + 1) & 3) * u_scale, u_halfWidth);
 	vec2 d = s1 - s0;
 	float len = length(d);
 	vec2 dir = len > 1e-6 ? d / len : vec2(1.0, 0.0);
