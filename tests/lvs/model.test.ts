@@ -308,10 +308,9 @@ describe("hierarchy layout blocks (additive extension)", () => {
 	});
 	it("adds member paths outside the block (C4 amendment)", () => {
 		const r2 = miniRaw();
-		(r2.hierarchy as Record<string, unknown>[]).find((h) => h.id === "tx_mod")!.layout = {
-			paths: ["/tx/mzm"],
-			match: "alias",
-		};
+		const node = (r2.hierarchy as Record<string, unknown>[]).find((h) => h.id === "tx_mod");
+		expect(node).toBeDefined();
+		if (node) node.layout = { paths: ["/tx/mzm"], match: "alias" };
 		const i2 = buildIndex(parseManifestText(JSON.stringify(r2)).manifest);
 		const sel = { type: "hier", key: "tx_mod" } as const;
 		// mzm and its parts lie inside /tx/mzm; the monitor PD and the port lie outside

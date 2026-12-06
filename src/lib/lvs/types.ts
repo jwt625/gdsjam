@@ -77,7 +77,7 @@ export interface LvsSchematicGroup {
 	bbox: LvsBBox;
 }
 
-/** Optional schematic item role (C4 amendment); connector lines skip `wire` items. */
+/** Optional schematic item role (C4 amendment). */
 export type LvsItemKind = "device" | "wire" | "label" | "frame";
 export const LVS_ITEM_KINDS: readonly LvsItemKind[] = ["device", "wire", "label", "frame"];
 
@@ -184,12 +184,8 @@ export interface LayoutProbe {
 	setSpotlight?(enabled: boolean): void;
 	/** Faint outlines of all matched occurrences, or `null` to hide them. */
 	setOutlines?(sets: { paths: string[]; color: string }[] | null): void;
-	/** Client-space rectangle of an occurrence, for cross-pane connector lines. */
+	/** Client-space rectangle of an occurrence (locating occurrences on screen, e.g. in tests). */
 	getClientRect?(path: string): ClientRectLike | null;
-	/** Layout view changed (pan/zoom/resize). Returns an unsubscribe function. */
-	onViewChange?(cb: () => void): () => void;
-	/** Client-space rectangle of the layout view (connector lines end inside it). */
-	getViewClientRect?(): ClientRectLike | null;
 	/** True when the occurrence path exists in the loaded layout (report verification). */
 	pathExists?(path: string): boolean;
 	/** Release listeners and overlays. */

@@ -1,7 +1,6 @@
 <script module lang="ts">
 export interface LvsToggles {
 	outlines: boolean;
-	links: boolean;
 	spotlight: boolean;
 	fly: boolean;
 }
@@ -50,7 +49,6 @@ const MODES: [LvsMode, string, string][] = [
 ];
 const TOGGLES: [keyof LvsToggles, string, string][] = [
 	["outlines", "Outlines", "Faint outlines of every matched layout occurrence (O)"],
-	["links", "Links", "Connector lines between schematic and layout"],
 	["spotlight", "Spotlight", "Dim everything outside the selection"],
 	["fly", "Fly", "Zoom the layout and schematic to a selection on click"],
 ];

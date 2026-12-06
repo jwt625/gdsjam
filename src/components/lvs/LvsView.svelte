@@ -82,13 +82,12 @@ let hover = $state<LvsSel | null>(null);
 let pin = $state<LvsSel | null>(
 	untrack(() => (init.sel && selExists(index, init.sel) ? init.sel : null)),
 );
-let toggles = $state<LvsToggles>({ outlines: true, links: true, spotlight: true, fly: true });
+let toggles = $state<LvsToggles>({ outlines: true, spotlight: true, fly: true });
 let tab = $state<"tree" | "report">("tree");
 let leftFrac = $state(0.5);
 let svb = $state<VB | null>(init.svb ?? null);
 let tip = $state<{ x: number; y: number; title: string; sub: string } | null>(null);
 let layoutHit = $state<{ path: string; res: ReturnType<LvsIndex["resolvePath"]> } | null>(null);
-let links = $state<{ d: string; color: string; a: [number, number]; b: [number, number] }[]>([]);
 
 let root: HTMLDivElement;
 let rootWidth = $state(0);
@@ -222,72 +221,16 @@ $effect(() => {
 		const sel = selForPath(index, hit.path, mode);
 		setPin(sel, "layout", sel !== null);
 	});
-	const offView = p.onViewChange?.(scheduleLinks);
 	return () => {
 		offHover();
 		offPick();
-		offView?.();
 	};
-});
-
-// ---------- connector lines ----------
-let linkRaf = 0;
-function scheduleLinks(): void {
-	if (linkRaf) return;
-	linkRaf = requestAnimationFrame(() => {
-		linkRaf = 0;
-		computeLinks();
-	});
-}
-function computeLinks(): void {
-	if (!root || !toggles.links || !active || !probe?.getClientRect || !schematic) {
-		if (links.length) links = [];
-		return;
-	}
-	const view = probe.getViewClientRect?.() ?? null;
-	const lr = view
-		? { left: view.x, top: view.y, right: view.x + view.width, bottom: view.y + view.height }
-		: layoutHost?.getBoundingClientRect();
-	if (!lr) {
-		if (links.length) links = [];
-		return;
-	}
-	const out: typeof links = [];
-	for (const c of mem) {
-		if (out.length >= 48) break;
-		if (!index.isMatched(c)) continue;
-		// connector lines start at device symbols, never at waveguide or wire items
-		const a = schematic.anchorClient(c.id, { skipWires: true });
-		if (!a) continue;
-		const r = probe.getClientRect(c.layout.paths[0] as string);
-		if (!r) continue;
-		const b: [number, number] = [r.x + r.width / 2, r.y + r.height / 2];
-		if (b[0] < lr.left || b[0] > lr.right || b[1] < lr.top || b[1] > lr.bottom) continue;
-		const [x1, y1] = a;
-		const [x2, y2] = b;
-		const mx = (x1 + x2) / 2;
-		out.push({
-			d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`,
-			color: memberColor(index, active, c),
-			a: [x1, y1],
-			b: [x2, y2],
-		});
-	}
-	links = out;
-}
-$effect(() => {
-	void active;
-	void mem;
-	void toggles.links;
-	void leftFrac;
-	scheduleLinks();
 });
 
 // ---------- schematic view / URL ----------
 let urlTimer: ReturnType<typeof setTimeout> | undefined;
 function onSchematicView(vb: VB): void {
 	svb = vb;
-	scheduleLinks();
 }
 $effect(() => {
 	if (!syncUrl) return;
@@ -390,7 +333,6 @@ function trackMouse(ev: MouseEvent): void {
 
 onMount(() => {
 	if (layoutHost) onLayoutHost?.(layoutHost);
-	window.addEventListener("resize", scheduleLinks);
 	// layout hover tooltips follow the cursor over the viewer too, outside this element
 	window.addEventListener("mousemove", trackMouse, { passive: true });
 	if (pin && toggles.fly) {
@@ -407,7 +349,6 @@ onMount(() => {
 	}
 });
 onDestroy(() => {
-	cancelAnimationFrame(linkRaf);
 	clearTimeout(urlTimer);
 	if (syncUrl && typeof location !== "undefined") {
 		// LVS URL state belongs to the open view only
@@ -421,7 +362,6 @@ onDestroy(() => {
 		);
 	}
 	if (typeof window !== "undefined") {
-		window.removeEventListener("resize", scheduleLinks);
 		window.removeEventListener("mousemove", trackMouse);
 	}
 	probe?.clear();
@@ -518,15 +458,6 @@ onDestroy(() => {
 		</div>
 		{/if}
 	</div>
-	{#if links.length}
-		<svg class="conn" aria-hidden="true">
-			{#each links as l}
-				<path d={l.d} fill="none" stroke={l.color} stroke-width="1.3" stroke-dasharray="5 4" opacity="0.85" />
-				<circle cx={l.a[0]} cy={l.a[1]} r="2.8" fill={l.color} />
-				<circle cx={l.b[0]} cy={l.b[1]} r="2.8" fill={l.color} />
-			{/each}
-		</svg>
-	{/if}
 	{#if tip}
 		<div class="tip" style:left="{tip.x}px" style:top="{tip.y}px"><b>{tip.title}</b>{#if tip.sub}<br /><span>{tip.sub}</span>{/if}</div>
 	{/if}
@@ -644,14 +575,6 @@ onDestroy(() => {
 		min-height: 0;
 		overflow: hidden;
 		background: #08090b;
-	}
-	.conn {
-		position: fixed;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-		pointer-events: none;
-		z-index: 5;
 	}
 	.tip {
 		position: fixed;

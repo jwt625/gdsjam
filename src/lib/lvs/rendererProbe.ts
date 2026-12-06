@@ -180,7 +180,6 @@ abstract class OverlayProbe implements LayoutProbe {
 	protected readonly ctx: CanvasRenderingContext2D | null;
 	private readonly pickListeners = new Set<Listener<LayoutPickHit | null>>();
 	private readonly hoverListeners = new Set<Listener<LayoutPickHit | null>>();
-	private readonly viewListeners = new Set<() => void>();
 	private readonly bboxCache = new Map<string, WorldBox | null>();
 	private down: { x: number; y: number; id: number } | null = null;
 	private hoverPos: { x: number; y: number } | null = null;
@@ -279,16 +278,6 @@ abstract class OverlayProbe implements LayoutProbe {
 		return { x: r.x + cr.left, y: r.y + cr.top, width: r.width, height: r.height };
 	}
 
-	getViewClientRect(): ClientRectLike | null {
-		const r = this.host.canvas.getBoundingClientRect();
-		return { x: r.left, y: r.top, width: r.width, height: r.height };
-	}
-
-	onViewChange(cb: () => void): () => void {
-		this.viewListeners.add(cb);
-		return () => this.viewListeners.delete(cb);
-	}
-
 	pathExists(path: string): boolean {
 		return this.bbox(path) !== null;
 	}
@@ -310,7 +299,6 @@ abstract class OverlayProbe implements LayoutProbe {
 		this.overlay.remove();
 		this.pickListeners.clear();
 		this.hoverListeners.clear();
-		this.viewListeners.clear();
 	}
 
 	/** Cached occurrence bbox (null when the path does not resolve). */
@@ -408,7 +396,6 @@ abstract class OverlayProbe implements LayoutProbe {
 		if (key !== this.lastView) {
 			this.lastView = key;
 			this.dirty = true;
-			for (const cb of [...this.viewListeners]) cb();
 		}
 		if (this.dirty) {
 			this.dirty = false;

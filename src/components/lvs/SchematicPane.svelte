@@ -362,28 +362,6 @@ export function zoomTo(sel: LvsSel, memberIds: string[]): boolean {
 	return true;
 }
 
-/** Client coordinates of a component's schematic anchor, or null when not drawn or off-screen. */
-export function anchorClient(
-	id: string,
-	opts: { skipWires?: boolean } = {},
-): [number, number] | null {
-	const all = index.itemsByComp.get(id);
-	const items = opts.skipWires ? all?.filter((it) => it.kind !== "wire") : all;
-	if (!items?.length) return null;
-	const item = items.find((it) => !it.comps.length || it.comps[0] === id) ?? items[0];
-	if (!item) return null;
-	const el = itemEls.find((e) => e.item === item);
-	const a: [number, number] | null =
-		item.anchor ??
-		(el?.bbox ? [(el.bbox[0] + el.bbox[2]) / 2, (el.bbox[1] + el.bbox[3]) / 2] : null);
-	if (!a) return null;
-	const r = rect();
-	const x = r.left + ((a[0] - vb[0]) * r.width) / vb[2];
-	const y = r.top + ((a[1] - vb[1]) * r.height) / vb[3];
-	if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
-	return [x, y];
-}
-
 export function getViewBox(): VB {
 	return vb.slice() as VB;
 }

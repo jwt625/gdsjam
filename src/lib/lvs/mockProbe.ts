@@ -34,7 +34,6 @@ export class MockLayoutProbe implements LayoutProbe {
 	private hovered: Box | null = null;
 	private pickCbs = new Set<Cb<LayoutPickHit | null>>();
 	private hoverCbs = new Set<Cb<LayoutPickHit | null>>();
-	private viewCbs = new Set<() => void>();
 	private cx = 0;
 	private cy = 0;
 	private scale = 1;
@@ -110,10 +109,6 @@ export class MockLayoutProbe implements LayoutProbe {
 		const [x1, y1] = this.toScreen(b[2], b[1]);
 		return { x: r.left + x0, y: r.top + y0, width: x1 - x0, height: y1 - y0 };
 	}
-	onViewChange(cb: () => void): () => void {
-		this.viewCbs.add(cb);
-		return () => this.viewCbs.delete(cb);
-	}
 
 	// ---------- extras ----------
 	fitView(animate = true): void {
@@ -131,7 +126,6 @@ export class MockLayoutProbe implements LayoutProbe {
 		this.canvas.remove();
 		this.pickCbs.clear();
 		this.hoverCbs.clear();
-		this.viewCbs.clear();
 	}
 
 	// ---------- internals ----------
@@ -167,7 +161,6 @@ export class MockLayoutProbe implements LayoutProbe {
 		this.cy = cy;
 		this.scale = s;
 		this.schedule();
-		for (const f of this.viewCbs) f();
 	}
 	private animateTo(b: LvsBBox): void {
 		cancelAnimationFrame(this.anim);
@@ -190,7 +183,6 @@ export class MockLayoutProbe implements LayoutProbe {
 		this.canvas.width = Math.round(w * dpr);
 		this.canvas.height = Math.round(h * dpr);
 		this.draw();
-		for (const f of this.viewCbs) f();
 	}
 	private pickAt(sx: number, sy: number): Box | null {
 		const [x, y] = this.toWorld(sx, sy);
