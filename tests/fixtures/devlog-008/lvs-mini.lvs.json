@@ -1,0 +1,861 @@
+{
+ "schema": "gdsjam.lvs/1",
+ "design": {
+  "name": "Mini PIC (synthetic)",
+  "gdsFile": "mini_pic.gds",
+  "topCell": "mini_pic",
+  "units": "um"
+ },
+ "provenance": {
+  "source": "hand-written test fixture",
+  "generator": "manual",
+  "generatedAt": "2026-12-05",
+  "credit": "synthetic"
+ },
+ "categories": {
+  "laser": {
+   "name": "Laser section",
+   "color": "#ff5252",
+   "desc": "Gain and mirror sections of the laser."
+  },
+  "splitter": {
+   "name": "Splitter",
+   "color": "#448aff",
+   "desc": "1x2 and 2x2 splitters and combiners."
+  },
+  "mod": {
+   "name": "Modulator",
+   "color": "#e040fb",
+   "desc": "Phase-modulator arms."
+  },
+  "pd": {
+   "name": "Photodetector",
+   "color": "#c6ff00",
+   "desc": "Monitor and receiver photodetectors."
+  },
+  "port": {
+   "name": "Facet port",
+   "color": "#69f0ae",
+   "desc": "Edge couplers at the facet."
+  },
+  "term": {
+   "name": "Terminator",
+   "color": "#90a4ae",
+   "desc": "Light dumps."
+  },
+  "mark": {
+   "name": "Mark",
+   "color": "#e0e0e0",
+   "desc": "Alignment marks."
+  }
+ },
+ "hierarchy": [
+  {
+   "id": "die",
+   "name": "Mini PIC",
+   "kind": "die",
+   "parent": null,
+   "category": null,
+   "desc": "Synthetic two-unit test die."
+  },
+  {
+   "id": "tx",
+   "name": "TX unit",
+   "kind": "subsystem",
+   "parent": "die",
+   "category": null,
+   "color": "#ffd740",
+   "desc": "Laser and modulator."
+  },
+  {
+   "id": "tx_laser",
+   "name": "TX laser",
+   "kind": "subsystem",
+   "parent": "tx",
+   "category": null,
+   "color": "#ff5252"
+  },
+  {
+   "id": "tx_mod",
+   "name": "TX modulator",
+   "kind": "subsystem",
+   "parent": "tx",
+   "category": null,
+   "color": "#e040fb"
+  },
+  {
+   "id": "rx",
+   "name": "RX unit",
+   "kind": "subsystem",
+   "parent": "die",
+   "category": null,
+   "color": "#69f0ae",
+   "desc": "Receiver with a two-element PD array."
+  }
+ ],
+ "components": [
+  {
+   "id": "laser_gain",
+   "name": "Laser gain section",
+   "short": "gain",
+   "category": "laser",
+   "subsystem": "tx_laser",
+   "parent": null,
+   "conf": "L",
+   "desc": "",
+   "labels": [],
+   "layout": {
+    "paths": [
+     "/tx/laser/gain"
+    ],
+    "match": "exact",
+    "note": ""
+   }
+  },
+  {
+   "id": "laser_dbr_n",
+   "name": "North DBR mirror",
+   "short": "DBR N",
+   "category": "laser",
+   "subsystem": "tx_laser",
+   "parent": null,
+   "conf": "L",
+   "desc": "",
+   "labels": [],
+   "layout": {
+    "paths": [
+     "/tx/laser/dbr@1"
+    ],
+    "match": "alias",
+    "note": "instance name dbr is duplicated; ordinal used"
+   }
+  },
+  {
+   "id": "laser_dbr_s",
+   "name": "South DBR mirror",
+   "short": "DBR S",
+   "category": "laser",
+   "subsystem": "tx_laser",
+   "parent": null,
+   "conf": "L",
+   "desc": "",
+   "labels": [],
+   "layout": {
+    "paths": [
+     "/tx/laser/dbr_s"
+    ],
+    "match": "exact",
+    "note": ""
+   }
+  },
+  {
+   "id": "mzm",
+   "name": "Mach-Zehnder modulator",
+   "short": "MZM",
+   "category": "mod",
+   "subsystem": "tx_mod",
+   "parent": null,
+   "conf": "L",
+   "desc": "Push-pull MZM with two arms.",
+   "labels": [],
+   "layout": {
+    "paths": [
+     "/tx/mzm"
+    ],
+    "match": "exact",
+    "note": ""
+   }
+  },
+  {
+   "id": "mzm_split",
+   "name": "Input splitter",
+   "short": "MMI in",
+   "category": "splitter",
+   "subsystem": null,
+   "parent": "mzm",
+   "conf": "L",
+   "desc": "",
+   "labels": [],
+   "layout": {
+    "paths": [
+     "/tx/mzm/mmi_in"
+    ],
+    "match": "exact",
+    "note": ""
+   }
+  },
+  {
+   "id": "mzm_arm_a",
+   "name": "Arm A",
+   "short": "arm A",
+   "category": "mod",
+   "subsystem": null,
+   "parent": "mzm",
+   "conf": "I",
+   "desc": "",
+   "labels": [],
+   "layout": {
+    "paths": [
+     "/tx/mzm/arm_a"
+    ],
+    "match": "geometry",
+    "note": "matched by bbox overlap"
+   }
+  },
+  {
+   "id": "mzm_arm_b",
+   "name": "Arm B",
+   "short": "arm B",
+   "category": "mod",
+   "subsystem": null,
+   "parent": "mzm",
+   "conf": "I",
+   "desc": "",
+   "labels": [],
+   "layout": {
+    "paths": [],
+    "match": "none",
+    "note": "no named instance in the layout"
+   }
+  },
+  {
+   "id": "mzm_comb",
+   "name": "Output combiner",
+   "short": "MMI out",
+   "category": "splitter",
+   "subsystem": null,
+   "parent": "mzm",
+   "conf": "L",
+   "desc": "",
+   "labels": [],
+   "layout": {
+    "paths": [
+     "/tx/mzm/mmi_out"
+    ],
+    "match": "exact",
+    "note": ""
+   }
+  },
+  {
+   "id": "tx_mpd",
+   "name": "TX monitor PD",
+   "short": "MPD",
+   "category": "pd",
+   "subsystem": "tx_mod",
+   "parent": null,
+   "conf": "L",
+   "desc": "",
+   "labels": [],
+   "layout": {
+    "paths": [
+     "/tx/mpd@4"
+    ],
+    "match": "alias",
+    "note": ""
+   }
+  },
+  {
+   "id": "tx_port",
+   "name": "TX facet port",
+   "short": "TE out",
+   "category": "port",
+   "subsystem": "tx_mod",
+   "parent": null,
+   "conf": "L",
+   "desc": "",
+   "labels": [],
+   "layout": {
+    "paths": [
+     "/tx/port_te"
+    ],
+    "match": "exact",
+    "note": ""
+   }
+  },
+  {
+   "id": "rx_port",
+   "name": "RX signal port",
+   "short": "RX in",
+   "category": "port",
+   "subsystem": "rx",
+   "parent": null,
+   "conf": "L",
+   "desc": "",
+   "labels": [],
+   "layout": {
+    "paths": [
+     "/rx/port"
+    ],
+    "match": "exact",
+    "note": ""
+   }
+  },
+  {
+   "id": "rx_split",
+   "name": "RX splitter",
+   "short": "MMI",
+   "category": "splitter",
+   "subsystem": "rx",
+   "parent": null,
+   "conf": "L",
+   "desc": "",
+   "labels": [],
+   "layout": {
+    "paths": [
+     "/rx/mmi"
+    ],
+    "match": "exact",
+    "note": ""
+   }
+  },
+  {
+   "id": "rx_pd1",
+   "name": "RX PD 1",
+   "short": "PD1",
+   "category": "pd",
+   "subsystem": "rx",
+   "parent": null,
+   "conf": "L",
+   "desc": "",
+   "labels": [],
+   "layout": {
+    "paths": [
+     "/rx/pd_array@0[0,0]"
+    ],
+    "match": "exact",
+    "note": ""
+   }
+  },
+  {
+   "id": "rx_pd2",
+   "name": "RX PD 2",
+   "short": "PD2",
+   "category": "pd",
+   "subsystem": "rx",
+   "parent": null,
+   "conf": "L",
+   "desc": "",
+   "labels": [],
+   "layout": {
+    "paths": [
+     "/rx/pd_array@0[1,0]"
+    ],
+    "match": "exact",
+    "note": ""
+   }
+  },
+  {
+   "id": "rx_term",
+   "name": "RX terminator",
+   "short": "term",
+   "category": "term",
+   "subsystem": "rx",
+   "parent": null,
+   "conf": "I",
+   "desc": "",
+   "labels": [],
+   "layout": {
+    "paths": [],
+    "match": "none",
+    "note": ""
+   }
+  },
+  {
+   "id": "align_mark",
+   "name": "Alignment mark",
+   "short": "mark",
+   "category": "mark",
+   "subsystem": null,
+   "parent": null,
+   "conf": "L",
+   "desc": "",
+   "labels": [],
+   "layout": {
+    "paths": [
+     "/marks/m@0"
+    ],
+    "match": "exact",
+    "note": ""
+   }
+  }
+ ],
+ "connections": [
+  {
+   "from": "laser_gain",
+   "to": "laser_dbr_n",
+   "note": ""
+  },
+  {
+   "from": "laser_dbr_n",
+   "to": "mzm_split",
+   "note": ""
+  },
+  {
+   "from": "mzm_split",
+   "to": "mzm_arm_a",
+   "note": ""
+  },
+  {
+   "from": "mzm_split",
+   "to": "mzm_arm_b",
+   "note": ""
+  },
+  {
+   "from": "mzm_arm_a",
+   "to": "mzm_comb",
+   "note": ""
+  },
+  {
+   "from": "mzm_arm_b",
+   "to": "mzm_comb",
+   "note": ""
+  },
+  {
+   "from": "mzm_comb",
+   "to": "tx_mpd",
+   "note": ""
+  },
+  {
+   "from": "mzm_comb",
+   "to": "tx_port",
+   "note": ""
+  },
+  {
+   "from": "rx_port",
+   "to": "rx_split",
+   "note": ""
+  },
+  {
+   "from": "rx_split",
+   "to": "rx_pd1",
+   "note": ""
+  },
+  {
+   "from": "rx_split",
+   "to": "rx_pd2",
+   "note": ""
+  },
+  {
+   "from": "rx_split",
+   "to": "rx_term",
+   "note": ""
+  }
+ ],
+ "schematic": {
+  "viewBox": [
+   0,
+   0,
+   600,
+   300
+  ],
+  "groups": [
+   {
+    "id": "die",
+    "bbox": [
+     0,
+     0,
+     600,
+     300
+    ]
+   },
+   {
+    "id": "tx",
+    "bbox": [
+     10,
+     15,
+     390,
+     260
+    ]
+   },
+   {
+    "id": "tx_laser",
+    "bbox": [
+     25,
+     80,
+     80,
+     250
+    ]
+   },
+   {
+    "id": "tx_mod",
+    "bbox": [
+     120,
+     50,
+     390,
+     215
+    ]
+   },
+   {
+    "id": "rx",
+    "bbox": [
+     410,
+     15,
+     590,
+     240
+    ]
+   },
+   {
+    "id": "mzm",
+    "bbox": [
+     125,
+     55,
+     335,
+     185
+    ]
+   }
+  ],
+  "items": [
+   {
+    "comps": [],
+    "draw": "<text x=\"20\" y=\"30\" font-size=\"11\" fill=\"#e0e4ea\" text-anchor=\"start\" font-weight=\"600\">TX unit</text>"
+   },
+   {
+    "comps": [],
+    "draw": "<text x=\"420\" y=\"30\" font-size=\"11\" fill=\"#e0e4ea\" text-anchor=\"start\" font-weight=\"600\">RX unit</text>"
+   },
+   {
+    "comps": [
+     "laser_dbr_s"
+    ],
+    "anchor": [
+     52.0,
+     220.0
+    ],
+    "draw": "<rect x=\"40\" y=\"200\" width=\"24\" height=\"40\" stroke=\"currentColor\" stroke-width=\"1.3\" fill=\"currentColor\" fill-opacity=\"0.13\"/><text x=\"52.0\" y=\"223.5\" font-size=\"9\" fill=\"#c9ced6\" text-anchor=\"middle\" pointer-events=\"none\">S</text>",
+    "hit": "<rect x=\"38\" y=\"198\" width=\"28\" height=\"44\" fill=\"transparent\" pointer-events=\"all\"/>",
+    "highlight": "<rect x=\"37\" y=\"197\" width=\"30\" height=\"46\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [
+     "laser_gain"
+    ],
+    "anchor": [
+     52.0,
+     168.0
+    ],
+    "draw": "<rect x=\"40\" y=\"140\" width=\"24\" height=\"56\" stroke=\"currentColor\" stroke-width=\"1.3\" fill=\"currentColor\" fill-opacity=\"0.13\"/><text x=\"52.0\" y=\"171.5\" font-size=\"9\" fill=\"#c9ced6\" text-anchor=\"middle\" pointer-events=\"none\">G</text>",
+    "hit": "<rect x=\"38\" y=\"138\" width=\"28\" height=\"60\" fill=\"transparent\" pointer-events=\"all\"/>",
+    "highlight": "<rect x=\"37\" y=\"137\" width=\"30\" height=\"62\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [
+     "laser_dbr_n"
+    ],
+    "anchor": [
+     52.0,
+     113.0
+    ],
+    "draw": "<rect x=\"40\" y=\"90\" width=\"24\" height=\"46\" stroke=\"currentColor\" stroke-width=\"1.3\" fill=\"currentColor\" fill-opacity=\"0.13\"/><text x=\"52.0\" y=\"116.5\" font-size=\"9\" fill=\"#c9ced6\" text-anchor=\"middle\" pointer-events=\"none\">N</text>",
+    "hit": "<rect x=\"38\" y=\"88\" width=\"28\" height=\"50\" fill=\"transparent\" pointer-events=\"all\"/>",
+    "highlight": "<rect x=\"37\" y=\"87\" width=\"30\" height=\"52\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [],
+    "anchor": [
+     120,
+     70
+    ],
+    "draw": "<polyline points=\"52,90 52,70 120,70 120,120 140,120\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" opacity=\"0.75\"/>",
+    "hit": "<polyline points=\"52,90 52,70 120,70 120,120 140,120\" fill=\"none\" stroke=\"transparent\" stroke-width=\"8\" pointer-events=\"stroke\"/>",
+    "highlight": "<polyline points=\"52,90 52,70 120,70 120,120 140,120\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [
+     "mzm"
+    ],
+    "anchor": [
+     230.0,
+     120.0
+    ],
+    "draw": "<rect x=\"130\" y=\"60\" width=\"200\" height=\"120\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"0.8\" stroke-dasharray=\"3 2\"/>",
+    "hit": "<rect x=\"130\" y=\"60\" width=\"200\" height=\"120\" fill=\"none\" stroke=\"transparent\" stroke-width=\"5\" pointer-events=\"stroke\"/>",
+    "highlight": "<rect x=\"127\" y=\"57\" width=\"206\" height=\"126\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [
+     "mzm_split"
+    ],
+    "anchor": [
+     153.0,
+     120.0
+    ],
+    "draw": "<polygon points=\"140,116.0 166,96 166,144 140,124.0\" stroke=\"currentColor\" stroke-width=\"1.3\" fill=\"currentColor\" fill-opacity=\"0.13\"/>",
+    "hit": "<rect x=\"138\" y=\"94\" width=\"30\" height=\"52\" fill=\"transparent\" pointer-events=\"all\"/>",
+    "highlight": "<rect x=\"137\" y=\"93\" width=\"32\" height=\"54\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [],
+    "anchor": [
+     190,
+     90
+    ],
+    "draw": "<polyline points=\"166,104 190,90 200,90\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" opacity=\"0.75\"/>",
+    "hit": "<polyline points=\"166,104 190,90 200,90\" fill=\"none\" stroke=\"transparent\" stroke-width=\"8\" pointer-events=\"stroke\"/>",
+    "highlight": "<polyline points=\"166,104 190,90 200,90\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [],
+    "anchor": [
+     190,
+     150
+    ],
+    "draw": "<polyline points=\"166,136 190,150 200,150\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" opacity=\"0.75\"/>",
+    "hit": "<polyline points=\"166,136 190,150 200,150\" fill=\"none\" stroke=\"transparent\" stroke-width=\"8\" pointer-events=\"stroke\"/>",
+    "highlight": "<polyline points=\"166,136 190,150 200,150\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [
+     "mzm_arm_a"
+    ],
+    "anchor": [
+     240.0,
+     90.0
+    ],
+    "draw": "<rect x=\"200\" y=\"82\" width=\"80\" height=\"16\" stroke=\"currentColor\" stroke-width=\"1.3\" fill=\"currentColor\" fill-opacity=\"0.13\"/><text x=\"240.0\" y=\"93.5\" font-size=\"9\" fill=\"#c9ced6\" text-anchor=\"middle\" pointer-events=\"none\">arm A</text>",
+    "hit": "<rect x=\"198\" y=\"80\" width=\"84\" height=\"20\" fill=\"transparent\" pointer-events=\"all\"/>",
+    "highlight": "<rect x=\"197\" y=\"79\" width=\"86\" height=\"22\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [
+     "mzm_arm_b"
+    ],
+    "anchor": [
+     240.0,
+     150.0
+    ],
+    "draw": "<rect x=\"200\" y=\"142\" width=\"80\" height=\"16\" stroke=\"currentColor\" stroke-width=\"1.3\" fill=\"currentColor\" fill-opacity=\"0.13\"/><text x=\"240.0\" y=\"153.5\" font-size=\"9\" fill=\"#c9ced6\" text-anchor=\"middle\" pointer-events=\"none\">arm B</text>",
+    "hit": "<rect x=\"198\" y=\"140\" width=\"84\" height=\"20\" fill=\"transparent\" pointer-events=\"all\"/>",
+    "highlight": "<rect x=\"197\" y=\"139\" width=\"86\" height=\"22\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [],
+    "anchor": [
+     300,
+     104
+    ],
+    "draw": "<polyline points=\"280,90 300,104\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" opacity=\"0.75\"/>",
+    "hit": "<polyline points=\"280,90 300,104\" fill=\"none\" stroke=\"transparent\" stroke-width=\"8\" pointer-events=\"stroke\"/>",
+    "highlight": "<polyline points=\"280,90 300,104\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [],
+    "anchor": [
+     300,
+     136
+    ],
+    "draw": "<polyline points=\"280,150 300,136\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" opacity=\"0.75\"/>",
+    "hit": "<polyline points=\"280,150 300,136\" fill=\"none\" stroke=\"transparent\" stroke-width=\"8\" pointer-events=\"stroke\"/>",
+    "highlight": "<polyline points=\"280,150 300,136\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [
+     "mzm_comb"
+    ],
+    "anchor": [
+     312.0,
+     120.0
+    ],
+    "draw": "<polygon points=\"300,96 324,116.0 324,124.0 300,144\" stroke=\"currentColor\" stroke-width=\"1.3\" fill=\"currentColor\" fill-opacity=\"0.13\"/>",
+    "hit": "<rect x=\"298\" y=\"94\" width=\"28\" height=\"52\" fill=\"transparent\" pointer-events=\"all\"/>",
+    "highlight": "<rect x=\"297\" y=\"93\" width=\"30\" height=\"54\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [],
+    "anchor": [
+     350,
+     120
+    ],
+    "draw": "<polyline points=\"324,120 350,120\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" opacity=\"0.75\"/>",
+    "hit": "<polyline points=\"324,120 350,120\" fill=\"none\" stroke=\"transparent\" stroke-width=\"8\" pointer-events=\"stroke\"/>",
+    "highlight": "<polyline points=\"324,120 350,120\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [
+     "tx_mpd"
+    ],
+    "anchor": [
+     347.0,
+     197.0
+    ],
+    "draw": "<polygon points=\"340,190 351,197.0 340,204\" stroke=\"currentColor\" stroke-width=\"1.3\" fill=\"currentColor\" fill-opacity=\"0.13\"/><line x1=\"352\" y1=\"190\" x2=\"352\" y2=\"204\" stroke=\"currentColor\" stroke-width=\"1.6\"/>",
+    "hit": "<rect x=\"338\" y=\"188\" width=\"18\" height=\"18\" fill=\"transparent\" pointer-events=\"all\"/>",
+    "highlight": "<rect x=\"337\" y=\"187\" width=\"20\" height=\"20\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [],
+    "anchor": [
+     337,
+     197
+    ],
+    "draw": "<polyline points=\"337,120 337,197 340,197\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" opacity=\"0.75\"/>",
+    "hit": "<polyline points=\"337,120 337,197 340,197\" fill=\"none\" stroke=\"transparent\" stroke-width=\"8\" pointer-events=\"stroke\"/>",
+    "highlight": "<polyline points=\"337,120 337,197 340,197\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [
+     "tx_port"
+    ],
+    "anchor": [
+     363.0,
+     120.0
+    ],
+    "draw": "<rect x=\"352\" y=\"112\" width=\"22\" height=\"16\" stroke=\"currentColor\" stroke-width=\"1.3\" fill=\"currentColor\" fill-opacity=\"0.13\"/>",
+    "hit": "<rect x=\"350\" y=\"110\" width=\"26\" height=\"20\" fill=\"transparent\" pointer-events=\"all\"/>",
+    "highlight": "<rect x=\"349\" y=\"109\" width=\"28\" height=\"22\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [],
+    "draw": "<text x=\"360\" y=\"108\" font-size=\"9\" fill=\"#e0e4ea\" text-anchor=\"middle\" font-weight=\"600\">TE out</text>"
+   },
+   {
+    "comps": [
+     "rx_port"
+    ],
+    "anchor": [
+     431.0,
+     140.0
+    ],
+    "draw": "<rect x=\"420\" y=\"132\" width=\"22\" height=\"16\" stroke=\"currentColor\" stroke-width=\"1.3\" fill=\"currentColor\" fill-opacity=\"0.13\"/>",
+    "hit": "<rect x=\"418\" y=\"130\" width=\"26\" height=\"20\" fill=\"transparent\" pointer-events=\"all\"/>",
+    "highlight": "<rect x=\"417\" y=\"129\" width=\"28\" height=\"22\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [],
+    "draw": "<text x=\"431\" y=\"162\" font-size=\"9\" fill=\"#e0e4ea\" text-anchor=\"middle\" font-weight=\"600\">RX in</text>"
+   },
+   {
+    "comps": [],
+    "anchor": [
+     470,
+     140
+    ],
+    "draw": "<polyline points=\"442,140 470,140\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" opacity=\"0.75\"/>",
+    "hit": "<polyline points=\"442,140 470,140\" fill=\"none\" stroke=\"transparent\" stroke-width=\"8\" pointer-events=\"stroke\"/>",
+    "highlight": "<polyline points=\"442,140 470,140\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [
+     "rx_split"
+    ],
+    "anchor": [
+     483.0,
+     140.0
+    ],
+    "draw": "<polygon points=\"470,136.0 496,116 496,164 470,144.0\" stroke=\"currentColor\" stroke-width=\"1.3\" fill=\"currentColor\" fill-opacity=\"0.13\"/>",
+    "hit": "<rect x=\"468\" y=\"114\" width=\"30\" height=\"52\" fill=\"transparent\" pointer-events=\"all\"/>",
+    "highlight": "<rect x=\"467\" y=\"113\" width=\"32\" height=\"54\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [],
+    "anchor": [
+     530,
+     100
+    ],
+    "draw": "<polyline points=\"496,126 530,100\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" opacity=\"0.75\"/>",
+    "hit": "<polyline points=\"496,126 530,100\" fill=\"none\" stroke=\"transparent\" stroke-width=\"8\" pointer-events=\"stroke\"/>",
+    "highlight": "<polyline points=\"496,126 530,100\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [],
+    "anchor": [
+     530,
+     180
+    ],
+    "draw": "<polyline points=\"496,154 530,180\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" opacity=\"0.75\"/>",
+    "hit": "<polyline points=\"496,154 530,180\" fill=\"none\" stroke=\"transparent\" stroke-width=\"8\" pointer-events=\"stroke\"/>",
+    "highlight": "<polyline points=\"496,154 530,180\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [
+     "rx_pd1"
+    ],
+    "anchor": [
+     537.0,
+     100.0
+    ],
+    "draw": "<polygon points=\"530,93 541,100.0 530,107\" stroke=\"currentColor\" stroke-width=\"1.3\" fill=\"currentColor\" fill-opacity=\"0.13\"/><line x1=\"542\" y1=\"93\" x2=\"542\" y2=\"107\" stroke=\"currentColor\" stroke-width=\"1.6\"/>",
+    "hit": "<rect x=\"528\" y=\"91\" width=\"18\" height=\"18\" fill=\"transparent\" pointer-events=\"all\"/>",
+    "highlight": "<rect x=\"527\" y=\"90\" width=\"20\" height=\"20\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [
+     "rx_pd2"
+    ],
+    "anchor": [
+     537.0,
+     180.0
+    ],
+    "draw": "<polygon points=\"530,173 541,180.0 530,187\" stroke=\"currentColor\" stroke-width=\"1.3\" fill=\"currentColor\" fill-opacity=\"0.13\"/><line x1=\"542\" y1=\"173\" x2=\"542\" y2=\"187\" stroke=\"currentColor\" stroke-width=\"1.6\"/>",
+    "hit": "<rect x=\"528\" y=\"171\" width=\"18\" height=\"18\" fill=\"transparent\" pointer-events=\"all\"/>",
+    "highlight": "<rect x=\"527\" y=\"170\" width=\"20\" height=\"20\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [
+     "rx_term"
+    ],
+    "anchor": [
+     504.0,
+     224.0
+    ],
+    "draw": "<rect x=\"500\" y=\"220\" width=\"8\" height=\"8\" stroke=\"currentColor\" stroke-width=\"1.3\" fill=\"currentColor\" fill-opacity=\"0.13\"/>",
+    "hit": "<rect x=\"498\" y=\"218\" width=\"12\" height=\"12\" fill=\"transparent\" pointer-events=\"all\"/>",
+    "highlight": "<rect x=\"497\" y=\"217\" width=\"14\" height=\"14\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [],
+    "anchor": [
+     483,
+     224
+    ],
+    "draw": "<polyline points=\"483,164 483,224 500,224\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" opacity=\"0.75\"/>",
+    "hit": "<polyline points=\"483,164 483,224 500,224\" fill=\"none\" stroke=\"transparent\" stroke-width=\"8\" pointer-events=\"stroke\"/>",
+    "highlight": "<polyline points=\"483,164 483,224 500,224\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [
+     "align_mark"
+    ],
+    "anchor": [
+     566.0,
+     266.0
+    ],
+    "draw": "<rect x=\"560\" y=\"260\" width=\"12\" height=\"12\" stroke=\"currentColor\" stroke-width=\"1.3\" fill=\"currentColor\" fill-opacity=\"0.13\"/><text x=\"566.0\" y=\"269.5\" font-size=\"9\" fill=\"#c9ced6\" text-anchor=\"middle\" pointer-events=\"none\">+</text>",
+    "hit": "<rect x=\"558\" y=\"258\" width=\"16\" height=\"16\" fill=\"transparent\" pointer-events=\"all\"/>",
+    "highlight": "<rect x=\"557\" y=\"257\" width=\"18\" height=\"18\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+   },
+   {
+    "comps": [],
+    "draw": "<text x=\"20\" y=\"290\" font-size=\"8\" fill=\"#6b7380\" text-anchor=\"start\" font-weight=\"400\">Synthetic fixture for unit tests and the dev harness.</text>"
+   }
+  ]
+ },
+ "layoutOnly": [
+  {
+   "path": "/metal_tx",
+   "kind": "routing"
+  },
+  {
+   "path": "/fill",
+   "kind": "fill"
+  },
+  {
+   "path": "/frame",
+   "kind": "frame"
+  }
+ ],
+ "nets": [
+  {
+   "name": "mpd_bias",
+   "kind": "electrical",
+   "labels": [
+    {
+     "path": "/metal_tx",
+     "xy": [
+      880,
+      860
+     ]
+    }
+   ]
+  }
+ ]
+}

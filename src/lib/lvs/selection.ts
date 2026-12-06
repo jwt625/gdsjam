@@ -1,0 +1,245 @@
+/**
+ * Selection model for the LVS view: mode, hover vs pin, members and highlight sets.
+ * Framework-free; components subscribe to changes.
+ */
+
+import type { LvsIndex } from "./lvsIndex";
+import type { LayoutHighlightSet, LvsComponent } from "./types";
+
+export type LvsMode = "component" | "category" | "subsystem";
+export const LVS_MODES: readonly LvsMode[] = ["component", "category", "subsystem"];
+
+export type LvsSelType = "comp" | "cat" | "hier" | "subcat";
+export interface LvsSel {
+	type: LvsSelType;
+	/** comp: component id; cat: category id; hier: hierarchy id; subcat: `<hierarchy id>|<category id>`. */
+	key: string;
+}
+
+export function selKey(sel: LvsSel | null): string {
+	return sel ? `${sel.type}:${sel.key}` : "";
+}
+
+export function parseSelKey(s: string): LvsSel | null {
+	const i = s.indexOf(":");
+	if (i <= 0) return null;
+	const type = s.slice(0, i);
+	const key = s.slice(i + 1);
+	if (!key || !["comp", "cat", "hier", "subcat"].includes(type)) return null;
+	if (type === "subcat" && !key.includes("|")) return null;
+	return { type: type as LvsSelType, key };
+}
+
+export function sameSel(a: LvsSel | null, b: LvsSel | null): boolean {
+	return !!a && !!b && a.type === b.type && a.key === b.key;
+}
+
+/** True when the selection refers to something that exists in the index. */
+export function selExists(index: LvsIndex, sel: LvsSel): boolean {
+	switch (sel.type) {
+		case "comp":
+			return index.compById.has(sel.key);
+		case "cat":
+			return index.compsByCategory.has(sel.key) || sel.key in index.manifest.categories;
+		case "hier":
+			return index.hierById.has(sel.key);
+		case "subcat": {
+			const [h, c] = sel.key.split("|");
+			return index.hierById.has(h as string) && (c as string).length > 0;
+		}
+	}
+}
+
+/** Subsystem (hierarchy node) a component belongs to, inherited from its top-level parent. */
+export function subsystemOf(index: LvsIndex, compId: string): string | null {
+	const chain = index.compChain(compId);
+	for (let i = chain.length - 1; i >= 0; i--) {
+		const s = (chain[i] as LvsComponent).subsystem;
+		if (s !== null) return s;
+	}
+	return null;
+}
+
+/** What a hover/click on a component selects in the given mode. */
+export function selForComponent(index: LvsIndex, compId: string, mode: LvsMode): LvsSel {
+	const c = index.compById.get(compId);
+	if (!c || mode === "component") return { type: "comp", key: compId };
+	if (mode === "category") return { type: "cat", key: c.category };
+	const sub = subsystemOf(index, compId);
+	return sub !== null ? { type: "hier", key: sub } : { type: "comp", key: compId };
+}
+
+/** Member components of a selection (a component includes its parts). */
+export function members(index: LvsIndex, sel: LvsSel | null): LvsComponent[] {
+	if (!sel) return [];
+	switch (sel.type) {
+		case "comp":
+			return index.compWithParts(sel.key);
+		case "cat":
+			return index.compsByCategory.get(sel.key) ?? [];
+		case "hier":
+			return index.compsUnderHier(sel.key);
+		case "subcat": {
+			const [h, cat] = sel.key.split("|") as [string, string];
+			return (index.compsDirect.get(h) ?? [])
+				.filter((c) => c.category === cat)
+				.flatMap((c) => index.compWithParts(c.id));
+		}
+	}
+}
+
+/** Highlight color of a member under a selection: subsystem color for hierarchy selections, else category color. */
+export function memberColor(index: LvsIndex, sel: LvsSel, c: LvsComponent): string {
+	if (sel.type === "hier") return index.hierColor(subsystemOf(index, c.id));
+	return index.category(c.category).color;
+}
+
+/** Layout highlight sets for a selection, one per color. Only matched components contribute paths. */
+export function highlightSets(
+	index: LvsIndex,
+	sel: LvsSel | null,
+	style: LayoutHighlightSet["style"] = "both",
+): LayoutHighlightSet[] {
+	if (!sel) return [];
+	const byColor = new Map<string, Set<string>>();
+	for (const c of members(index, sel)) {
+		if (!index.isMatched(c)) continue;
+		const col = memberColor(index, sel, c);
+		let s = byColor.get(col);
+		if (!s) {
+			s = new Set();
+			byColor.set(col, s);
+		}
+		for (const p of c.layout.paths) s.add(p);
+	}
+	return [...byColor].map(([color, paths]) => ({ paths: [...paths], color, style }));
+}
+
+/** All layout paths of a selection's matched members. */
+export function selectionPaths(index: LvsIndex, sel: LvsSel | null): string[] {
+	const out = new Set<string>();
+	for (const c of members(index, sel))
+		if (index.isMatched(c)) for (const p of c.layout.paths) out.add(p);
+	return [...out];
+}
+
+export interface LvsCrumb {
+	label: string;
+	sel: LvsSel;
+	kind: string;
+}
+
+/** Breadcrumb from the die down to the selection: die > subsystem > ... > component > part. */
+export function breadcrumb(index: LvsIndex, sel: LvsSel | null): LvsCrumb[] {
+	if (!sel)
+		return index.hierRoots
+			.slice(0, 1)
+			.map((h) => ({ label: h.name, sel: { type: "hier", key: h.id }, kind: h.kind }));
+	const hierCrumbs = (id: string | null): LvsCrumb[] =>
+		id === null
+			? []
+			: index
+					.hierPath(id)
+					.map((h) => ({ label: h.name, sel: { type: "hier", key: h.id }, kind: h.kind }));
+	switch (sel.type) {
+		case "hier":
+			return hierCrumbs(sel.key);
+		case "comp": {
+			const chain = index.compChain(sel.key);
+			const top = chain[0];
+			const out = hierCrumbs(top ? subsystemOf(index, top.id) : null);
+			chain.forEach((c, i) => {
+				out.push({
+					label: c.short || c.name,
+					sel: { type: "comp", key: c.id },
+					kind: i === 0 ? "component" : "part",
+				});
+			});
+			return out;
+		}
+		case "subcat": {
+			const [h, cat] = sel.key.split("|") as [string, string];
+			return [...hierCrumbs(h), { label: index.category(cat).name, sel, kind: "category" }];
+		}
+		case "cat":
+			return [{ label: index.category(sel.key).name, sel, kind: "category" }];
+	}
+}
+
+export type SelectionListener = (model: LvsSelectionModel) => void;
+
+export class LvsSelectionModel {
+	readonly index: LvsIndex;
+	mode: LvsMode = "component";
+	hover: LvsSel | null = null;
+	pin: LvsSel | null = null;
+	private listeners = new Set<SelectionListener>();
+
+	constructor(index: LvsIndex, init: { mode?: LvsMode; pin?: LvsSel | null } = {}) {
+		this.index = index;
+		if (init.mode) this.mode = init.mode;
+		if (init.pin && selExists(index, init.pin)) this.pin = init.pin;
+	}
+
+	get active(): LvsSel | null {
+		return this.hover ?? this.pin;
+	}
+
+	subscribe(fn: SelectionListener): () => void {
+		this.listeners.add(fn);
+		fn(this);
+		return () => this.listeners.delete(fn);
+	}
+
+	private emit(): void {
+		for (const fn of this.listeners) fn(this);
+	}
+
+	setMode(mode: LvsMode): void {
+		if (mode === this.mode) return;
+		this.mode = mode;
+		this.hover = null;
+		this.emit();
+	}
+
+	setHover(sel: LvsSel | null): void {
+		if (sameSel(sel, this.hover) || (sel === null && this.hover === null)) return;
+		this.hover = sel;
+		this.emit();
+	}
+
+	/** Pin a selection. With `toggle`, pinning the current pin clears it. */
+	setPin(sel: LvsSel | null, toggle = false): void {
+		const next = toggle && sameSel(sel, this.pin) ? null : sel;
+		if (sameSel(next, this.pin) || (next === null && this.pin === null)) return;
+		this.pin = next;
+		this.emit();
+	}
+
+	clear(): void {
+		if (!this.hover && !this.pin) return;
+		this.hover = null;
+		this.pin = null;
+		this.emit();
+	}
+
+	/** Mode-dependent selection for a component (schematic or layout hover/click). */
+	selFor(compId: string): LvsSel {
+		return selForComponent(this.index, compId, this.mode);
+	}
+
+	/** Resolve a layout path to a selection via nearest-ancestor lookup. */
+	selForPath(path: string): LvsSel | null {
+		const r = this.index.resolvePath(path);
+		const id = r?.componentIds[0];
+		return id !== undefined ? this.selFor(id) : null;
+	}
+
+	members(sel: LvsSel | null = this.active): LvsComponent[] {
+		return members(this.index, sel);
+	}
+
+	highlightSets(sel: LvsSel | null = this.active): LayoutHighlightSet[] {
+		return highlightSets(this.index, sel);
+	}
+}
