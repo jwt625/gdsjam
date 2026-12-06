@@ -100,6 +100,7 @@ export const EXAMPLES: Example[] = [
 		license: "derived reconstruction, educational use",
 		url: `${EXAMPLES_BASE_URL}/infinera_pic_layout_20261205.gds`,
 		lvsUrl: `${EXAMPLES_BASE_URL}/infinera_pic_layout_20261205.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/infinera_pic_layout_20261205.lyp`,
 		fileSizeMB: 2.04,
 		isCompressed: false,
 		folder: "photonics/reconstructions",

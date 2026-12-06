@@ -19,6 +19,12 @@ const INFINERA_LVS_URL =
 const lvsFixturePath = fileURLToPath(
 	new URL("../../tests/fixtures/devlog-008/lvs-mini.lvs.json", import.meta.url),
 );
+// It also loads its layer properties file (DevLog-008-09); serve the committed copy.
+const INFINERA_LYP_URL =
+	"https://huggingface.co/datasets/jwt625/gdsii/resolve/main/infinera_pic_layout_20261205.lyp";
+const lypFixturePath = fileURLToPath(
+	new URL("../../tests/fixtures/devlog-008/infinera_pic.lyp", import.meta.url),
+);
 const TT02_RISCV_URL =
 	"https://raw.githubusercontent.com/TinyTapeout/tinytapeout-02/tt02/gds/gregdavill_serv_top.gds.gz";
 
@@ -154,6 +160,7 @@ test("examples tree filters and loads an example through the shared path", async
 	await blockExternalNetwork(page, {
 		[INFINERA_URL]: fixture,
 		[INFINERA_LVS_URL]: await lvsManifestFor("TOP_NON_DEFAULT_DBU"),
+		[INFINERA_LYP_URL]: await readFile(lypFixturePath),
 	});
 	await page.addInitScript(() => {
 		localStorage.setItem(

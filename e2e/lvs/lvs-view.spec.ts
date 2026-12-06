@@ -23,6 +23,11 @@ const manifestPath = path.resolve(cacheDir, "infinera_pic.lvs.json");
 const HF = "https://huggingface.co/datasets/jwt625/gdsii/resolve/main";
 const GDS_URL = `${HF}/infinera_pic_layout_20261205.gds`;
 const LVS_URL = `${HF}/infinera_pic_layout_20261205.lvs.json`;
+// The example also loads its layer properties file (DevLog-008-09); serve the committed copy.
+const LYP_URL = `${HF}/infinera_pic_layout_20261205.lyp`;
+const lypPath = fileURLToPath(
+	new URL("../../tests/fixtures/devlog-008/infinera_pic.lyp", import.meta.url),
+);
 /** Renderer of the running app (read once the page is up). */
 let rendererKind: "webgl" | "pixi" = "pixi";
 const screenshotDir = process.env.LVS_SCREENSHOT_DIR;
@@ -77,6 +82,7 @@ test.beforeEach(async ({ page }) => {
 	const served: Record<string, { body: Buffer; type: string }> = {
 		[GDS_URL]: { body: gds, type: "application/octet-stream" },
 		[LVS_URL]: { body: lvs, type: "application/json" },
+		[LYP_URL]: { body: await readFile(lypPath), type: "application/xml" },
 	};
 	await page.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, async (route) => {
 		const hit = served[route.request().url()];

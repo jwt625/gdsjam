@@ -38,6 +38,11 @@ export interface Example {
 	folder?: string;
 	/** URL to the layout-vs-schematic manifest (`<name>.lvs.json`) for this layout, if any */
 	lvsUrl?: string;
+	/**
+	 * URL to a KLayout layer properties file (`.lyp`) applied when this example opens:
+	 * display names, colors, fill patterns and default-hidden layers.
+	 */
+	lypUrl?: string;
 	/** URL to pre-generated overview preview image */
 	previewOverviewUrl?: string;
 	/** URL to pre-generated detail preview image */

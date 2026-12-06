@@ -181,6 +181,7 @@ Worktrees live next to the main checkout in `PlayGround/20251117_GDSJam/gdsjam-<
 | W9 | Fill-pattern rendering (C5 registry, GL array texture, frame pass, minimap patterns) | `feature/devlog-008-patterns` / `gdsjam-patterns` | DevLog-008-08 | C5 | 2 |
 | W10 | Layer properties: `.lyp` parser, layer style store, layer panel (names, pattern picker, fill mode), load paths, `lypUrl` | `feature/devlog-008-layerprops` / `gdsjam-layerprops` | DevLog-008-09 | C5, W9 registry | 2 |
 | W11 | Infinera `.lyp` generation, KLayout validation, HF upload | PlayGround `20261205_infinera_pic_layout` | that project's `DevLog/DevLog-003-layer-properties.md` | C5 | 2 |
+| W12 | Footer: keep text from "Created by" onward; move controls, touch and privacy notes into an "i" info popover (user request) | `feature/devlog-008-footer` / `gdsjam-footer` | DevLog-008-10 | none | 2 |
 | W8 | Integration, default switch, Pixi removal, regression, perf comparison, audits | `feature/devlog-008-integration` / `gdsjam-devlog008-integration` | DevLog-008-07 | all | 3 |
 
 ### Waves
@@ -344,6 +345,10 @@ An agent that needs a change in a file it does not own records the request in it
   - The `web-v0.3.0` notes are marked "not deployed".
   - Rollback: re-run the deploy workflow on `web-v0.2.0`.
   - Decision 9 updated: `main` and gdsjam.com now carry DevLog-008 work. Subsequent landings go trunk -> `main` -> `web-v0.3.x` releases, each with the user's go-ahead.
+- 2026-12-05, user request: the repo is licensed GPL-3.0-only (`7a0c717`). Added the LICENSE (GitHub's GPL-3.0 text), `package.json` and `Cargo.toml` license fields, and changed the README badge and section from MIT to GPL-3.0-only.
+  - Variant chosen to match `lithium-niobate`.
+  - The README previously stated MIT with no LICENSE file. 4 commits are by an outside contributor (Quentin Wach) made under that MIT statement; MIT code may be included in a GPL work.
+  - This lifts the C5 restriction: KLayout dither bitmaps may be reused if KLayout's license is compatible, with attribution (W9 checks).
 - Deferred to W8, from the LVS review:
   - Infinera shows "Layout is partially rendered" for a degenerate BOUNDARY (fewer than 3 unique points). Degenerate geometry that draws nothing must be informational, not a partial-render warning (requirement c).
   - Auto-collapse the side panel to its tab rail when the LVS split view opens; the layout pane is only about 480 px at 1280 wide.
