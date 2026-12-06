@@ -4,8 +4,8 @@ import type { BoundingBox } from "../../types/gds";
 import type { RenderDiagnostics } from "../diagnostics/renderDiagnostics";
 import type { TopCellSelection } from "../layout/LayoutSceneIndex";
 import type { CompleteOverviewTelemetry } from "../renderer/overview/CompleteOverview";
-import type { PixiRenderer } from "../renderer/PixiRenderer";
 import { loadGDSIIFromBuffer } from "../utils/gdsLoader";
+import { selectedRendererKind, type ViewerRenderer } from "../viewer/initializeViewerRenderer";
 
 export const E2E_LIFECYCLE_EVENT = "gdsjam:e2e-lifecycle";
 
@@ -57,6 +57,8 @@ export interface GDSJamTestApi {
 	readonly version: 1;
 	loadFixture(arrayBuffer: ArrayBuffer, fileName?: string): Promise<void>;
 	waitForRenderIdle(options?: { timeoutMs?: number }): Promise<RenderDiagnostics>;
+	/** Renderer selected by VITE_RENDERER (DevLog-008-02). */
+	getRendererKind(): "pixi" | "webgl";
 	getCompleteness(): RenderDiagnostics["status"];
 	getDiagnostics(): RenderDiagnostics;
 	getCompleteOverviewTelemetry(): CompleteOverviewTelemetry | null;
@@ -127,7 +129,7 @@ function compareStrings(a: string, b: string): number {
 	return a < b ? -1 : a > b ? 1 : 0;
 }
 
-export function installE2ETestApi(getRenderer: () => PixiRenderer | null): () => void {
+export function installE2ETestApi(getRenderer: () => ViewerRenderer | null): () => void {
 	let previous: Pick<GDSState, "fileName" | "isRendering" | "isLoading" | "error"> | null = null;
 	const unsubscribe = gdsStore.subscribe((state) => {
 		if (state.error && state.error !== previous?.error) emit("error", state);
@@ -158,7 +160,7 @@ export function installE2ETestApi(getRenderer: () => PixiRenderer | null): () =>
 			if (state.error) throw new Error(state.error);
 		},
 		waitForRenderIdle({ timeoutMs = 15_000 } = {}) {
-			return new Promise((resolve, reject) => {
+			const storeIdle = new Promise<RenderDiagnostics>((resolve, reject) => {
 				const isIdle = (state: GDSState) =>
 					getRenderer()?.isReady() &&
 					!state.isLoading &&
@@ -193,6 +195,15 @@ export function installE2ETestApi(getRenderer: () => PixiRenderer | null): () =>
 					}
 				});
 			});
+			// WebGL2 renderer: also wait for its frame loop, which covers re-renders scheduled
+			// after view changes (the Pixi path has no equivalent signal).
+			return storeIdle.then(async (diagnostics) => {
+				await getRenderer()?.whenRenderIdle?.();
+				return diagnostics;
+			});
+		},
+		getRendererKind() {
+			return selectedRendererKind();
 		},
 		getCompleteness() {
 			return get(gdsStore).renderDiagnostics.status;
@@ -221,6 +232,7 @@ export function installE2ETestApi(getRenderer: () => PixiRenderer | null): () =>
 			if (!renderer) throw new Error("Renderer is not ready");
 			renderer.setPublicViewportBounds(bounds);
 			await nextFrame();
+			await renderer.whenRenderIdle?.();
 			return { ...renderer.getPublicViewportBounds() };
 		},
 		async getSemanticDigest() {
@@ -317,6 +329,7 @@ export function installE2ETestApi(getRenderer: () => PixiRenderer | null): () =>
 			if (!renderer) throw new Error("Renderer is not ready");
 			renderer.fitToView();
 			await nextFrame();
+			await renderer.whenRenderIdle?.();
 			return { ...renderer.getPublicViewportBounds() };
 		},
 		selectRenderScope(cellName) {

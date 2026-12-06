@@ -21,6 +21,10 @@ interface ImportMetaEnv {
 	readonly VITE_DEBUG_MEASUREMENT?: string;
 	/** Experimental main-thread complete-overview prototype. Disabled unless exactly "true". */
 	readonly VITE_ENABLE_COMPLETE_OVERVIEW?: string;
+	/** Viewer renderer (DevLog-008-02): "webgl" selects the WebGL2 instanced renderer; anything else, Pixi. */
+	readonly VITE_RENDERER?: "webgl" | "pixi" | string;
+	/** Parser (DevLog-008-01): "legacy" selects the legacy main-thread parser; default is the geometry worker. */
+	readonly VITE_PARSER?: "legacy" | string;
 }
 
 interface ImportMeta {

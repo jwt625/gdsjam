@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>gdsjam WebGL2 harness (dev only)</title>
+		<style>
+			html,
+			body {
+				margin: 0;
+				height: 100%;
+				background: #111;
+				color: #ccc;
+				font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+				overflow: hidden;
+			}
+			#app {
+				display: flex;
+				height: 100%;
+			}
+			#side {
+				width: 250px;
+				flex: none;
+				padding: 8px;
+				box-sizing: border-box;
+				border-right: 1px solid #333;
+				overflow-y: auto;
+				background: #161616;
+			}
+			#view {
+				flex: 1;
+				position: relative;
+				min-width: 0;
+			}
+			#canvas {
+				display: block;
+				touch-action: none;
+			}
+			select,
+			input,
+			button {
+				font: inherit;
+				background: #222;
+				color: #ddd;
+				border: 1px solid #444;
+				border-radius: 0;
+				padding: 2px 4px;
+			}
+			button {
+				cursor: pointer;
+			}
+			.row {
+				display: flex;
+				gap: 4px;
+				align-items: center;
+				margin: 4px 0;
+				flex-wrap: wrap;
+			}
+			h3 {
+				margin: 10px 0 4px;
+				font-size: 11px;
+				color: #888;
+				text-transform: uppercase;
+				font-weight: normal;
+			}
+			pre {
+				margin: 0;
+				white-space: pre-wrap;
+				word-break: break-all;
+				font-size: 11px;
+			}
+			.swatch {
+				display: inline-block;
+				width: 10px;
+				height: 10px;
+			}
+			#layers label {
+				display: flex;
+				gap: 4px;
+				align-items: center;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="app">
+			<div id="side">
+				<div class="row">
+					<select id="scene"></select>
+				</div>
+				<div class="row">
+					<input id="file" type="file" accept=".gds,.gdsii,.gz" />
+				</div>
+				<div class="row">
+					<button id="fit" title="Fit to view (F)">fit</button>
+					<button id="fill" title="Toggle fill/outline">fill</button>
+					<button id="spot" title="Toggle spotlight on the picked occurrence">spot</button>
+				</div>
+				<div class="row">
+					<label title="Proxy threshold, CSS px">proxy px <input id="proxy" type="number" min="0" step="0.5" value="3" style="width: 50px" /></label>
+				</div>
+				<h3>frame</h3>
+				<pre id="telemetry"></pre>
+				<h3>pick</h3>
+				<pre id="pick"></pre>
+				<h3>layers</h3>
+				<div id="layers"></div>
+			</div>
+			<div id="view"><canvas id="canvas"></canvas></div>
+		</div>
+		<script type="module" src="/src/dev/glHarness.ts"></script>
+	</body>
+</html>
