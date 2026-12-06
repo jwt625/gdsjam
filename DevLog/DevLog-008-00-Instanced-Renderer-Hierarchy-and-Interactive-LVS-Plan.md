@@ -187,6 +187,9 @@ Worktrees live next to the main checkout in `PlayGround/20251117_GDSJam/gdsjam-<
 | W14 | Layer panel dockable to the right edge of the viewer | `feature/devlog-008-layer-dock` / `gdsjam-layer-dock` (port 48241) | DevLog-008-12 | none | 3 |
 | W15 | LVS view: resizable Hierarchy/Report column | `feature/devlog-008-lvs-resize` / `gdsjam-lvs-resize` (port 48251) | DevLog-008-13 | none | 3 |
 | W8a | Pixi removal (first part of W8) | `feature/devlog-008-final` / `gdsjam-final` (port 48181) | DevLog-008-07 | all | 3 |
+| W16 | False partial-render notice for degenerate polygons; e2e timeouts sized for WebGL2 | `feature/devlog-008-diagnostics` / `gdsjam-diagnostics` (port 48261) | DevLog-008-14 | none | 4 |
+| W17 | Minimap dockable to the bottom right (corner, or bottom of the docked layer column) | `feature/devlog-008-minimap-dock` / `gdsjam-minimap-dock` (port 48271) | DevLog-008-15 | W14 | 4 |
+| W18 | Movable three-dot menu button (drag within the viewer, persisted) | `feature/devlog-008-fab-drag` / `gdsjam-fab-drag` (port 48281) | DevLog-008-16 | W17 store at integration | 4 |
 
 ### Waves
 
@@ -416,3 +419,8 @@ An agent that needs a change in a file it does not own records the request in it
   - W8a included in `web-v0.3.3` because it finished before the UI work; nothing waited on it.
 - 2026-12-05, `web-v0.3.3` released (`c4bcbd3`, deploy run 47623100925). Production smoke (1440 x 900, DPR 2): version v0.3.3; header fold grows the canvas 734 -> 831 CSS px; docking the layer panel narrows it 1127 -> 827 px (300 px column); LVS view 486/489 matched; no console errors.
 - 2026-12-05, cleanup after `web-v0.3.3` (same procedure as the earlier cleanup): removed 8 branches merged into `main`, on origin and locally, with their worktrees; untracked evidence moved into the main checkout's `artifacts/devlog-008/` (now 436 MB). Deleted tips: picking `0891b0c`, layerprops `7a4c17f`, footer `2acb713`, patterns `567c79f`, header-help `627814a`, layer-dock `18f9f47`, lvs-resize `e9bfd17`, final `d704aa5`. Remaining: `main` and the trunk (kept for the rest of W8).
+- 2026-12-05, user decisions after `web-v0.3.3`:
+  - The 7 lightened Infinera `render.yaml` colors are accepted (W11 item closed).
+  - The layout pane width with the LVS view open and the layer panel docked (about 580 px at 1440) is fine (closed).
+  - The "Layout is partially rendered" notice on Infinera is a bug, not a W8 deferral: trigger is `binaryReader.finishShapeElement` dropping a BOUNDARY with fewer than 3 unique points and reporting it as malformed, which `buildRenderDiagnostics` turns into `partial-malformed`. A zero-area polygon draws nothing, so nothing is missing. W16 fixes it (informational count, no banner) and removes the Pixi-era budget/depth statuses.
+  - Fix the e2e timeouts (W16), make the minimap dockable to the bottom right (W17), make the menu button draggable (W18). Release only on the user's go-ahead.
