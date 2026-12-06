@@ -188,9 +188,10 @@ export function subtreeBBoxInContext(
 	world: ArrayLike<number>,
 	out: Float64Array = emptyBBox(),
 	active: Set<number> = new Set([cellId]),
+	noCache = false,
 ): Float64Array {
 	const cell = cells[cellId] as CellGeometry;
-	if (!cell.subtreeHasAbsoluteTransform) {
+	if (!noCache && !cell.subtreeHasAbsoluteTransform) {
 		unionTransformedBBox(out, world, cell.hierarchicalBBox);
 		return out;
 	}
@@ -202,7 +203,7 @@ export function subtreeBBoxInContext(
 		if (child === UNRESOLVED_CELL || active.has(child)) continue;
 		composeReferenceAffine(world, refs, i, childWorld);
 		active.add(child);
-		const element = subtreeBBoxInContext(cells, child, childWorld, emptyBBox(), active);
+		const element = subtreeBBoxInContext(cells, child, childWorld, emptyBBox(), active, noCache);
 		active.delete(child);
 		if (refs.kind[i] === REF_AREF) unionLatticeBBox(out, element, refs, i, world);
 		else unionBBoxInto(out, element);
@@ -210,8 +211,19 @@ export function subtreeBBoxInContext(
 	return out;
 }
 
-/** Computes `hierarchicalBBox` for every cell with that cell as root. Requires markAbsoluteSubtrees. */
-export function computeHierarchicalBBoxes(cells: readonly CellGeometry[]): void {
+/**
+ * Computes `hierarchicalBBox` for every cell with that cell as root. Requires markAbsoluteSubtrees.
+ * Memoized child bboxes are only sound for acyclic hierarchies (main-branch parser rule); with
+ * cycles every cell is evaluated by a full traversal that stops each branch at a repeated cell.
+ */
+export function computeHierarchicalBBoxes(cells: readonly CellGeometry[], acyclic = true): void {
+	if (!acyclic) {
+		for (let id = 0; id < cells.length; id++) {
+			const box = subtreeBBoxInContext(cells, id, IDENTITY, emptyBBox(), new Set([id]), true);
+			(cells[id] as CellGeometry).hierarchicalBBox.set(box);
+		}
+		return;
+	}
 	const state = new Uint8Array(cells.length);
 	const scratch = emptyBBox();
 	const visit = (cellId: number): void => {

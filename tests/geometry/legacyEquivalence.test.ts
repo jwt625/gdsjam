@@ -139,7 +139,7 @@ describe("geometry store matches the legacy parser on synthetic element coverage
 		expect(summary.cells).toBe(5);
 	});
 
-	it("reference cycles: same diagnostics and top cells; back edges add no bounds (legacy adds the instance origin)", async () => {
+	it("reference cycles: each cell is evaluated as root and stops at a repeated cell", async () => {
 		const gds = new GDSWriter().beginLibrary("CYCLE");
 		gds.beginCell("A").rect(1, 0, 0, 0, 10, 10).sref("B", 100, 0).endCell();
 		gds.beginCell("B").rect(1, 0, 0, 0, 5, 5).sref("A", 0, 100).endCell();
@@ -151,9 +151,13 @@ describe("geometry store matches the legacy parser on synthetic element coverage
 		expect(adapted.diagnostics).toEqual(legacy.diagnostics);
 		expect(adapted.diagnostics.referenceCycles.count).toBe(1);
 		expect(adapted.topCells).toEqual(legacy.topCells);
-		expect(adapted.cells.get("B")?.boundingBox).toEqual({ minX: 0, minY: 0, maxX: 5, maxY: 5 });
-		expect(legacy.cells.get("B")?.boundingBox).toEqual({ minX: 0, minY: 0, maxX: 5, maxY: 100 });
 		expect(adapted.cells.get("A")?.boundingBox).toEqual({ minX: 0, minY: 0, maxX: 105, maxY: 10 });
+		expect(adapted.cells.get("B")?.boundingBox).toEqual({ minX: 0, minY: 0, maxX: 10, maxY: 110 });
+		for (const name of ["A", "B", "TOP"]) {
+			expect(adapted.cells.get(name)?.boundingBox, name).toEqual(
+				legacy.cells.get(name)?.boundingBox,
+			);
+		}
 	});
 });
 

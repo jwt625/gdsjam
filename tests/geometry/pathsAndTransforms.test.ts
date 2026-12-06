@@ -1,9 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { pathToPolygon } from "../../src/lib/gds/pathToPolygon";
+import {
+	composeReferenceAffine,
+	identityAffine,
+	writeReferenceAffine,
+} from "../../src/lib/geometry/affine";
 import { readGDSGeometry } from "../../src/lib/geometry/binaryReader";
 import { occurrenceBBox, resolveInstancePath } from "../../src/lib/geometry/instancePath";
 import { legacyPolygons, toLegacyDocument } from "../../src/lib/geometry/legacyAdapter";
-import { type LayoutGeometry, POLY_FLAG_POLYLINE } from "../../src/lib/geometry/types";
+import {
+	type LayoutGeometry,
+	POLY_FLAG_POLYLINE,
+	REF_FLAG_ABSOLUTE_ANGLE,
+	REF_FLAG_ABSOLUTE_MAGNIFICATION,
+	REF_FLAG_MIRROR,
+	type ReferenceTable,
+} from "../../src/lib/geometry/types";
+import {
+	composeGDSHierarchyTransform,
+	type GDSHierarchyTransform,
+	IDENTITY_GDS_HIERARCHY_TRANSFORM,
+} from "../../src/lib/layout/AffineTransform";
 import { GDSWriter, type XY } from "./gdsWriter";
 
 function cellByName(geometry: LayoutGeometry, name: string) {
@@ -60,7 +77,7 @@ describe("PATH round trip", () => {
 		});
 	}
 
-	it("pathtype 4 applies BGNEXTN/ENDEXTN along the end segments", () => {
+	it("pathtype 4 and absolute width are reported unsupported (main-branch parser rules)", () => {
 		const gds = new GDSWriter().beginLibrary();
 		gds
 			.beginCell("P")
@@ -80,19 +97,22 @@ describe("PATH round trip", () => {
 				0,
 				[
 					[0, 0],
-					[0, 500],
-					[400, 500],
+					[100, 0],
 				],
-				20,
-				4,
-				{ begin: -10, end: 15 },
+				-20,
+				0,
 			)
 			.endCell();
 		const geometry = readGDSGeometry(gds.endLibrary().bytes());
 		const batch = cellByName(geometry, "P").batches[0];
-		expect(bbox(batch?.polygonBBox.subarray(0, 4) ?? [])).toEqual([-30, -50, 1070, 50]);
-		// Second path: start pulled back 10 (negative extension), end pushed out 15.
-		expect(bbox(batch?.polygonBBox.subarray(4, 8) ?? [])).toEqual([-10, 10, 415, 510]);
+		// Flush outline (extensions not applied), like the legacy parser.
+		expect(bbox(batch?.polygonBBox.subarray(0, 4) ?? [])).toEqual([0, -50, 1000, 50]);
+		// Absolute width renders with |WIDTH|; the magnification exemption stays unsupported.
+		expect(bbox(batch?.polygonBBox.subarray(4, 8) ?? [])).toEqual([0, -10, 100, 10]);
+		expect(geometry.diagnostics.unsupportedElements).toEqual({
+			"PATH type 4": 1,
+			"absolute-width PATH": 1,
+		});
 	});
 
 	it("zero-width PATH is a polyline: outline edges with one zero-length pad, no triangles", () => {
@@ -115,27 +135,6 @@ describe("PATH round trip", () => {
 		expect(batch?.polygonFlags[0]).toBe(POLY_FLAG_POLYLINE);
 		expect(batch?.triangles.length).toBe(0);
 		expect([...(batch?.edges ?? [])]).toEqual([0, 1, 1, 2, 2, 2]);
-	});
-
-	it("negative WIDTH (absolute width) uses its magnitude", () => {
-		const gds = new GDSWriter().beginLibrary();
-		gds
-			.beginCell("P")
-			.path(
-				1,
-				0,
-				[
-					[0, 0],
-					[100, 0],
-				],
-				-20,
-				0,
-			)
-			.endCell();
-		const geometry = readGDSGeometry(gds.endLibrary().bytes());
-		expect(bbox(cellByName(geometry, "P").batches[0]?.polygonBBox ?? [])).toEqual([
-			0, -10, 100, 10,
-		]);
 	});
 });
 
@@ -239,5 +238,58 @@ describe("AREF stays compact", () => {
 		expect(compact?.instances.length).toBe(0);
 		expect(compact?.references?.[0]?.arrayCols).toBe(1000);
 		expect(toLegacyDocument(big).cells.get("TOP")?.instances.length).toBe(100_000);
+	});
+});
+
+describe("composeReferenceAffine matches composeGDSHierarchyTransform", () => {
+	it("agrees on random nested chains with mirror and absolute flags", () => {
+		let seed = 12345;
+		const random = () => {
+			seed = (seed * 1103515245 + 12345) % 2 ** 31;
+			return seed / 2 ** 31;
+		};
+		const angles = [0, 90, 180, 270, 30, 137.1155, 263.02];
+		for (let trial = 0; trial < 200; trial++) {
+			let canonical = IDENTITY_GDS_HIERARCHY_TRANSFORM as GDSHierarchyTransform;
+			let world: Float64Array = identityAffine();
+			for (let depth = 0; depth < 4; depth++) {
+				const reference = {
+					x: Math.round(random() * 2000 - 1000),
+					y: Math.round(random() * 2000 - 1000),
+					rotationDegrees: angles[Math.floor(random() * angles.length)] as number,
+					reflectAcrossX: random() < 0.5,
+					magnification: [1, 2, 0.5][Math.floor(random() * 3)] as number,
+					absoluteRotation: random() < 0.3,
+					absoluteMagnification: random() < 0.3,
+				};
+				canonical = composeGDSHierarchyTransform(canonical, reference);
+				const refs = {
+					affine: new Float64Array(6),
+					flags: Uint8Array.of(
+						(reference.reflectAcrossX ? REF_FLAG_MIRROR : 0) |
+							(reference.absoluteMagnification ? REF_FLAG_ABSOLUTE_MAGNIFICATION : 0) |
+							(reference.absoluteRotation ? REF_FLAG_ABSOLUTE_ANGLE : 0),
+					),
+					rotation: Float64Array.of(reference.rotationDegrees),
+					magnification: Float64Array.of(reference.magnification),
+				} as unknown as ReferenceTable;
+				writeReferenceAffine(
+					refs.affine,
+					0,
+					reference.x,
+					reference.y,
+					reference.rotationDegrees,
+					reference.reflectAcrossX,
+					reference.magnification,
+				);
+				world = composeReferenceAffine(world, refs, 0);
+				const { a, b, c, d, e, f } = canonical.affine;
+				[a, b, c, d, e, f].forEach((value, k) => {
+					expect(Math.abs((world[k] as number) - value)).toBeLessThan(
+						1e-6 * Math.max(1, Math.abs(value)),
+					);
+				});
+			}
+		}
 	});
 });

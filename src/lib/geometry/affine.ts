@@ -4,6 +4,10 @@
  * `layout/AffineTransform.ts`, which uses e/f for tx/ty).
  */
 import {
+	composeGDSHierarchyTransform,
+	type GDSHierarchyTransform,
+} from "../layout/AffineTransform";
+import {
 	REF_FLAG_ABSOLUTE_ANGLE,
 	REF_FLAG_ABSOLUTE_MAGNIFICATION,
 	REF_FLAG_MIRROR,
@@ -102,34 +106,43 @@ export function composeReferenceAffine(
 	if ((flags & (REF_FLAG_ABSOLUTE_ANGLE | REF_FLAG_ABSOLUTE_MAGNIFICATION)) === 0) {
 		return composeAffineInto(out, parentWorld, refs.affine, 6 * index);
 	}
+	// Canonical semantics: composeGDSHierarchyTransform (layout/AffineTransform.ts). The parent's
+	// decomposed state (angle, reflection, magnification) is recovered from its affine; GDS
+	// transforms have no shear, so the decomposition is exact up to rounding.
 	const a = parentWorld[0] as number;
 	const b = parentWorld[1] as number;
-	const c = parentWorld[2] as number;
-	const d = parentWorld[3] as number;
-	const det = a * d - b * c;
-	const parentScale = Math.sqrt(Math.abs(det));
-	const parentMirror = det < 0;
-	const parentAngle = (Math.atan2(b, a) * 180) / Math.PI;
-	const refAngle = refs.rotation[index] as number;
-	const refMirror = (flags & REF_FLAG_MIRROR) !== 0;
-	const angle =
-		flags & REF_FLAG_ABSOLUTE_ANGLE
-			? refAngle
-			: parentAngle + (parentMirror ? -refAngle : refAngle);
-	const scale =
-		flags & REF_FLAG_ABSOLUTE_MAGNIFICATION
-			? (refs.magnification[index] as number)
-			: parentScale * (refs.magnification[index] as number);
-	const ox = refs.affine[6 * index + 4] as number;
-	const oy = refs.affine[6 * index + 5] as number;
+	const det = a * (parentWorld[3] as number) - b * (parentWorld[2] as number);
+	const parent: GDSHierarchyTransform = {
+		affine: {
+			a,
+			b,
+			c: parentWorld[2] as number,
+			d: parentWorld[3] as number,
+			e: parentWorld[4] as number,
+			f: parentWorld[5] as number,
+		},
+		rotationDegrees: (Math.atan2(b, a) * 180) / Math.PI,
+		reflectAcrossX: det < 0,
+		magnification: Math.sqrt(Math.abs(det)),
+	};
+	const world = composeGDSHierarchyTransform(parent, {
+		x: refs.affine[6 * index + 4] as number,
+		y: refs.affine[6 * index + 5] as number,
+		rotationDegrees: refs.rotation[index] as number,
+		reflectAcrossX: (flags & REF_FLAG_MIRROR) !== 0,
+		magnification: refs.magnification[index] as number,
+		absoluteRotation: (flags & REF_FLAG_ABSOLUTE_ANGLE) !== 0,
+		absoluteMagnification: (flags & REF_FLAG_ABSOLUTE_MAGNIFICATION) !== 0,
+	});
+	// Re-emit with exact quarter turns (integer DBU preservation).
 	writeReferenceAffine(
 		out,
 		0,
-		a * ox + c * oy + (parentWorld[4] as number),
-		b * ox + d * oy + (parentWorld[5] as number),
-		angle,
-		parentMirror !== refMirror,
-		scale,
+		world.affine.e,
+		world.affine.f,
+		world.rotationDegrees,
+		world.reflectAcrossX,
+		world.magnification,
 	);
 	return out;
 }

@@ -92,8 +92,6 @@ const PROPATTR = 0x2b;
 const PROPVALUE = 0x2c;
 const BOX = 0x2d;
 const BOXTYPE = 0x2e;
-const BGNEXTN = 0x30;
-const ENDEXTN = 0x31;
 
 /** Record types the legacy `gdsii` library accepts (plus BGNEXTN/ENDEXTN), all others are reported. */
 const KNOWN_RECORD_TYPES = new Set([
@@ -309,8 +307,6 @@ export function readGDSGeometry(
 	let elXYCount = 0;
 	let elWidth = 0;
 	let elPathType = 0;
-	let elBgnExtn = 0;
-	let elEndExtn = 0;
 	let elTextType: number | undefined;
 	let elString: string | undefined;
 	let elPresentation: number | undefined;
@@ -372,8 +368,6 @@ export function readGDSGeometry(
 		elXYCount = 0;
 		elWidth = 0;
 		elPathType = 0;
-		elBgnExtn = 0;
-		elEndExtn = 0;
 		elTextType = undefined;
 		elString = undefined;
 		elPresentation = undefined;
@@ -533,13 +527,16 @@ export function readGDSGeometry(
 			});
 		}
 		sCoords.length = 2 * start;
-		const width = Math.abs(elWidth);
-		let pathType = elPathType;
-		if (pathType === 4 && spine.length >= 2 && (elBgnExtn !== 0 || elEndExtn !== 0)) {
-			extendSpine(spine, elBgnExtn, elEndExtn);
-			pathType = 0;
+		// Main-branch parser rules: absolute (negative) WIDTH and PATHTYPE outside 0..2 are
+		// reported as unsupported. The outline uses |WIDTH| (the parent-magnification exemption is
+		// what stays unsupported); PATHTYPE 4 BGNEXTN/ENDEXTN records are skipped and the outline is flush, like the
+		// legacy parser.
+		if (elWidth < 0) addUnsupported("absolute-width PATH", elementStart);
+		if (elPathType !== 0 && elPathType !== 1 && elPathType !== 2) {
+			addUnsupported(`PATH type ${elPathType}`, elementStart);
 		}
-		const outline = pathToPolygon(spine, width, pathType);
+		const width = Math.abs(elWidth);
+		const outline = pathToPolygon(spine, width, elPathType);
 		if (outline.length < 2) {
 			addMalformed("PATH", elementStart, "PATH has insufficient geometry");
 			return;
@@ -1011,12 +1008,6 @@ export function readGDSGeometry(
 			case PATHTYPE:
 				if (dataLength === 2 && element === EL_PATH) elPathType = view.getInt16(dataOffset);
 				break;
-			case BGNEXTN:
-				if (dataLength === 4 && element === EL_PATH) elBgnExtn = view.getInt32(dataOffset);
-				break;
-			case ENDEXTN:
-				if (dataLength === 4 && element === EL_PATH) elEndExtn = view.getInt32(dataOffset);
-				break;
 			case XY: {
 				const points = dataLength >> 3;
 				if (element === EL_BOUNDARY || element === EL_BOX || element === EL_PATH) {
@@ -1257,7 +1248,7 @@ export function readGDSGeometry(
 	addUnresolvedReferenceDiagnostics(cells, diagnostics);
 	addReferenceCycleDiagnostics(cells, diagnostics);
 	markAbsoluteSubtrees(cells);
-	computeHierarchicalBBoxes(cells);
+	computeHierarchicalBBoxes(cells, diagnostics.referenceCycles.count === 0);
 	const topCellIds = findTopCells(cells);
 	const boundingBox = emptyBBox();
 	for (const id of topCellIds) {
@@ -1339,26 +1330,4 @@ function readString(
 	let end = offset + length;
 	if (length > 0 && bytes[end - 1] === 0) end--;
 	return decoder.decode(bytes.subarray(offset, end));
-}
-
-/** PATHTYPE 4: move the first/last spine points outward along their segments by BGNEXTN/ENDEXTN. */
-function extendSpine(spine: Point[], begin: number, end: number): void {
-	const first = spine[0] as Point;
-	const second = spine[1] as Point;
-	const beginLength = Math.hypot(second.x - first.x, second.y - first.y);
-	if (beginLength > 0 && begin !== 0) {
-		spine[0] = {
-			x: first.x - ((second.x - first.x) / beginLength) * begin,
-			y: first.y - ((second.y - first.y) / beginLength) * begin,
-		};
-	}
-	const last = spine[spine.length - 1] as Point;
-	const previous = spine[spine.length - 2] as Point;
-	const endLength = Math.hypot(last.x - previous.x, last.y - previous.y);
-	if (endLength > 0 && end !== 0) {
-		spine[spine.length - 1] = {
-			x: last.x + ((last.x - previous.x) / endLength) * end,
-			y: last.y + ((last.y - previous.y) / endLength) * end,
-		};
-	}
 }
