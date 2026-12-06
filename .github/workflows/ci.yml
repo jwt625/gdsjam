@@ -33,7 +33,7 @@ jobs:
         run: pnpm biome check ./src --files-ignore-unknown=true --no-errors-on-unmatched
 
       - name: Run TypeScript type checking
-        run: pnpm svelte-check --tsconfig ./tsconfig.json
+        run: pnpm check
 
       - name: Run tests
         run: pnpm test -- --run
