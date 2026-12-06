@@ -130,6 +130,40 @@ Shape (names may be refined by W1; semantics may not):
 - SVG fragments are sanitized at load in gdsjam: elements/attributes allowlist, no script, no `on*`, no external refs.
 - Example metadata gains `lvsUrl?: string` and `folder?: string` (directory path for the example tree, W4). A user-dropped `.lvs.json` next to a loaded GDS also activates LVS when `design.topCell` matches.
 
+### C5. Layer style and fill patterns (added 2026-12-05, user request)
+
+Requested by Wentao:
+1. KLayout-like fill options: dotted, hatched (single tilted direction, different per layer), solid as today, and other styles.
+2. Loading a layer properties file for display names and default-hidden layers. Create one for the Infinera PIC, upload it, and load it by default.
+
+- **Layer style model.** `layerStore` holds a style per `layer:datatype` key: `{ name?, fillColor, frameColor, pattern, visible, transparent?, frameWidthPx? }`.
+  - The existing `colors` map stays as the fill color, for compatibility.
+  - Visibility keeps the existing `layer-visibility-changed` event and collaboration LayerSync.
+  - Names, colors and patterns are local view state (not synced). An example's default layer properties load for every participant who opens that example.
+- **Fill mode.** A global fill mode `solid | pattern | outline`, toggled with `O` and set from the layer panel.
+  - `solid` is today's look and the default when no layer properties file is loaded.
+  - `pattern` draws each layer's pattern plus its frame. Without a properties file, distinct patterns are auto-assigned per layer: hatch angles and densities differ between layers, plus dots and cross-hatch, in a deterministic cycle.
+  - `outline` is today's outline mode.
+  - A loaded properties file sets each layer's pattern and switches the mode to `pattern`.
+- **Pattern registry** (`src/lib/layers/patterns.ts`, owned by W9). A pattern is a bitmap up to 32 x 32 (rows of bits). One pattern texel maps to one CSS pixel and is screen-anchored, as in KLayout.
+  - Built-in ids are KLayout's `I0..I<n>` dither indices, mapped by their documented names (solid, hollow, dotted, hatched left/right at several densities, cross-hatched, grid, and so on).
+  - Bitmaps are our own drawings: KLayout source is GPL and gdsjam has no compatible license file, so no bitmap is copied from KLayout source.
+  - `C<n>` custom patterns defined inside a `.lyp` file are rendered exactly as given.
+  - API:
+    - `getPattern(id)`
+    - `registerCustomPattern(id, rows)`
+    - `listBuiltins()`
+    - `autoPatternFor(layerIndex)`
+    - `renderPatternPreview(ctx, id, size)` (for the UI picker)
+- **Rendering** (W9): a WebGL2 array texture of patterns, sampled with `gl_FragCoord`. Per-layer uniforms set fill color, frame color and pattern index. The frame is drawn with the edge buffer in `pattern` mode. The minimap uses Canvas2D `createPattern` with the same bitmaps. Pixi (temporary fallback) shows solid fills only.
+- **Layer properties file.** KLayout `.lyp` XML (W10 parses it).
+  - Fields used: `source` (`L/D@1`, with wildcards resolved against loaded layers where unambiguous), `name`, `fill-color`, `frame-color`, `dither-pattern`, `visible`, `transparent`, `width`, `valid` (false means hidden), and `custom-dither-pattern`.
+  - Nested `group-members` are flattened, and the group name is kept as a panel section.
+  - Unknown fields are ignored with a diagnostic count.
+  - Loading paths: example metadata `lypUrl`, `?lyp=<url>`, the Files tab file handler, and drag-drop.
+  - Layers missing from the file keep their auto style. File entries missing from the layout are listed as unused.
+- **Infinera file** (W11): generated in the layout project from `config/layers.yaml` and `config/render.yaml`, validated by loading it into KLayout's Python module, and uploaded to HF as `infinera_pic_layout_20261205.lyp`. The example gets `lypUrl`.
+
 ## Workstreams
 
 Worktrees live next to the main checkout in `PlayGround/20251117_GDSJam/gdsjam-<name>`. Each agent creates and maintains its own sub-DevLog on its branch. That sub-DevLog holds the detailed design, TODOs, timestamped progress, benchmark evidence and handoff notes. This master document is edited only by the orchestrator, on `main`.
@@ -144,6 +178,9 @@ Worktrees live next to the main checkout in `PlayGround/20251117_GDSJam/gdsjam-<
 | W5 | LVS manifest exporter in the layout project; HF upload | PlayGround repo, folder `20261205_infinera_pic_layout` | that project's `DevLog/DevLog-002-lvs-manifest-export.md` | C1, C4 | 0 |
 | W6 | Interactive LVS UI in gdsjam (schema, loader, sanitizer, tree, schematic pane, breadcrumb, report, cross-probe) | `feature/devlog-008-lvs` / `gdsjam-lvs` | DevLog-008-05 | C3 pick/highlight API (mock first), C4 | 0 (new files), 2 (wiring) |
 | W7 | (d) Picking UI: hierarchy tab, level selector, breadcrumbs, hover/click info | `feature/devlog-008-picking` / `gdsjam-picking` | DevLog-008-06 | W1, W2, W4 | 2 |
+| W9 | Fill-pattern rendering (C5 registry, GL array texture, frame pass, minimap patterns) | `feature/devlog-008-patterns` / `gdsjam-patterns` | DevLog-008-08 | C5 | 2 |
+| W10 | Layer properties: `.lyp` parser, layer style store, layer panel (names, pattern picker, fill mode), load paths, `lypUrl` | `feature/devlog-008-layerprops` / `gdsjam-layerprops` | DevLog-008-09 | C5, W9 registry | 2 |
+| W11 | Infinera `.lyp` generation, KLayout validation, HF upload | PlayGround `20261205_infinera_pic_layout` | that project's `DevLog/DevLog-003-layer-properties.md` | C5 | 2 |
 | W8 | Integration, default switch, Pixi removal, regression, perf comparison, audits | `feature/devlog-008-integration` / `gdsjam-devlog008-integration` | DevLog-008-07 | all | 3 |
 
 ### Waves
