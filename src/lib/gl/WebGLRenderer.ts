@@ -112,6 +112,8 @@ export interface WebGLRendererOptions {
 	 * OverlayLayer underlay canvas paints background and grid beneath (default false).
 	 */
 	transparentBackground?: boolean;
+	/** Split large flat cells into spatial chunks (default true; false for benchmarks). */
+	chunkLargeCells?: boolean;
 }
 
 const CONTEXT_CELL = (name: string) => name.includes("CONTEXT_INFO") || name.startsWith("$$$");
@@ -380,7 +382,7 @@ export class WebGLRenderer {
 		if (sourceChanged) {
 			let scene = this.sceneCache.get(source);
 			if (!scene) {
-				scene = prepareScene(source);
+				scene = prepareScene(source, { chunking: this.options.chunkLargeCells ?? true });
 				this.sceneCache.set(source, scene);
 			}
 			this.source = source;

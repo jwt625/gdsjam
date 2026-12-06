@@ -11,7 +11,7 @@
  */
 
 import { type PreparedScene, parseHexColor } from "./prepareScene";
-import type { RenderBatch, RenderCell } from "./renderSource";
+import type { RenderBatch } from "./renderSource";
 import { COLOR_FS, FILL_VS, OUTLINE_VS, PROXY_VS, SCREEN_VS } from "./shaders";
 import { type Camera, type FrameBuilder, INSTANCE_STRIDE, PROXY_STRIDE } from "./traversal";
 
@@ -377,8 +377,9 @@ export class GLBackend {
 		}
 		let entry = list[batchIndex];
 		if (!entry) {
-			const cell = this.scene?.source.cells[cellId] as RenderCell;
-			entry = this.upload(cellId, batchIndex, cell.batches[batchIndex] as RenderBatch, stats);
+			// cellId is a draw-unit id (PreparedScene.unitBatches).
+			const batches = this.scene?.unitBatches[cellId] as RenderBatch[];
+			entry = this.upload(cellId, batchIndex, batches[batchIndex] as RenderBatch, stats);
 			list[batchIndex] = entry;
 		}
 		entry.lastUsedFrame = this.frameIndex;
@@ -564,10 +565,10 @@ export class GLBackend {
 		const layerCount = scene.layerCount;
 		while (this.layerBuckets.length < layerCount) this.layerBuckets.push([]);
 		for (let l = 0; l < layerCount; l++) (this.layerBuckets[l] as number[]).length = 0;
-		const cells = scene.source.cells;
+		const unitBatches = scene.unitBatches;
 		for (let run = 0; run < frame.runCount; run++) {
-			const cellId = frame.cellRuns[3 * run] as number;
-			const batches = (cells[cellId] as RenderCell).batches;
+			const unitId = frame.cellRuns[3 * run] as number;
+			const batches = unitBatches[unitId] as RenderBatch[];
 			for (let b = 0; b < batches.length; b++) {
 				const layerId = (batches[b] as RenderBatch).layerId;
 				if (((visible[layerId >>> 5] as number) & (1 << (layerId & 31))) === 0) continue;

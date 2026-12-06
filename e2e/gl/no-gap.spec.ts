@@ -26,8 +26,8 @@ interface Crop {
 	scene: SceneName;
 	/** Occurrence path whose bbox anchors the crop; "" = root. */
 	path: string;
-	/** Crop centered on the bbox center (default) or on its min corner. */
-	anchor?: "center" | "corner";
+	/** Crop centered on the bbox center (default), its min corner, or its max corner. */
+	anchor?: "center" | "corner" | "max";
 	/** DBU per pixel (odd integer). */
 	pixel: number;
 	size: number;
@@ -53,6 +53,10 @@ const CROPS: Crop[] = [
 	{ scene: "skewed-aref", path: "/skew[150,100]", pixel: 3, size: 128 },
 	{ scene: "skewed-aref", path: "/skew[150,100]", pixel: 101, size: 64 },
 	{ scene: "skewed-aref", path: "/skew[150,100]", pixel: 301, size: 64 },
+	// ~30 mm flat cell at 1 nm DBU: exactness beyond 2^24 DBU via chunk origins.
+	{ scene: "flat-30mm", path: "/", pixel: 1, size: 128, anchor: "max" },
+	{ scene: "flat-30mm", path: "/", pixel: 3, size: 128, anchor: "max" },
+	{ scene: "flat-30mm", path: "/", pixel: 401, size: 128 },
 ];
 
 test.describe("WebGL2 no-gap vs reference rasterizer", () => {
@@ -67,9 +71,20 @@ test.describe("WebGL2 no-gap vs reference rasterizer", () => {
 				const bbox = h.occurrenceBBox(c.path);
 				if (!bbox) throw new Error(`unresolved ${c.path}`);
 				const half = (c.pixel * c.size) / 2;
-				const corner = c.anchor === "corner";
-				const minX = Math.round((corner ? bbox.minX : (bbox.minX + bbox.maxX) / 2) - half);
-				const minY = Math.round((corner ? bbox.minY : (bbox.minY + bbox.maxY) / 2) - half);
+				const ax =
+					c.anchor === "corner"
+						? bbox.minX
+						: c.anchor === "max"
+							? bbox.maxX
+							: (bbox.minX + bbox.maxX) / 2;
+				const ay =
+					c.anchor === "corner"
+						? bbox.minY
+						: c.anchor === "max"
+							? bbox.maxY
+							: (bbox.minY + bbox.maxY) / 2;
+				const minX = Math.round(ax - half);
+				const minY = Math.round(ay - half);
 				const box = { minX, minY, maxX: minX + c.pixel * c.size, maxY: minY + c.pixel * c.size };
 				const aliased = h.noGapCheck(box, c.size, c.size, 0);
 				const msaa = h.noGapCheck(box, c.size, c.size, 4);

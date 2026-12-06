@@ -30,6 +30,9 @@ export interface PickHit {
 	rootCellId: number;
 	/** Present on the leaf hit when a polygon was hit. */
 	layerId?: number;
+	/** Index into the source cell's `batches` (a layer may have several spatial batches). */
+	batchIndex?: number;
+	/** Polygon index within that batch. */
 	polygonIndex?: number;
 	/** "polygon" leaf, "proxy" leaf (occurrence below proxyPx), or an ancestor "occurrence". */
 	kind: "polygon" | "proxy" | "occurrence";
@@ -296,9 +299,11 @@ export function pickAll(context: PickContext, options: PickOptions = {}): PickHi
 					(inverse[1] as number) * context.worldX +
 					(inverse[3] as number) * context.worldY +
 					(inverse[5] as number);
-				const ox = cell.origin[0] as number;
-				const oy = cell.origin[1] as number;
-				for (const batch of cell.batches) {
+				for (let batchIndex = 0; batchIndex < cell.batches.length; batchIndex++) {
+					const batch = cell.batches[batchIndex] as RenderBatch;
+					const origin = batch.origin ?? cell.origin;
+					const ox = origin[0] as number;
+					const oy = origin[1] as number;
 					const layer = batch.layerId;
 					if (((context.visible[layer >>> 5] as number) & (1 << (layer & 31))) === 0) continue;
 					const list = candidatePolygons(
@@ -327,6 +332,7 @@ export function pickAll(context: PickContext, options: PickOptions = {}): PickHi
 						};
 						const leaf = leafHit(scene, rootCellId, chain, cellId, "polygon", box);
 						leaf.layerId = layer;
+						leaf.batchIndex = batchIndex;
 						leaf.polygonIndex = p;
 						candidates.push({
 							chain: [...chain],

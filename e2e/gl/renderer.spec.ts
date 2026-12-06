@@ -18,6 +18,7 @@ test.describe("WebGL2 renderer harness", () => {
 			transforms: "/h/abs",
 			"tiny-cells": "/@0",
 			"skewed-aref": "/skew",
+			"flat-30mm": "/",
 		};
 		const zoomPaths: Record<(typeof SCENES)[number], string> = {
 			"aref-1000x100": "/array[417,63]",
@@ -26,6 +27,7 @@ test.describe("WebGL2 renderer harness", () => {
 			transforms: "/h",
 			"tiny-cells": "/@0",
 			"skewed-aref": "/skew[150,100]",
+			"flat-30mm": "/",
 		};
 		for (const scene of SCENES) {
 			await loadScene(page, scene);

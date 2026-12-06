@@ -60,10 +60,11 @@ export function flattenPolygonsInCrop(
 		);
 		if (!hasAbsolute && !intersects(world, crop)) return;
 		const t = h.affine;
-		const ox = cell.origin[0] as number;
-		const oy = cell.origin[1] as number;
 		for (const batch of cell.batches) {
 			if (!visibleLayer(batch.layerId)) continue;
+			const origin = batch.origin ?? cell.origin;
+			const ox = origin[0] as number;
+			const oy = origin[1] as number;
 			const layer = source.layers[batch.layerId] as { layer: number; datatype: number };
 			const starts = batch.polygonVertexStart;
 			for (let p = 0; p + 1 < starts.length; p++) {

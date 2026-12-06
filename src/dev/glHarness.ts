@@ -12,6 +12,7 @@ import { renderSourceFromGDSDocument } from "../lib/gl/fromGDSDocument";
 import { layerKeyOf, type RenderSource } from "../lib/gl/renderSource";
 import {
 	buildSyntheticScene,
+	flatScene,
 	SYNTHETIC_SCENES,
 	type SyntheticSceneName,
 } from "../lib/gl/syntheticScenes";
@@ -33,6 +34,7 @@ if (params.get("ui") === "0")
 const renderer = new WebGLRenderer({
 	antialias: params.get("aa") !== "0",
 	proxyPx: Number(params.get("proxy") ?? 3),
+	chunkLargeCells: params.get("chunk") !== "0",
 });
 let source: RenderSource | null = null;
 let spotlight = false;
@@ -71,7 +73,11 @@ function setSource(next: RenderSource, label: string): void {
 
 function loadScene(name: SyntheticSceneName) {
 	const start = performance.now();
-	const next = buildSyntheticScene(name);
+	// chunk=0: the flat scene without chunk origins and without render-time chunks (benchmark baseline).
+	const next =
+		name === "flat-30mm" && params.get("chunk") === "0"
+			? flatScene(708, false)
+			: buildSyntheticScene(name);
 	const buildMs = performance.now() - start;
 	setSource(next, name);
 	sceneSelect.value = name;

@@ -35,7 +35,15 @@ export interface RenderLayer {
 /** Geometry of one cell on one layer, in the cell's local frame. */
 export interface RenderBatch {
 	layerId: number;
-	/** xy pairs in DBU relative to `RenderCell.origin`. */
+	/**
+	 * Optional float64 origin of this batch's positions (cell-local DBU),
+	 * overriding `RenderCell.origin`. A source may split one layer of a large
+	 * cell into several spatial batches, each with its own origin, so float32
+	 * positions stay exact (below 2^24 DBU from their origin). Batches sharing
+	 * an origin value form one draw chunk.
+	 */
+	origin?: Float64Array;
+	/** xy pairs in DBU relative to `origin` when present, else `RenderCell.origin`. */
 	positions: Float32Array;
 	/** Vertex-index triples. */
 	triangles: Uint32Array;
@@ -191,6 +199,9 @@ export function validateRenderSource(source: RenderSource): string[] {
 			}
 			if (batch.polygonVertexStart[polygons] !== vertexCount && polygons > 0) {
 				problems.push(`${where}: polygonVertexStart does not end at vertex count`);
+			}
+			if (batch.origin !== undefined && batch.origin.length !== 2) {
+				problems.push(`${where}: batch origin must have 2 entries`);
 			}
 		}
 		const refs = cell.refs;

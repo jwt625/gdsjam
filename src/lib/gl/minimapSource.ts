@@ -6,7 +6,7 @@
 
 import type { BoundingBox } from "../../types/gds";
 import { type PreparedScene, visibilityMask } from "./prepareScene";
-import { layerKeyOf, type RenderBatch, type RenderCell } from "./renderSource";
+import { layerKeyOf, type RenderBatch } from "./renderSource";
 import { type Camera, FrameBuilder, INSTANCE_STRIDE, PROXY_STRIDE } from "./traversal";
 
 export interface MinimapSource {
@@ -75,7 +75,7 @@ export function createMinimapSource(
 				},
 			);
 			const alpha = options.fillAlpha ?? 0.7;
-			const cells = scene.source.cells;
+			const unitBatches = scene.unitBatches;
 			ctx.save();
 			ctx.globalAlpha = alpha;
 			for (let k = 0; k < scene.layerDrawOrder.length; k++) {
@@ -84,7 +84,8 @@ export function createMinimapSource(
 				ctx.fillStyle = (layers[layerId] as { color: string }).color;
 				for (let run = 0; run < frame.runCount; run++) {
 					const cellId = frame.cellRuns[3 * run] as number;
-					const batch = (cells[cellId] as RenderCell).batches.find((b) => b.layerId === layerId);
+					// cellId is a draw-unit id; a unit holds at most one batch per layer.
+					const batch = (unitBatches[cellId] as RenderBatch[]).find((b) => b.layerId === layerId);
 					if (!batch) continue;
 					const first = frame.cellRuns[3 * run + 1] as number;
 					const count = frame.cellRuns[3 * run + 2] as number;

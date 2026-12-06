@@ -12,6 +12,7 @@ export const SCENES = [
 	"transforms",
 	"tiny-cells",
 	"skewed-aref",
+	"flat-30mm",
 ] as const;
 export type SceneName = (typeof SCENES)[number];
 

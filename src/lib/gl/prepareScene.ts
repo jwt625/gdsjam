@@ -4,8 +4,15 @@
  * proxy layer, layer draw order and colors.
  */
 
+import { type Chunk, chunkGrid, splitBatchesByTile } from "./chunking";
 import { analyzeHierarchy } from "./hierarchy";
-import { REF_KIND_AREF, type RenderCell, type RenderSource } from "./renderSource";
+import {
+	batchPolygonCount,
+	REF_KIND_AREF,
+	type RenderBatch,
+	type RenderCell,
+	type RenderSource,
+} from "./renderSource";
 
 export interface PreparedScene {
 	source: RenderSource;
@@ -35,6 +42,30 @@ export interface PreparedScene {
 	layerRGB: Float32Array;
 	/** Local polygon count per cell (all layers). */
 	localPolygons: Uint32Array;
+	/**
+	 * Draw units. Unit u < cellCount is cell u's unchunked local geometry
+	 * (positions relative to the cell origin); units >= cellCount are spatial
+	 * chunks of large cells (own origin, own bbox). Instance runs, GPU batches
+	 * and the minimap are keyed by unit.
+	 */
+	unitCount: number;
+	unitBatches: RenderBatch[][];
+	/** 2 per unit: float64 origin of the unit's positions (cell-local DBU). */
+	unitOrigin: Float64Array;
+	/** 4 per unit: cell-local bbox of the unit's geometry. */
+	unitBBox: Float64Array;
+	unitPolygons: Uint32Array;
+	/** Layer bitset words per unit (`maskWords` each). */
+	unitLocalMask: Uint32Array;
+	/** Proxy layer per unit (largest polygon-bbox area), -1 when empty. */
+	unitDominantLayer: Int32Array;
+	/** Chunk units of cell c: unit ids [cellCount + chunkStart[c], cellCount + chunkStart[c + 1]). */
+	chunkStart: Uint32Array;
+}
+
+export interface PrepareSceneOptions {
+	/** Split large flat cells into spatial chunks (default true). */
+	chunking?: boolean;
 }
 
 export function parseHexColor(color: string): [number, number, number] {
@@ -43,7 +74,10 @@ export function parseHexColor(color: string): [number, number, number] {
 	return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
 }
 
-export function prepareScene(source: RenderSource): PreparedScene {
+export function prepareScene(
+	source: RenderSource,
+	options: PrepareSceneOptions = {},
+): PreparedScene {
 	const cellCount = source.cells.length;
 	const layerCount = source.layers.length;
 	const info = analyzeHierarchy(source.cells);
@@ -140,6 +174,8 @@ export function prepareScene(source: RenderSource): PreparedScene {
 		layerRGB[3 * l + 2] = b;
 	}
 
+	const units = buildUnits(source, maskWords, options.chunking ?? true);
+
 	return {
 		source,
 		cellCount,
@@ -158,6 +194,157 @@ export function prepareScene(source: RenderSource): PreparedScene {
 		layerDrawOrder,
 		layerRGB,
 		localPolygons,
+		...units,
+	};
+}
+
+type UnitFields = Pick<
+	PreparedScene,
+	| "unitCount"
+	| "unitBatches"
+	| "unitOrigin"
+	| "unitBBox"
+	| "unitPolygons"
+	| "unitLocalMask"
+	| "unitDominantLayer"
+	| "chunkStart"
+>;
+
+function originKey(origin: Float64Array): string {
+	return `${origin[0]},${origin[1]}`;
+}
+
+/** Group a cell's batches into draw units (see `PreparedScene.unitBatches`). */
+function buildUnits(source: RenderSource, maskWords: number, chunking: boolean): UnitFields {
+	const cellCount = source.cells.length;
+	const own: RenderBatch[][] = [];
+	const ownOrigin: Float64Array[] = [];
+	const ownBBox: Float64Array[] = [];
+	const chunkLists: Chunk[][] = [];
+	for (let cellId = 0; cellId < cellCount; cellId++) {
+		const cell = source.cells[cellId] as RenderCell;
+		const plain: RenderBatch[] = [];
+		const byOrigin = new Map<string, Chunk>();
+		for (const batch of cell.batches) {
+			if (!batch.origin) {
+				plain.push(batch);
+				continue;
+			}
+			const key = originKey(batch.origin);
+			let chunk = byOrigin.get(key);
+			if (!chunk) {
+				chunk = {
+					origin: batch.origin,
+					bbox: new Float64Array([
+						Number.POSITIVE_INFINITY,
+						Number.POSITIVE_INFINITY,
+						Number.NEGATIVE_INFINITY,
+						Number.NEGATIVE_INFINITY,
+					]),
+					batches: [],
+					polygons: 0,
+				};
+				byOrigin.set(key, chunk);
+			}
+			chunk.batches.push(batch);
+			const count = batchPolygonCount(batch);
+			chunk.polygons += count;
+			const bb = batch.polygonBBox;
+			for (let p = 0; p < count; p++) {
+				chunk.bbox[0] = Math.min(chunk.bbox[0] as number, bb[4 * p] as number);
+				chunk.bbox[1] = Math.min(chunk.bbox[1] as number, bb[4 * p + 1] as number);
+				chunk.bbox[2] = Math.max(chunk.bbox[2] as number, bb[4 * p + 2] as number);
+				chunk.bbox[3] = Math.max(chunk.bbox[3] as number, bb[4 * p + 3] as number);
+			}
+		}
+		const chunks = [...byOrigin.values()];
+		let plainPolygons = 0;
+		for (const batch of plain) plainPolygons += batchPolygonCount(batch);
+		const grid = chunking && plain.length > 0 ? chunkGrid(cell.localBBox, plainPolygons) : null;
+		if (grid) {
+			// Render-time split of an unchunked large cell (positions rebased in float64).
+			const withEdgesOnly = plain.filter((batch) => batchPolygonCount(batch) === 0);
+			chunks.push(...splitBatchesByTile(plain, cell.origin, grid));
+			own.push(withEdgesOnly);
+		} else {
+			own.push(plain);
+		}
+		ownOrigin.push(cell.origin);
+		ownBBox.push(cell.localBBox);
+		chunkLists.push(chunks);
+	}
+
+	const chunkStart = new Uint32Array(cellCount + 1);
+	let chunkTotal = 0;
+	for (let c = 0; c < cellCount; c++) {
+		chunkStart[c] = chunkTotal;
+		chunkTotal += (chunkLists[c] as Chunk[]).length;
+	}
+	chunkStart[cellCount] = chunkTotal;
+	const unitCount = cellCount + chunkTotal;
+	const unitBatches: RenderBatch[][] = new Array(unitCount);
+	const unitOrigin = new Float64Array(2 * unitCount);
+	const unitBBox = new Float64Array(4 * unitCount);
+	const unitPolygons = new Uint32Array(unitCount);
+	const unitLocalMask = new Uint32Array(unitCount * maskWords);
+	const unitDominantLayer = new Int32Array(unitCount).fill(-1);
+	const area = new Float64Array(source.layers.length);
+	const fill = (
+		unit: number,
+		batches: RenderBatch[],
+		origin: ArrayLike<number>,
+		bbox: ArrayLike<number>,
+	) => {
+		unitBatches[unit] = batches;
+		unitOrigin[2 * unit] = origin[0] as number;
+		unitOrigin[2 * unit + 1] = origin[1] as number;
+		for (let k = 0; k < 4; k++) unitBBox[4 * unit + k] = bbox[k] as number;
+		area.fill(0);
+		let polygons = 0;
+		for (const batch of batches) {
+			const count = batchPolygonCount(batch);
+			if (count === 0 && batch.edges.length === 0) continue;
+			polygons += count;
+			const w = unit * maskWords + (batch.layerId >>> 5);
+			unitLocalMask[w] = (unitLocalMask[w] as number) | (1 << (batch.layerId & 31));
+			const bb = batch.polygonBBox;
+			let a = 0;
+			for (let p = 0; p < count; p++) {
+				a +=
+					Math.max(0, (bb[4 * p + 2] as number) - (bb[4 * p] as number)) *
+						Math.max(0, (bb[4 * p + 3] as number) - (bb[4 * p + 1] as number)) +
+					1e-12;
+			}
+			area[batch.layerId] = (area[batch.layerId] as number) + a;
+		}
+		unitPolygons[unit] = polygons;
+		let best = -1;
+		let bestArea = 0;
+		for (let l = 0; l < area.length; l++) {
+			if ((area[l] as number) > bestArea) {
+				bestArea = area[l] as number;
+				best = l;
+			}
+		}
+		unitDominantLayer[unit] = best;
+	};
+	for (let c = 0; c < cellCount; c++) {
+		fill(c, own[c] as RenderBatch[], ownOrigin[c] as Float64Array, ownBBox[c] as Float64Array);
+		const chunks = chunkLists[c] as Chunk[];
+		for (let k = 0; k < chunks.length; k++) {
+			const chunk = chunks[k] as Chunk;
+			fill(cellCount + (chunkStart[c] as number) + k, chunk.batches, chunk.origin, chunk.bbox);
+		}
+	}
+	return {
+		unitCount,
+		unitBatches,
+		unitOrigin,
+		unitBBox,
+		unitPolygons,
+		unitLocalMask,
+		unitDominantLayer,
+		chunkStart,
 	};
 }
 

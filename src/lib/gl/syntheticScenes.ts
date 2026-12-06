@@ -13,7 +13,8 @@ export type SyntheticSceneName =
 	| "far-2e31"
 	| "transforms"
 	| "tiny-cells"
-	| "skewed-aref";
+	| "skewed-aref"
+	| "flat-30mm";
 
 export const SYNTHETIC_SCENES: readonly SyntheticSceneName[] = [
 	"aref-1000x100",
@@ -22,6 +23,7 @@ export const SYNTHETIC_SCENES: readonly SyntheticSceneName[] = [
 	"transforms",
 	"tiny-cells",
 	"skewed-aref",
+	"flat-30mm",
 ];
 
 /** Deterministic PRNG (mulberry32). */
@@ -266,6 +268,30 @@ export function skewedArefScene(): RenderSource {
 	return b.build();
 }
 
+/**
+ * One flat cell about 30 mm wide at 1 nm DBU (3e7 DBU, beyond float32's
+ * 2^24 exact-integer range) with `grid`^2 rectangles on three layers
+ * (grid 708: 501,264 polygons). Coordinates are odd, non-round integers so
+ * float32 rounding is visible. `chunks` false emits one batch per layer
+ * relative to the cell origin (no batch origins, like an unchunked store).
+ */
+export function flatScene(grid = 708, chunks = true): RenderSource {
+	const b = new RenderSourceBuilder(`flat-30mm-${grid}`, undefined, chunks);
+	const layers = [b.layer(1, 0), b.layer(2, 0), b.layer(3, 0)];
+	const cell = b.cell("flat");
+	const pitch = 42_373;
+	for (let j = 0; j < grid; j++) {
+		for (let i = 0; i < grid; i++) {
+			const x = i * pitch + 1 + 2 * (i % 7);
+			const y = j * pitch + 3 + 2 * (j % 5);
+			const w = 20_001 + 2 * ((i + j) % 11);
+			const h = 10_001 + 2 * ((i * 3 + j) % 13);
+			b.rect(cell, layers[(i + j) % 3] as number, x, y, x + w, y + h);
+		}
+	}
+	return b.build();
+}
+
 export function buildSyntheticScene(name: SyntheticSceneName): RenderSource {
 	switch (name) {
 		case "aref-1000x100":
@@ -280,5 +306,7 @@ export function buildSyntheticScene(name: SyntheticSceneName): RenderSource {
 			return tinyCellsScene();
 		case "skewed-aref":
 			return skewedArefScene();
+		case "flat-30mm":
+			return flatScene();
 	}
 }

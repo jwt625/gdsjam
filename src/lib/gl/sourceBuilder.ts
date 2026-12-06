@@ -3,6 +3,7 @@
  * GDSDocument adapter (DevLog-008-02). Polygons are triangulated once here.
  */
 
+import { chunkGrid, tileOf } from "./chunking";
 import { analyzeHierarchy } from "./hierarchy";
 import { affineFromGds } from "./math";
 import {
@@ -43,6 +44,22 @@ export function defaultLayerColor(layer: number, datatype: number): string {
 	const g = Math.round(hue2rgb(p, q, h) * 255);
 	const b = Math.round(hue2rgb(p, q, h - 1 / 3) * 255);
 	return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+}
+
+function ringBBox(xy: ArrayLike<number>): [number, number, number, number] {
+	let minX = Number.POSITIVE_INFINITY;
+	let minY = Number.POSITIVE_INFINITY;
+	let maxX = Number.NEGATIVE_INFINITY;
+	let maxY = Number.NEGATIVE_INFINITY;
+	for (let i = 0; i + 1 < xy.length; i += 2) {
+		const x = xy[i] as number;
+		const y = xy[i + 1] as number;
+		if (x < minX) minX = x;
+		if (y < minY) minY = y;
+		if (x > maxX) maxX = x;
+		if (y > maxY) maxY = y;
+	}
+	return [minX, minY, maxX, maxY];
 }
 
 export interface ReferenceOptions {
@@ -98,6 +115,8 @@ export class RenderSourceBuilder {
 	constructor(
 		private readonly name: string,
 		private readonly units: RenderUnits = { database: 1e-9, user: 1e-6 },
+		/** Emit spatial chunks with per-batch origins for large cells (default true). */
+		private readonly chunkLargeCells = true,
 	) {}
 
 	layer(layer: number, datatype = 0, color?: string): number {
@@ -252,63 +271,58 @@ export class RenderSourceBuilder {
 		const ox = origin[0] as number;
 		const oy = origin[1] as number;
 
-		const batches: RenderBatch[] = [];
 		const layerIds = [...draft.polygonsByLayer.keys()].sort((a, b) => a - b);
-		for (const layerId of layerIds) {
-			const polygons = draft.polygonsByLayer.get(layerId) as DraftPolygon[];
-			let vertexCount = 0;
-			for (const polygon of polygons) vertexCount += polygon.xy.length / 2;
-			const positions = new Float32Array(2 * vertexCount);
-			const triangles: number[] = [];
-			const edges: number[] = [];
-			const polygonVertexStart = new Uint32Array(polygons.length + 1);
-			const polygonTriangleStart = new Uint32Array(polygons.length + 1);
-			const polygonBBox = new Float64Array(4 * polygons.length);
-			let v = 0;
-			for (let p = 0; p < polygons.length; p++) {
-				const xy = (polygons[p] as DraftPolygon).xy;
-				const count = xy.length / 2;
-				polygonVertexStart[p] = v;
-				polygonTriangleStart[p] = triangles.length;
-				let minX = Number.POSITIVE_INFINITY;
-				let minY = Number.POSITIVE_INFINITY;
-				let maxX = Number.NEGATIVE_INFINITY;
-				let maxY = Number.NEGATIVE_INFINITY;
-				for (let i = 0; i < count; i++) {
-					const x = xy[2 * i] as number;
-					const y = xy[2 * i + 1] as number;
-					positions[2 * (v + i)] = x - ox;
-					positions[2 * (v + i) + 1] = y - oy;
-					minX = Math.min(minX, x);
-					minY = Math.min(minY, y);
-					maxX = Math.max(maxX, x);
-					maxY = Math.max(maxY, y);
-				}
-				polygonBBox[4 * p] = minX;
-				polygonBBox[4 * p + 1] = minY;
-				polygonBBox[4 * p + 2] = maxX;
-				polygonBBox[4 * p + 3] = maxY;
-				if (count >= 3) {
-					const result = triangulateRing(xy);
-					if (result.fallback) this.triangulationFallbacks++;
-					for (const index of result.indices) triangles.push(v + index);
-					for (let i = 0; i < count; i++) edges.push(v + i, v + ((i + 1) % count));
-				} else if (count === 2) {
-					edges.push(v, v + 1);
-				}
-				v += count;
+		let polygonCount = 0;
+		for (const polygons of draft.polygonsByLayer.values()) polygonCount += polygons.length;
+		const grid = hasLocal && this.chunkLargeCells ? chunkGrid(localBBox, polygonCount) : null;
+		const batches: RenderBatch[] = [];
+		if (!grid) {
+			for (const layerId of layerIds) {
+				const polygons = draft.polygonsByLayer.get(layerId) as DraftPolygon[];
+				batches.push(this.buildBatch(layerId, polygons, ox, oy));
 			}
-			polygonVertexStart[polygons.length] = v;
-			polygonTriangleStart[polygons.length] = triangles.length;
-			batches.push({
-				layerId,
-				positions,
-				triangles: Uint32Array.from(triangles),
-				edges: Uint32Array.from(edges),
-				polygonVertexStart,
-				polygonTriangleStart,
-				polygonBBox,
-			});
+		} else {
+			// Large cell: spatial chunks with exact float64 origins (DevLog-008-02 chunking).
+			const tiles = grid.nx * grid.ny;
+			const tileMin = new Float64Array(2 * tiles).fill(Number.POSITIVE_INFINITY);
+			const tileOfPolygon = new Map<DraftPolygon, number>();
+			for (const polygons of draft.polygonsByLayer.values()) {
+				for (const polygon of polygons) {
+					const [minX, minY, maxX, maxY] = ringBBox(polygon.xy);
+					const t = tileOf(grid, (minX + maxX) / 2, (minY + maxY) / 2);
+					tileOfPolygon.set(polygon, t);
+					tileMin[2 * t] = Math.min(tileMin[2 * t] as number, minX);
+					tileMin[2 * t + 1] = Math.min(tileMin[2 * t + 1] as number, minY);
+				}
+			}
+			const tileOrigins = new Map<number, Float64Array>();
+			for (const layerId of layerIds) {
+				const byTile = new Map<number, DraftPolygon[]>();
+				for (const polygon of draft.polygonsByLayer.get(layerId) as DraftPolygon[]) {
+					const t = tileOfPolygon.get(polygon) as number;
+					let list = byTile.get(t);
+					if (!list) {
+						list = [];
+						byTile.set(t, list);
+					}
+					list.push(polygon);
+				}
+				for (const t of [...byTile.keys()].sort((a, b) => a - b)) {
+					let origin = tileOrigins.get(t);
+					if (!origin) {
+						origin = new Float64Array([tileMin[2 * t] as number, tileMin[2 * t + 1] as number]);
+						tileOrigins.set(t, origin);
+					}
+					const batch = this.buildBatch(
+						layerId,
+						byTile.get(t) as DraftPolygon[],
+						origin[0] as number,
+						origin[1] as number,
+					);
+					batch.origin = origin;
+					batches.push(batch);
+				}
+			}
 		}
 
 		const n = draft.refs.length;
@@ -352,5 +366,67 @@ export class RenderSourceBuilder {
 			refs.magnification[r] = magnification;
 		}
 		return { origin, localBBox, hierarchicalBBox: emptyBBox(), batches, refs };
+	}
+
+	/** One layer batch, positions relative to (ox, oy) (float64 subtraction, then float32). */
+	private buildBatch(
+		layerId: number,
+		polygons: readonly DraftPolygon[],
+		ox: number,
+		oy: number,
+	): RenderBatch {
+		let vertexCount = 0;
+		for (const polygon of polygons) vertexCount += polygon.xy.length / 2;
+		const positions = new Float32Array(2 * vertexCount);
+		const triangles: number[] = [];
+		const edges: number[] = [];
+		const polygonVertexStart = new Uint32Array(polygons.length + 1);
+		const polygonTriangleStart = new Uint32Array(polygons.length + 1);
+		const polygonBBox = new Float64Array(4 * polygons.length);
+		let v = 0;
+		for (let p = 0; p < polygons.length; p++) {
+			const xy = (polygons[p] as DraftPolygon).xy;
+			const count = xy.length / 2;
+			polygonVertexStart[p] = v;
+			polygonTriangleStart[p] = triangles.length;
+			let minX = Number.POSITIVE_INFINITY;
+			let minY = Number.POSITIVE_INFINITY;
+			let maxX = Number.NEGATIVE_INFINITY;
+			let maxY = Number.NEGATIVE_INFINITY;
+			for (let i = 0; i < count; i++) {
+				const x = xy[2 * i] as number;
+				const y = xy[2 * i + 1] as number;
+				positions[2 * (v + i)] = x - ox;
+				positions[2 * (v + i) + 1] = y - oy;
+				minX = Math.min(minX, x);
+				minY = Math.min(minY, y);
+				maxX = Math.max(maxX, x);
+				maxY = Math.max(maxY, y);
+			}
+			polygonBBox[4 * p] = minX;
+			polygonBBox[4 * p + 1] = minY;
+			polygonBBox[4 * p + 2] = maxX;
+			polygonBBox[4 * p + 3] = maxY;
+			if (count >= 3) {
+				const result = triangulateRing(xy);
+				if (result.fallback) this.triangulationFallbacks++;
+				for (const index of result.indices) triangles.push(v + index);
+				for (let i = 0; i < count; i++) edges.push(v + i, v + ((i + 1) % count));
+			} else if (count === 2) {
+				edges.push(v, v + 1);
+			}
+			v += count;
+		}
+		polygonVertexStart[polygons.length] = v;
+		polygonTriangleStart[polygons.length] = triangles.length;
+		return {
+			layerId,
+			positions,
+			triangles: Uint32Array.from(triangles),
+			edges: Uint32Array.from(edges),
+			polygonVertexStart,
+			polygonTriangleStart,
+			polygonBBox,
+		};
 	}
 }

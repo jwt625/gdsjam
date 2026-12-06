@@ -103,6 +103,21 @@ export interface FrameTelemetry {
 	truncated: boolean;
 }
 
+/** Lowest layer set in both a unit mask and the visible mask, or -1. */
+function firstVisibleLayer(
+	mask: Uint32Array,
+	unit: number,
+	words: number,
+	visible: Uint32Array,
+): number {
+	const base = unit * words;
+	for (let w = 0; w < words; w++) {
+		const bits = (mask[base + w] as number) & (visible[w] as number);
+		if (bits !== 0) return w * 32 + (31 - Math.clz32(bits & -bits));
+	}
+	return -1;
+}
+
 function grow<T extends Float64Array | Float32Array | Int32Array | Uint32Array>(
 	array: T,
 	needed: number,
@@ -248,6 +263,7 @@ export class FrameBuilder {
 	protected readonly tmpFrame = new Float64Array(FRAME_STRIDE);
 	protected readonly view = new Float64Array(4);
 	protected readonly wb = new Float64Array(4);
+	protected readonly chunkBox = new Float64Array(4);
 
 	traverse(
 		scene: PreparedScene,
@@ -271,9 +287,9 @@ export class FrameBuilder {
 			proxiesCoalesced: false,
 			truncated: false,
 		};
-		if (this.cellCounts.length < scene.cellCount) {
-			this.cellCounts = new Uint32Array(scene.cellCount);
-			this.cellOffsets = new Uint32Array(scene.cellCount);
+		if (this.cellCounts.length < scene.unitCount) {
+			this.cellCounts = new Uint32Array(scene.unitCount);
+			this.cellOffsets = new Uint32Array(scene.unitCount);
 		}
 		const margin = (options.marginPx ?? 1) / camera.scale;
 		this.pixelWorld = (options.devicePixelCss ?? 0.5) / camera.scale;
@@ -345,6 +361,62 @@ export class FrameBuilder {
 			return;
 		}
 		this.push(cellId, frame, 0);
+	}
+
+	/**
+	 * Emit a visible cell occurrence's local geometry: its own unit, and each
+	 * spatial chunk culled (or proxied) on its own world bbox.
+	 */
+	private emitLocal(
+		scene: PreparedScene,
+		cellId: number,
+		frame: Float64Array,
+		scale: number,
+		proxyPx: number,
+		visible: Uint32Array,
+		cap: number,
+	): void {
+		const words = scene.maskWords;
+		if (maskIntersects(scene.unitLocalMask, cellId, words, visible)) {
+			this.emitInstance(cellId, frame, 0, cap);
+		}
+		const first = scene.cellCount + (scene.chunkStart[cellId] as number);
+		const last = scene.cellCount + (scene.chunkStart[cellId + 1] as number);
+		if (first === last) return;
+		const view = this.view;
+		const cb = this.chunkBox;
+		for (let u = first; u < last && !this.aborted; u++) {
+			if (!maskIntersects(scene.unitLocalMask, u, words, visible)) continue;
+			transformBBox(frame, scene.unitBBox, 4 * u, cb);
+			if (
+				(cb[0] as number) > (view[2] as number) ||
+				(cb[2] as number) < (view[0] as number) ||
+				(cb[1] as number) > (view[3] as number) ||
+				(cb[3] as number) < (view[1] as number)
+			) {
+				continue;
+			}
+			const sizePx =
+				Math.max((cb[2] as number) - (cb[0] as number), (cb[3] as number) - (cb[1] as number)) *
+				scale;
+			if (sizePx < proxyPx) {
+				const dominant = scene.unitDominantLayer[u] as number;
+				const layer =
+					dominant >= 0 && ((visible[dominant >>> 5] as number) & (1 << (dominant & 31))) !== 0
+						? dominant
+						: firstVisibleLayer(scene.unitLocalMask, u, words, visible);
+				this.emitProxy(
+					layer,
+					cb[0] as number,
+					cb[1] as number,
+					cb[2] as number,
+					cb[3] as number,
+					cap,
+				);
+				continue;
+			}
+			this.emitInstance(u, frame, 0, cap);
+		}
 	}
 
 	private emitInstance(cellId: number, frame: Float64Array, fo: number, cap: number): void {
@@ -687,7 +759,7 @@ export class FrameBuilder {
 					(wb[1] as number) <= (view[3] as number) &&
 					(wb[3] as number) >= (view[1] as number)
 				) {
-					this.emitInstance(cellId, frame, 0, cap);
+					this.emitLocal(scene, cellId, frame, scale, proxyPx, visible, cap);
 				}
 			}
 			const refs = cell.refs;
@@ -845,7 +917,7 @@ export class FrameBuilder {
 						for (let k = 0; k < FRAME_STRIDE; k++) tmp[k] = ef[k] as number;
 						tmp[4] = (ef[4] as number) + a * ox + c * oy;
 						tmp[5] = (ef[5] as number) + b * ox + d * oy;
-						this.emitInstance(child, tmp, 0, cap);
+						this.emitLocal(scene, child, tmp, scale, proxyPx, visible, cap);
 					} else {
 						composeChildFrame(frame, 0, refs, r, ox, oy, tmp, 0);
 						this.pushElement(child, tmp, cap);
@@ -948,14 +1020,14 @@ export class FrameBuilder {
 			this.cellRuns[3 * t + 2] = count;
 			this.cellOffsets[cellId] = offset;
 			offset += count;
-			drawnPolygons += count * (scene.localPolygons[cellId] as number);
+			drawnPolygons += count * (scene.unitPolygons[cellId] as number);
 		}
 		this.runCount = this.touchedCount;
 		this.instanceData = grow(this.instanceData, n * INSTANCE_STRIDE);
 		const out = this.instanceData;
 		const camX = camera.centerX;
 		const camY = camera.centerY;
-		const cells = scene.source.cells;
+		const unitOrigin = scene.unitOrigin;
 		for (let k = 0; k < n; k++) {
 			const cellId = this.instCell[k] as number;
 			const slot = this.cellOffsets[cellId] as number;
@@ -965,9 +1037,8 @@ export class FrameBuilder {
 			const b = this.instW[w + 1] as number;
 			const c = this.instW[w + 2] as number;
 			const d = this.instW[w + 3] as number;
-			const origin = (cells[cellId] as RenderCell).origin;
-			const ox = origin[0] as number;
-			const oy = origin[1] as number;
+			const ox = unitOrigin[2 * cellId] as number;
+			const oy = unitOrigin[2 * cellId + 1] as number;
 			const o = slot * INSTANCE_STRIDE;
 			out[o] = a;
 			out[o + 1] = b;
