@@ -395,6 +395,7 @@ export async function convertDxfToGds(
 			malformed: { count: 0, details: [] },
 			unresolvedReferences: { count: 0, details: [] },
 			referenceCycles: { count: 0, details: [] },
+			degenerate: { skipped: 0, zeroArea: 0, details: [] },
 		},
 	};
 

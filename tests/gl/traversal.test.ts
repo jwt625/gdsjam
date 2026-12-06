@@ -168,7 +168,7 @@ describe("frame traversal completeness", () => {
 		expect(report.proxied).toBe(1000 * 100);
 	});
 
-	it("covers the deep 7-level hierarchy at several zooms", { timeout: 120_000 }, () => {
+	it("covers the deep 7-level hierarchy at several zooms", { timeout: 30_000 }, () => {
 		const source = deepScene(7);
 		const root = source.topCellIds[0] as number;
 		const fit = fitCamera(source, root);

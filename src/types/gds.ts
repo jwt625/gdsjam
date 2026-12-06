@@ -84,7 +84,9 @@ export interface ParserDiagnosticDetail {
 		| "missing-units"
 		| "invalid-units"
 		| "unresolved-reference"
-		| "reference-cycle";
+		| "reference-cycle"
+		| "degenerate-polygon"
+		| "zero-area-polygon";
 	cellName?: string;
 	elementType?: string;
 	recordIndex?: number;
@@ -97,12 +99,27 @@ export interface ParserDiagnosticGroup {
 	details: ParserDiagnosticDetail[];
 }
 
+/**
+ * Zero-area BOUNDARY/BOX records. Informational: they have no area to draw, so they never make
+ * a render partial (see `src/lib/diagnostics/degenerateGeometry.ts`).
+ */
+export interface DegenerateGeometryDiagnostics {
+	/** Fewer than three unique points; skipped by the parser. */
+	skipped: number;
+	/** Three or more unique points, all collinear; kept by the parser. */
+	zeroArea: number;
+	/** First occurrences in record order (capped); the counts are exact. */
+	details: ParserDiagnosticDetail[];
+}
+
 export interface GDSParserDiagnostics {
 	unsupportedElements: Record<string, number>;
 	unsupported: ParserDiagnosticGroup;
+	/** Records that lose or may misplace geometry (truncated, missing data, invalid UNITS). */
 	malformed: ParserDiagnosticGroup;
 	unresolvedReferences: ParserDiagnosticGroup;
 	referenceCycles: ParserDiagnosticGroup;
+	degenerate: DegenerateGeometryDiagnostics;
 }
 
 export interface Layer {

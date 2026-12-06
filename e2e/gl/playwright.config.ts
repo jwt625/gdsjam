@@ -16,7 +16,7 @@ export default defineConfig({
 	forbidOnly: Boolean(process.env.CI),
 	reporter: [["list"]],
 	outputDir: "../../test-results/gl",
-	timeout: 180_000,
+	timeout: 60_000,
 	use: {
 		baseURL,
 		trace: "retain-on-failure",
