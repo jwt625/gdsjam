@@ -9,11 +9,14 @@
  *
  * The layer is driven only by the viewport state (`{x, y, scale}`, see overlayMath.ts), its own
  * CSS size, document units, and the inputs set through its methods. Redraws are coalesced into one
- * animation frame and never touch layout geometry. Renderers delegate their overlay API here.
+ * animation frame and never touch layout geometry. Renderers delegate their overlay API here,
+ * through the OverlayHost members (shared with the WebGL2 renderer) plus `setUnits`.
  */
 
 import type { BoundingBox } from "../../types/gds";
+import type { ActiveMeasurement, DistanceMeasurement } from "../measurements/types";
 import { formatDistance } from "../measurements/utils";
+import type { OverlayHost, OverlayHostViewportState } from "./OverlayHost";
 import {
 	drawCoordinates,
 	drawFpsAndMemory,
@@ -25,6 +28,7 @@ import {
 } from "./overlayDraw";
 import {
 	formatCoordinates,
+	formatWorldCoordinates,
 	INITIAL_COORDINATES_TEXT,
 	type OverlayUnits,
 	type OverlayViewport,
@@ -88,7 +92,7 @@ function createLayerCanvas(role: "underlay" | "overlay"): HTMLCanvasElement {
 	return canvas;
 }
 
-export class OverlayLayer {
+export class OverlayLayer implements OverlayHost {
 	readonly underlayCanvas: HTMLCanvasElement;
 	readonly overlayCanvas: HTMLCanvasElement;
 	private readonly underlayContext: OverlayContext | null;
@@ -104,6 +108,7 @@ export class OverlayLayer {
 	private gridSpacing: number | null = null;
 	private coordinatesText = INITIAL_COORDINATES_TEXT;
 	private measurementState: MeasurementOverlayState = EMPTY_MEASUREMENTS;
+	private lastScreen = { width: 0, height: 0 };
 
 	private readonly fpsUpdateIntervalMs: number;
 	private readonly memorySupported: boolean;
@@ -212,12 +217,76 @@ export class OverlayLayer {
 		this.invalidate(false, true);
 	}
 
-	/** Call once per rendered frame (the renderer's ticker); refreshes the FPS/memory readout. */
-	tick(now: number = performance.now()): void {
+	// ---------------------------------------------------------------- OverlayHost
+
+	/**
+	 * Viewport transform plus the renderer's CSS size. A size change re-measures the overlay's own
+	 * CSS box (the pixels actually shown), so a renderer resize redraws at the new size at once.
+	 */
+	onViewportChanged(
+		state: OverlayHostViewportState,
+		screen: { width: number; height: number },
+	): void {
+		if (screen.width !== this.lastScreen.width || screen.height !== this.lastScreen.height) {
+			this.lastScreen = { width: screen.width, height: screen.height };
+			this.resize();
+		}
+		this.setViewport(state);
+	}
+
+	/** Cursor in CSS px and the world point under it (DBU); updates the coordinate readout. */
+	onCursorMoved(_screenX: number, _screenY: number, worldX: number, worldY: number): void {
+		const text = formatWorldCoordinates(worldX, worldY, this.units);
+		if (text === this.coordinatesText) return;
+		this.coordinatesText = text;
+		this.invalidate(false, true);
+	}
+
+	updateMeasurementOverlay(
+		measurements: Map<string, DistanceMeasurement>,
+		activeMeasurement: ActiveMeasurement | null,
+		cursorWorldPos: { worldX: number; worldY: number } | null,
+		visible: boolean,
+		highlightedMeasurementId: string | null,
+		viewport: OverlayHostViewportState,
+	): void {
+		this.setViewport(viewport);
+		this.setMeasurements({
+			measurements,
+			activeMeasurement,
+			cursorWorldPos,
+			visible,
+			highlightedMeasurementId,
+		});
+	}
+
+	/** Per-frame hook; `fps` is the renderer's own count and is shown at the next text refresh. */
+	onFrame(fps: number): void {
+		this.tick(performance.now(), fps);
+	}
+
+	/**
+	 * Document units changed. Not (yet) an OverlayHost member: the WebGL2 renderer keeps units to
+	 * itself, so its host glue calls this (or `setUnits`) after each document load.
+	 */
+	onUnitsChanged(units: OverlayUnits): void {
+		this.setUnits(units);
+	}
+
+	// ---------------------------------------------------------------- frame counter
+
+	/**
+	 * Call once per rendered frame; refreshes the FPS/memory readout every `fpsUpdateIntervalMs`.
+	 * Without `reportedFps` the layer counts frames itself (PixiRenderer ticker).
+	 */
+	tick(now: number = performance.now(), reportedFps?: number): void {
 		this.frameCount++;
 		const elapsed = now - this.lastFpsTime;
 		if (elapsed < this.fpsUpdateIntervalMs) return;
-		this.currentFPS = Math.round((this.frameCount * 1000) / elapsed);
+		this.currentFPS =
+			reportedFps !== undefined && Number.isFinite(reportedFps)
+				? Math.round(reportedFps)
+				: Math.round((this.frameCount * 1000) / elapsed);
 		this.fpsText = `FPS: ${this.currentFPS}`;
 		if (this.memorySupported) {
 			const memory = (performance as PerformanceWithMemory).memory;

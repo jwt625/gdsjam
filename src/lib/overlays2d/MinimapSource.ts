@@ -1,9 +1,12 @@
 /**
  * MinimapSource - renderer-independent thumbnail provider for the minimap.
  *
- * `drawInto` draws the layout so that `worldBBox` (DBU, Y-up) maps onto the target rectangle
- * `[0, widthPx] x [0, heightPx]` in the context's current pixel space (Y-down). It must not clear
- * the target: the caller paints the background first.
+ * The interface is identical to the WebGL2 renderer's `createMinimapSource` (DevLog-008-02), so the
+ * minimap can draw from either source. `drawInto` draws the layout so that `worldBBox` (DBU, Y-up)
+ * is fitted with one uniform scale, `min(width / worldWidth, height / worldHeight)`, and centered in
+ * the target `[0, width] x [0, height]` (Y-down). Width and height are pixels of the context's
+ * backing store and the context must have the identity transform (sources may set their own
+ * transforms). `drawInto` must not clear the target: the caller paints the background first.
  *
  * GDSDocumentMinimapSource implements it from the legacy GDSDocument:
  * - hierarchy transforms through composeGDSHierarchyTransform (GDS absolute STRANS honored);
@@ -27,34 +30,45 @@ import {
 } from "../layout/AffineTransform";
 import { cssColor } from "./overlayMath";
 
-/** The subset of CanvasRenderingContext2D used to draw a minimap thumbnail. */
-export type MinimapDrawContext = Pick<
-	CanvasRenderingContext2D,
-	"beginPath" | "moveTo" | "lineTo" | "closePath" | "fill" | "stroke" | "fillRect"
-> & {
-	fillStyle: string | CanvasGradient | CanvasPattern;
-	strokeStyle: string | CanvasGradient | CanvasPattern;
-	lineWidth: number;
-	globalAlpha: number;
-};
+/** Layer visibility keyed by "layer:datatype"; missing keys are visible. */
+export type MinimapLayerVisibility =
+	| ReadonlyMap<string, boolean>
+	| Readonly<Record<string, boolean>>;
+
+export interface MinimapDrawStats {
+	/** Cell occurrences drawn with their own geometry. */
+	instances: number;
+	/** Occurrences (or AREF lattices) drawn as one bounding box. */
+	proxies: number;
+	/** Wall time of the call. */
+	ms: number;
+}
 
 export interface MinimapSource {
-	/** Layout extent in DBU used to fit the thumbnail, or null when there is nothing to draw. */
-	getWorldBounds(): BoundingBox | null;
+	/** Draw the render scope into `ctx`, fitting `worldBBox` into width x height target pixels. */
 	drawInto(
-		ctx: MinimapDrawContext,
+		ctx: CanvasRenderingContext2D,
 		worldBBox: BoundingBox,
-		widthPx: number,
-		heightPx: number,
-		layerVisibility: ReadonlyMap<string, boolean>,
+		width: number,
+		height: number,
+		layerVisibility?: MinimapLayerVisibility,
 	): MinimapDrawStats;
 }
 
-export interface MinimapDrawStats {
+export interface GDSDocumentMinimapDrawStats extends MinimapDrawStats {
+	/** Polygons and polylines drawn. */
 	polygons: number;
-	proxies: number;
-	occurrences: number;
+	/** Occurrences outside `worldBBox`. */
 	culled: number;
+}
+
+export function isLayerVisible(
+	visibility: MinimapLayerVisibility | undefined,
+	key: string,
+): boolean {
+	if (!visibility) return true;
+	if (visibility instanceof Map) return visibility.get(key) ?? true;
+	return (visibility as Readonly<Record<string, boolean>>)[key] ?? true;
 }
 
 export interface GDSDocumentMinimapSourceOptions {
@@ -140,6 +154,7 @@ export class GDSDocumentMinimapSource implements MinimapSource {
 		}
 	}
 
+	/** The document extent in DBU, or null when there is nothing to draw. */
 	getWorldBounds(): BoundingBox | null {
 		const bounds = this.document.boundingBox;
 		if (!bounds || bounds.maxX <= bounds.minX || bounds.maxY <= bounds.minY) return null;
@@ -147,29 +162,46 @@ export class GDSDocumentMinimapSource implements MinimapSource {
 	}
 
 	drawInto(
-		ctx: MinimapDrawContext,
+		ctx: CanvasRenderingContext2D,
 		worldBBox: BoundingBox,
-		widthPx: number,
-		heightPx: number,
-		layerVisibility: ReadonlyMap<string, boolean>,
-	): MinimapDrawStats {
-		const stats: MinimapDrawStats = { polygons: 0, proxies: 0, occurrences: 0, culled: 0 };
+		width: number,
+		height: number,
+		layerVisibility?: MinimapLayerVisibility,
+	): GDSDocumentMinimapDrawStats {
+		const start = performance.now();
+		const stats: GDSDocumentMinimapDrawStats = {
+			instances: 0,
+			proxies: 0,
+			ms: 0,
+			polygons: 0,
+			culled: 0,
+		};
 		const worldWidth = worldBBox.maxX - worldBBox.minX;
 		const worldHeight = worldBBox.maxY - worldBBox.minY;
-		if (!(worldWidth > 0 && worldHeight > 0 && widthPx > 0 && heightPx > 0)) return stats;
+		if (!(worldWidth > 0 && worldHeight > 0 && width > 0 && height > 0)) return stats;
 
-		const sx = widthPx / worldWidth;
-		const sy = heightPx / worldHeight;
-		// World (Y-up) -> target pixels (Y-down).
+		// Uniform fit, centered: world (Y-up) -> target pixels (Y-down).
+		const s = Math.min(width / worldWidth, height / worldHeight);
+		const centerX = (worldBBox.minX + worldBBox.maxX) / 2;
+		const centerY = (worldBBox.minY + worldBBox.maxY) / 2;
 		const view: AffineTransform = {
-			a: sx,
+			a: s,
 			b: 0,
 			c: 0,
-			d: -sy,
-			e: -worldBBox.minX * sx,
-			f: worldBBox.maxY * sy,
+			d: -s,
+			e: width / 2 - s * centerX,
+			f: height / 2 + s * centerY,
 		};
-		const visible = (key: string) => layerVisibility.get(key) ?? true;
+		// World box covered by the whole target (culling).
+		const target: BoundingBox = {
+			minX: centerX - width / 2 / s,
+			maxX: centerX + width / 2 / s,
+			minY: centerY - height / 2 / s,
+			maxY: centerY + height / 2 / s,
+		};
+		const sx = s;
+		const sy = s;
+		const visible = (key: string) => isLayerVisible(layerVisibility, key);
 		const colorOf = (key: string) =>
 			this.layerColors.get(key) ?? this.documentColors.get(key) ?? DEFAULT_LAYER_COLOR;
 		ctx.globalAlpha = 1;
@@ -177,10 +209,10 @@ export class GDSDocumentMinimapSource implements MinimapSource {
 		const drawProxy = (cell: Cell, bounds: BoundingBox) => {
 			const key = this.dominantVisibleLayer(cell, visible);
 			if (key === null) return;
-			const x0 = (bounds.minX - worldBBox.minX) * sx;
-			const x1 = (bounds.maxX - worldBBox.minX) * sx;
-			const y0 = (worldBBox.maxY - bounds.maxY) * sy;
-			const y1 = (worldBBox.maxY - bounds.minY) * sy;
+			const x0 = view.e + bounds.minX * s;
+			const x1 = view.e + bounds.maxX * s;
+			const y0 = view.f - bounds.maxY * s;
+			const y1 = view.f - bounds.minY * s;
 			ctx.fillStyle = cssColor(colorOf(key), FILL_ALPHA);
 			ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
 			stats.proxies++;
@@ -219,11 +251,10 @@ export class GDSDocumentMinimapSource implements MinimapSource {
 			if (active.has(cell)) return; // reference cycle (reported by the parser diagnostics)
 			const bounds = transformBoundingBox(transform.affine, cell.boundingBox);
 			if (isEmptyBounds(cell.boundingBox) && cell.polygons.length === 0) return;
-			if (!intersects(bounds, worldBBox)) {
+			if (!intersects(bounds, target)) {
 				stats.culled++;
 				return;
 			}
-			stats.occurrences++;
 			const projected = Math.max(
 				(bounds.maxX - bounds.minX) * sx,
 				(bounds.maxY - bounds.minY) * sy,
@@ -232,6 +263,7 @@ export class GDSDocumentMinimapSource implements MinimapSource {
 				drawProxy(cell, bounds);
 				return;
 			}
+			stats.instances++;
 			drawPolygons(cell, transform.affine);
 			if (isContextCell(cell)) return;
 
@@ -258,6 +290,7 @@ export class GDSDocumentMinimapSource implements MinimapSource {
 
 		const roots = this.rootCells();
 		for (const root of roots) visit(root, IDENTITY_GDS_HIERARCHY_TRANSFORM, new Set());
+		stats.ms = performance.now() - start;
 		return stats;
 	}
 

@@ -16,7 +16,6 @@ import type { BoundingBox, GDSDocument } from "../../types/gds";
 import type { ParticipantViewport } from "../collaboration/types";
 import {
 	GDSDocumentMinimapSource,
-	type MinimapDrawContext,
 	type MinimapDrawStats,
 	type MinimapSource,
 } from "../overlays2d/MinimapSource";
@@ -36,7 +35,8 @@ interface ParticipantViewportScreenBounds {
 }
 
 export interface MinimapRenderStats {
-	polygonCount: number;
+	/** Cell occurrences drawn with their own geometry in the last thumbnail. */
+	instanceCount: number;
 	proxyCount: number;
 	/** Kept for compatibility; the Canvas2D minimap never skips cells (it draws proxies). */
 	cellsSkipped: number;
@@ -78,7 +78,7 @@ export class MinimapRenderer {
 	private frameHandle: number | null = null;
 
 	private stats: MinimapRenderStats = {
-		polygonCount: 0,
+		instanceCount: 0,
 		proxyCount: 0,
 		cellsSkipped: 0,
 		lastRenderTimeMs: 0,
@@ -107,10 +107,17 @@ export class MinimapRenderer {
 		this.onNavigateCallback = callback;
 	}
 
-	/** Set the thumbnail source (null clears the minimap). The thumbnail is redrawn once. */
-	setSource(source: MinimapSource | null): void {
-		this.source = source;
-		this.documentBounds = source?.getWorldBounds() ?? null;
+	/**
+	 * Set the thumbnail source and the world extent (DBU) to fit; null clears the minimap. The
+	 * thumbnail is redrawn once.
+	 */
+	setSource(source: MinimapSource | null, worldBounds: BoundingBox | null): void {
+		const valid =
+			worldBounds !== null &&
+			worldBounds.maxX > worldBounds.minX &&
+			worldBounds.maxY > worldBounds.minY;
+		this.source = valid ? source : null;
+		this.documentBounds = valid && worldBounds ? { ...worldBounds } : null;
 		this.sourceVersion++;
 		this.updateFit();
 		this.scheduleDraw();
@@ -129,7 +136,8 @@ export class MinimapRenderer {
 		layerVisibility: Map<string, boolean>,
 		layerColors: Map<string, number>,
 	): Promise<void> {
-		this.setSource(new GDSDocumentMinimapSource(document, { layerColors }));
+		const source = new GDSDocumentMinimapSource(document, { layerColors });
+		this.setSource(source, source.getWorldBounds());
 		this.setLayerStyle(layerVisibility, JSON.stringify([...layerColors]));
 		this.renderNow();
 	}
@@ -240,7 +248,7 @@ export class MinimapRenderer {
 		ctx.fillStyle = BACKGROUND;
 		ctx.fillRect(0, 0, thumbnail.width, thumbnail.height);
 
-		let drawStats: MinimapDrawStats = { polygons: 0, proxies: 0, occurrences: 0, culled: 0 };
+		let drawStats: MinimapDrawStats = { instances: 0, proxies: 0, ms: 0 };
 		const fit = this.fit;
 		if (this.source && fit) {
 			// World box covering the whole canvas under the fit.
@@ -251,7 +259,7 @@ export class MinimapRenderer {
 				maxY: fit.offsetY / fit.scale,
 			};
 			drawStats = this.source.drawInto(
-				ctx as MinimapDrawContext,
+				ctx,
 				worldBBox,
 				thumbnail.width,
 				thumbnail.height,
@@ -259,7 +267,7 @@ export class MinimapRenderer {
 			);
 		}
 		this.stats = {
-			polygonCount: drawStats.polygons,
+			instanceCount: drawStats.instances,
 			proxyCount: drawStats.proxies,
 			cellsSkipped: 0,
 			lastRenderTimeMs: performance.now() - start,
@@ -267,7 +275,7 @@ export class MinimapRenderer {
 		};
 		if (this.canvas) {
 			const data = this.canvas.dataset;
-			data.minimapPolygons = String(drawStats.polygons);
+			data.minimapInstances = String(drawStats.instances);
 			data.minimapProxies = String(drawStats.proxies);
 			data.minimapRenders = String(this.stats.thumbnailRenders);
 			data.minimapRenderMs = this.stats.lastRenderTimeMs.toFixed(1);

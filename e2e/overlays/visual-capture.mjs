@@ -107,7 +107,10 @@ async function captureLayout(browser, file) {
 	await page.waitForTimeout(500);
 	const minimap = page.locator(".minimap-panel");
 	if (await minimap.isVisible()) {
-		await minimap.screenshot({ path: join(outDir, `${id}-minimap-${label}.png`), timeout: 180_000 });
+		await minimap.screenshot({
+			path: join(outDir, `${id}-minimap-${label}.png`),
+			timeout: 180_000,
+		});
 	}
 	await page.keyboard.press("m");
 	await page.waitForTimeout(700);

@@ -148,7 +148,7 @@ export class PixiRenderer {
 		this.overlayLayer = new OverlayLayer(this.app.canvas, {
 			fpsUpdateIntervalMs: FPS_UPDATE_INTERVAL,
 		});
-		this.overlayLayer.setUnits(this.documentUnits);
+		this.overlayLayer.onUnitsChanged(this.documentUnits);
 
 		this.app.ticker.add(this.onTick.bind(this));
 		this.mainContainer.eventMode = "static";
@@ -297,7 +297,13 @@ export class PixiRenderer {
 	 */
 	private handleCoordinatesUpdate(mouseX: number, mouseY: number): void {
 		this.syncOverlays();
-		this.overlayLayer?.setCursor(mouseX, mouseY);
+		const state = this.getViewportState();
+		this.overlayLayer?.onCursorMoved(
+			mouseX,
+			mouseY,
+			(mouseX - state.x) / state.scale,
+			(state.y - mouseY) / state.scale,
+		);
 	}
 
 	/**
@@ -522,24 +528,21 @@ export class PixiRenderer {
 	}
 
 	/**
-	 * Push the current viewport to the Canvas2D overlays (grid, scale bar, measurements).
-	 * The overlay layer coalesces redraws into one animation frame. Skipped while a re-render
-	 * temporarily swaps in a container with a provisional transform.
+	 * Push the current viewport and size to the Canvas2D overlays through the OverlayHost members
+	 * shared with the WebGL2 renderer. The overlay layer coalesces redraws into one animation frame.
+	 * Skipped while a re-render temporarily swaps in a container with a provisional transform.
 	 */
 	private syncOverlays(): void {
 		if (!this.overlayLayer || this.isRerendering) return;
-		this.overlayLayer.setViewport({
-			x: this.mainContainer.x,
-			y: this.mainContainer.y,
-			scale: this.mainContainer.scale.x,
-		});
+		this.overlayLayer.onViewportChanged(this.getViewportState(), this.getScreenDimensions());
 	}
 
 	/**
 	 * Toggle grid visibility
 	 */
 	toggleGrid(): void {
-		this.overlayLayer?.toggleGrid();
+		if (!this.overlayLayer) return;
+		this.overlayLayer.setGridVisible(!this.overlayLayer.isGridVisible());
 	}
 
 	/**
@@ -574,7 +577,7 @@ export class PixiRenderer {
 			? { topCellNames: [...renderScope.topCellNames], bounds: { ...renderScope.bounds } }
 			: { topCellNames: [...document.topCells], bounds: { ...document.boundingBox } };
 		this.documentUnits = document.units;
-		this.overlayLayer?.setUnits(document.units);
+		this.overlayLayer?.onUnitsChanged(document.units);
 
 		progressCallback?.(0, "Preparing to render...");
 		await new Promise((resolve) => setTimeout(resolve, 0));
@@ -995,14 +998,26 @@ export class PixiRenderer {
 			}
 			return;
 		}
+		if (this.isRerendering) {
+			// Provisional transform during a re-render: keep the last synced viewport.
+			this.overlayLayer.setMeasurements({
+				measurements,
+				activeMeasurement,
+				cursorWorldPos,
+				visible,
+				highlightedMeasurementId,
+			});
+			return;
+		}
 		this.syncOverlays();
-		this.overlayLayer.setMeasurements({
+		this.overlayLayer.updateMeasurementOverlay(
 			measurements,
 			activeMeasurement,
 			cursorWorldPos,
 			visible,
 			highlightedMeasurementId,
-		});
+			this.getViewportState(),
+		);
 	}
 
 	/**

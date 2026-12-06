@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MinimapDrawContext, MinimapSource } from "../../src/lib/overlays2d/MinimapSource";
+import type { MinimapSource } from "../../src/lib/overlays2d/MinimapSource";
 import { MinimapRenderer } from "../../src/lib/renderer/MinimapRenderer";
 import type { BoundingBox } from "../../src/types/gds";
 import {
@@ -10,13 +10,9 @@ import {
 
 class FakeSource implements MinimapSource {
 	draws: { world: BoundingBox; width: number; height: number }[] = [];
-	constructor(private readonly bounds: BoundingBox) {}
-	getWorldBounds(): BoundingBox {
-		return this.bounds;
-	}
-	drawInto(_ctx: MinimapDrawContext, world: BoundingBox, width: number, height: number) {
+	drawInto(_ctx: CanvasRenderingContext2D, world: BoundingBox, width: number, height: number) {
 		this.draws.push({ world, width, height });
-		return { polygons: 1, proxies: 0, occurrences: 1, culled: 0 };
+		return { instances: 1, proxies: 0, ms: 0 };
 	}
 }
 
@@ -57,8 +53,8 @@ describe("MinimapRenderer (Canvas2D)", () => {
 		const renderer = new MinimapRenderer();
 		await renderer.init(canvas);
 		renderer.resize(220, 120);
-		const source = new FakeSource(bounds);
-		renderer.setSource(source);
+		const source = new FakeSource();
+		renderer.setSource(source, bounds);
 		renderer.renderNow();
 		return { renderer, source };
 	}

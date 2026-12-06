@@ -4,10 +4,7 @@ import {
 	IDENTITY_GDS_HIERARCHY_TRANSFORM,
 	transformPoint,
 } from "../../src/lib/layout/AffineTransform";
-import {
-	GDSDocumentMinimapSource,
-	type MinimapDrawContext,
-} from "../../src/lib/overlays2d/MinimapSource";
+import { GDSDocumentMinimapSource } from "../../src/lib/overlays2d/MinimapSource";
 import type { BoundingBox, Cell, CellInstance, GDSDocument, Point } from "../../src/types/gds";
 import { callsOf, createRecordingContext } from "../overlays/recordingContext";
 
@@ -91,7 +88,7 @@ const draw = (
 ) => {
 	const ctx = createRecordingContext();
 	const stats = new GDSDocumentMinimapSource(doc).drawInto(
-		ctx as unknown as MinimapDrawContext,
+		ctx as unknown as CanvasRenderingContext2D,
 		world,
 		px,
 		px,

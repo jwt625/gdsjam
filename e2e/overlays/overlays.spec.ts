@@ -84,6 +84,7 @@ test.beforeEach(async ({ page }) => {
 test("overlay canvases sit around the layout canvas and follow the viewport", async ({
 	page,
 	consoleMessages,
+	isMobile,
 }) => {
 	await loadFixture(page);
 	const order = await page.evaluate(() =>
@@ -108,17 +109,21 @@ test("overlay canvases sit around the layout canvas and follow the viewport", as
 	);
 	await check();
 
-	// Coordinate readout: cursor at the canvas center reads the world viewport center.
-	const box = await page.getByTestId("viewer-canvas").boundingBox();
-	if (!box) throw new Error("no canvas box");
-	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-	const viewport = await page.evaluate(() => window.__GDSJAM_TEST__?.getWorldViewport());
-	if (!viewport) throw new Error("no viewport");
-	const [x, y] = (await overlay.getAttribute("data-coordinates"))
-		?.match(/-?\d+\.\d{3}/g)
-		?.map(Number) ?? [Number.NaN, Number.NaN];
-	expect(x).toBeCloseTo(((viewport.minX + viewport.maxX) / 2) * (database / 1e-6), 2);
-	expect(y).toBeCloseTo(((viewport.minY + viewport.maxY) / 2) * (database / 1e-6), 2);
+	// Coordinate readout: cursor at the canvas center reads the world viewport center (hover only;
+	// touch devices update it on touch).
+	if (!isMobile) {
+		const box = await page.getByTestId("viewer-canvas").boundingBox();
+		if (!box) throw new Error("no canvas box");
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+		await expect(overlay).toHaveAttribute("data-coordinates", /\d\.\d{3} µm/);
+		const viewport = await page.evaluate(() => window.__GDSJAM_TEST__?.getWorldViewport());
+		if (!viewport) throw new Error("no viewport");
+		const [x, y] = (await overlay.getAttribute("data-coordinates"))
+			?.match(/-?\d+\.\d{3}/g)
+			?.map(Number) ?? [Number.NaN, Number.NaN];
+		expect(x).toBeCloseTo(((viewport.minX + viewport.maxX) / 2) * (database / 1e-6), 2);
+		expect(y).toBeCloseTo(((viewport.minY + viewport.maxY) / 2) * (database / 1e-6), 2);
+	}
 
 	// G toggles the grid.
 	await page.keyboard.press("g");
@@ -213,7 +218,7 @@ test("measurement mode draws, snaps and counts measurements", async ({ page, isM
 test("minimap renders, caches its thumbnail and navigates on click", async ({ page }) => {
 	await loadFixture(page);
 	const minimap = page.getByTestId("minimap-canvas");
-	await expect(minimap).toHaveAttribute("data-minimap-polygons", /[1-9]/);
+	await expect(minimap).toHaveAttribute("data-minimap-instances", /[1-9]/);
 	const renders = Number(await minimap.getAttribute("data-minimap-renders"));
 
 	// Viewport changes recomposite only.

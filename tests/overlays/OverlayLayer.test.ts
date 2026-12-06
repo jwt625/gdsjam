@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { OverlayHost } from "../../src/lib/overlays2d/OverlayHost";
 import { OverlayLayer } from "../../src/lib/overlays2d/OverlayLayer";
 import { callsOf, createRecordingContext, type RecordingContext } from "./recordingContext";
 
@@ -80,6 +81,62 @@ describe("OverlayLayer", () => {
 		expect(underlayFills()).toBe(before + 1);
 		expect(layer.getSnapshot().gridSpacingDBU).toBeNull();
 		layer.destroy();
+	});
+
+	it("implements the OverlayHost callbacks shared with the WebGL2 renderer", () => {
+		const layer = new OverlayLayer(layoutCanvas, { fpsUpdateIntervalMs: 500 });
+		const host: OverlayHost = layer; // structural check against the shared interface
+		let cssWidth = 1000;
+		Object.defineProperty(layer.overlayCanvas, "clientWidth", { get: () => cssWidth });
+		Object.defineProperty(layer.overlayCanvas, "clientHeight", { get: () => 500 });
+		layer.onUnitsChanged({ database: 1e-9, user: 1e-6 });
+		host.onViewportChanged?.({ x: 0, y: 500, scale: 0.025 }, { width: 1000, height: 500 });
+		host.onCursorMoved?.(500, 250, 20_000, 10_000);
+		host.onFrame?.(57);
+		layer.tick(performance.now() + 1000, 57);
+		layer.renderNow();
+		let snapshot = layer.getSnapshot();
+		expect(snapshot.widthPx).toBe(1000);
+		expect(snapshot.scaleBarLabel).toBe("10 µm");
+		expect(snapshot.coordinatesText).toBe("X: 20.000 µm, Y: 10.000 µm");
+		expect(snapshot.fpsText).toBe("FPS: 57");
+
+		// A renderer resize reaches the layer through onViewportChanged and redraws at the new size.
+		cssWidth = 600;
+		host.onViewportChanged?.({ x: 0, y: 500, scale: 0.025 }, { width: 600, height: 500 });
+		layer.renderNow();
+		snapshot = layer.getSnapshot();
+		expect(snapshot.widthPx).toBe(600);
+		expect(layer.overlayCanvas.dataset.width).toBe("600");
+		expect(layer.getViewportBounds().maxX).toBeCloseTo(24_000, 9);
+
+		host.setGridVisible?.(false);
+		host.updateMeasurementOverlay?.(
+			new Map([
+				[
+					"m1",
+					{
+						id: "m1",
+						point1: { worldX: 0, worldY: 0 },
+						point2: { worldX: 3000, worldY: 4000 },
+						distanceMicrometers: 5,
+						createdAt: 0,
+					},
+				],
+			]),
+			null,
+			null,
+			true,
+			null,
+			{ x: 10, y: 500, scale: 0.025 },
+		);
+		layer.renderNow();
+		snapshot = layer.getSnapshot();
+		expect(snapshot.gridVisible).toBe(false);
+		expect(snapshot.viewport.x).toBe(10);
+		expect(snapshot.measurementCount).toBe(1);
+		host.destroy?.();
+		expect(layer.overlayCanvas.isConnected).toBe(false);
 	});
 
 	it("scales the backing store by the device pixel ratio", () => {

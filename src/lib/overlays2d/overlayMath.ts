@@ -113,8 +113,17 @@ export function formatCoordinates(
 	units: OverlayUnits,
 ): string {
 	const world = screenToWorldPoint(viewport, screenX, screenY);
-	const xMicrometers = (world.x * units.database) / 1e-6;
-	const yMicrometers = (world.y * units.database) / 1e-6;
+	return formatWorldCoordinates(world.x, world.y, units);
+}
+
+/** Readout for a world point in DBU, in µm with nm precision. */
+export function formatWorldCoordinates(
+	worldX: number,
+	worldY: number,
+	units: OverlayUnits,
+): string {
+	const xMicrometers = (worldX * units.database) / 1e-6;
+	const yMicrometers = (worldY * units.database) / 1e-6;
 	return `X: ${xMicrometers.toFixed(3)} µm, Y: ${yMicrometers.toFixed(3)} µm`;
 }
 

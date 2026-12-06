@@ -269,11 +269,10 @@ $effect(() => {
 	if (doc === sourceDocument && colorsKey === sourceColorsKey) return;
 	sourceDocument = doc;
 	sourceColorsKey = colorsKey;
-	renderer.setSource(
-		doc
-			? new GDSDocumentMinimapSource(doc, { layerColors: new Map(Object.entries(colors)) })
-			: null,
-	);
+	const source = doc
+		? new GDSDocumentMinimapSource(doc, { layerColors: new Map(Object.entries(colors)) })
+		: null;
+	renderer.setSource(source, source?.getWorldBounds() ?? null);
 });
 
 // Layer visibility (from the layer panel and collaboration sync)
