@@ -1,7 +1,7 @@
 # DevLog-008-06: Hierarchy Picking (W7)
 
 **Date**: 2026-12-05
-**Status**: In progress
+**Status**: Done (branch pushed, not merged)
 **Workstream**: W7 of [DevLog-008-00](DevLog-008-00-Instanced-Renderer-Hierarchy-and-Interactive-LVS-Plan.md), requirement (d); contracts C1 (instance path, with the amendments) and C3 (pick API)
 **Branch / worktree**: `feature/devlog-008-picking` / `gdsjam-picking`, forked from trunk `feature/devlog-008-integration@d106882`
 **Dev/E2E port**: 48171
@@ -141,25 +141,43 @@ Three edits, nothing else in the file:
 
 - [x] Read master plan, W1/W2/W4 DevLogs, W6 probe (read-only), viewer code
 - [x] DevLog design and TODOs
-- [ ] Types, geometry box pick, level logic, selection store, compositor (unit tests)
-- [ ] Dispatcher (unit tests with synthetic pointer events)
-- [ ] Overlay (box and polygon), PickingLayer, ViewerCanvas mount
-- [ ] Hierarchy model and search (unit tests on fixtures and the Infinera GDS when cached)
-- [ ] Hierarchy tab UI
-- [ ] E2E hook (dev/E2E builds only), production marker check
-- [ ] E2E picking spec on Infinera, both renderer modes
-- [ ] Gate: vitest, check, biome (76 warnings baseline), build, Playwright full suite in pixi and webgl
-- [ ] Screenshots desktop and iPad, reviewed
-- [ ] LVS: check trunk for W6; switch the probe to the dispatcher if landed
-- [ ] Handoff
+- [x] Types, geometry box pick, level logic, selection store, compositor (unit tests)
+- [x] Dispatcher (unit tests with synthetic pointer events)
+- [x] Overlay (box and polygon), PickingLayer, ViewerCanvas mount
+- [x] Hierarchy model and search (unit tests on fixtures and the Infinera GDS when cached)
+- [x] Hierarchy tab UI
+- [x] E2E hook (dev/E2E builds only), production marker check
+- [x] E2E picking spec on Infinera, both renderer modes
+- [x] Gate: vitest, check, biome (76 warnings baseline), build, Playwright full suite in pixi and webgl
+- [x] Screenshots desktop and iPad, reviewed
+- [x] LVS: probe on the dispatcher and compositor, LVS precedence (D5), e2e with the LVS view open
+- [x] Auto rule against the die outline (D6), unit tests
+- [x] Handoff
 
 ## Cross-workstream requests
 
 - W6 (LVS): expose the LVS pin (for example a store field on the session or an `onPinChange` callback). The hierarchy now mirrors the LVS toggle by path equality, which is exact in component mode; in category or subsystem mode, clicking a different component of the pinned group unpins the LVS view while the hierarchy selects the new path.
 - W6 (LVS): `tests/lvs/rendererProbe.test.ts` still exercises the standalone pointer path; a test through `pickDispatcher` would cover the viewer path (the picking e2e covers it now).
 - W2 (renderer): polygon-level highlight in `setHighlight` (today the polygon outline is drawn on the picking overlay from the render source), and optionally the Auto ranking inside `pickAll` so other consumers get it without the geometry-store bbox pass.
+- W3 / W6 (e2e timing under Pixi): `overlays.spec.ts` (coordinate readout after `mouse.move`) and `lvs-view.spec.ts` (fly check with a fixed 10 s poll) failed once each in a Pixi full run on a loaded machine (another worktree's Playwright suite was running, load average up to 56), and passed on rerun. A render-idle wait before those checks would make them load-independent.
 - Trunk: the shared e2e cache (`artifacts/devlog-008/cache/`) lacks `infinera_pic.lvs.json`; the LVS e2e and the picking LVS test skip without it. My runs used `GDSJAM_E2E_CACHE` pointing at a run-local folder of links to the cache plus the LVS worktree's manifest.
 
 ## Progress
 
 - 2026-12-05 20:36 PST: worktree installed, cache symlink created, docs and code read. Design written.
+- 2026-12-05 21:05 PST: trunk with LVS merged (e54c82d). Found and fixed a main-thread hang in the tree (D9) with a CDP pause on the hung page.
+- 2026-12-05 21:10 PST: Auto ranking (D6) in `levels.ts` `rankCandidates`, used by the exact engine; 4 unit tests. LVS probe switched to the dispatcher and compositor; LVS precedence (D5) in PickingLayer; LVS e2e added. Commit 25987f5.
+- 2026-12-05 21:25 PST: the picking overlay attaches only while drawing (the overlay e2e asserts the canvas stack); Pixi-safe waits in the picking e2e (render idle after zoom and panel open, 60 s assertion timeout, 420 s test timeout); LVS e2e zooms through the LVS tree like the LVS spec. Commit 9a5a037.
+- 2026-12-05 22:25 PST: gate at the final commit (logs in `artifacts/devlog-008/w7-2026-12-05T20-49/`):
+  - vitest: 59 files, 475 passed, 1 skipped.
+  - `pnpm check`: 0 errors, 0 warnings. `pnpm lint`: 76 warnings (baseline 76).
+  - `pnpm test:production-api`: build OK, 102 assets without E2E markers; `__GDSJAM_PICKING__` absent from `dist`.
+  - Playwright full suite, WebGL2 (default), `E2E_PORT=48171`: 45 passed, 55 skipped (the `e2e/gl` specs run under their own config; 1 overlay test skips by design), 0 failed. Picking spec 8/8.
+  - Playwright full suite, Pixi (`VITE_RENDERER=pixi`), 2 workers: 43 passed, 55 skipped, 2 failed (overlay coordinate readout, LVS fly timing; see Cross-workstream requests); both passed on an isolated rerun (overlays + LVS specs: 11 passed, 1 skipped). Picking spec 8/8 in that run. Earlier full Pixi run at 9a5a037: 44 passed, 1 failed (picking fly check with a fixed 10 s poll, since raised to 60 s).
+  - Screenshots reviewed (desktop and iPad, both modes): `screens-webgl/` and `screens-pixi/` in the run folder.
+
+## Handoff
+
+- Branch `feature/devlog-008-picking`, pushed, not merged. Merge order: after the trunk's LVS and WebGL2-default commits (already merged in).
+- Public API: `src/lib/picking/index.ts` (dispatcher, selection store, compositor, engine). LVS uses `pickDispatcher` and `highlightCompositor` as documented above.
+- Open issues: LVS pin mirroring is exact only in component mode (cross-workstream request to W6); polygon-level hover over a background spot shows the occurrence (the bbox fallback chain has no polygon); Pixi box mode is bbox-only by design.

@@ -276,7 +276,7 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 					const moved = Math.abs((before.minX + before.maxX) / 2 - (v.minX + v.maxX) / 2) > tol;
 					return inside && moved && dx < tol && dy < tol;
 				},
-				{ timeout: 10_000 },
+				{ timeout: 60_000 },
 			)
 			.toBe(true);
 		await screenshot(page, testInfo, "hierarchy-fly");
