@@ -62,7 +62,8 @@ describe("parseMinimapState", () => {
 			}),
 		);
 		expect(s.minimized).toBe(true);
-		expect(s.collapsed).toBe(false);
+		// Kept for the floating minimap (narrow window, undock)
+		expect(s.collapsed).toBe(true);
 		expect(s.docked).toBe(true);
 	});
 

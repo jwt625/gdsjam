@@ -74,6 +74,21 @@ export function setRailItem(id: RailItemId, item: RailItem | null): void {
 	});
 }
 
+/**
+ * Enter and Space activate a focused button. The viewer's window-level shortcuts (Enter zooms,
+ * Space pans) would cancel that, so rail and minimize buttons stop these two keys.
+ */
+export function keepActivationKeys(e: KeyboardEvent): void {
+	if (e.key === "Enter" || e.key === " ") e.stopPropagation();
+}
+
+/** Focus a rail item's button once it is rendered (keyboard users keep their place). */
+export function focusRailItem(id: RailItemId): void {
+	requestAnimationFrame(() =>
+		document.querySelector<HTMLElement>(`[data-rail-item="${id}"]`)?.focus(),
+	);
+}
+
 /** True while the docked minimap is minimized to the rail (set by the minimap). */
 export const minimapOnRail = writable(false);
 

@@ -108,7 +108,8 @@ export interface MinimapState {
 /**
  * Parse the saved `minimap-state`; fields that are absent or malformed get defaults. States saved
  * before the right rail (no `minimized` field) with a docked, collapsed minimap load as minimized
- * to the rail (the docked minimap no longer collapses to a header strip) and not collapsed.
+ * to the rail (the docked minimap no longer collapses to a header strip); `collapsed` stays for
+ * the floating minimap.
  */
 export function parseMinimapState(raw: string | null): MinimapState {
 	const state: MinimapState = {
@@ -137,10 +138,8 @@ export function parseMinimapState(raw: string | null): MinimapState {
 		if (typeof saved.collapsed === "boolean") state.collapsed = saved.collapsed;
 		state.docked = saved.docked === true;
 		if (typeof saved.minimized === "boolean") state.minimized = saved.minimized;
-		else if (state.docked && state.collapsed) {
-			state.minimized = true;
-			state.collapsed = false;
-		}
+		// `collapsed` is kept: it applies again when the minimap floats (narrow window, undock).
+		else if (state.docked && state.collapsed) state.minimized = true;
 	} catch {
 		// unreadable state: defaults
 	}

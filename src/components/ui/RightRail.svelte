@@ -5,17 +5,9 @@
  * App right of the dock column; shown only while a panel has an item on it.
  */
 import { railInset } from "../../lib/layers/layerPanelDock";
-import { rightRailItems, rightRailRect } from "../../lib/viewer/rightRail";
+import { keepActivationKeys, rightRailItems, rightRailRect } from "../../lib/viewer/rightRail";
 
 let railElement: HTMLElement | null = $state(null);
-
-/**
- * Enter and Space activate the focused button. The viewer's window-level shortcuts (Enter zooms,
- * Space pans) would cancel that, so these two keys stop at the button.
- */
-function keepActivationKeys(e: KeyboardEvent) {
-	if (e.key === "Enter" || e.key === " ") e.stopPropagation();
-}
 
 const topItems = $derived($rightRailItems.filter((item) => item.slot === "top"));
 const bottomItems = $derived($rightRailItems.filter((item) => item.slot === "bottom"));

@@ -341,10 +341,17 @@ test.describe("desktop", () => {
 		await expect.poll(async () => ids(await geom(page))).toBe("layers:active,minimap");
 		await expectRailSettled(page, "layers:active,minimap");
 
-		// Restore with the keyboard: back at the bottom of the column; no rail left.
+		// Restore with the keyboard: back at the bottom of the column; no rail left; focus on the
+		// minimize button. Enter there minimizes again and focus goes to the rail icon.
 		await page.getByTestId("minimap-rail-restore").focus();
 		await page.keyboard.press("Enter");
 		await expect(map).toHaveAttribute("data-placement", "column");
+		await expect(map).toBeVisible();
+		await expect(page.getByTestId("right-rail")).toHaveCount(0);
+		await expect(page.getByTestId("minimap-minimize")).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(page.getByTestId("minimap-rail-restore")).toBeFocused();
+		await page.keyboard.press(" ");
 		await expect(map).toBeVisible();
 		await expect(page.getByTestId("right-rail")).toHaveCount(0);
 		await expect
@@ -444,7 +451,7 @@ test.describe("desktop", () => {
 		const g = await geom(page);
 		// Shown in full, not as a header strip.
 		expect((g.minimap.box as Box).b - (g.minimap.box as Box).t).toBeGreaterThan(150);
-		expect(g.savedMinimap).toMatchObject({ collapsed: false, docked: true, minimized: false });
+		expect(g.savedMinimap).toMatchObject({ docked: true, minimized: false });
 		expect(consoleErrors(consoleMessages)).toEqual([]);
 	});
 

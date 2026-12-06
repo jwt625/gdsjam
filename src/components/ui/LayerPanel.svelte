@@ -6,7 +6,7 @@ installLypIntegration();
 </script>
 
 <script lang="ts">
-import { onDestroy, onMount } from "svelte";
+import { onDestroy, onMount, tick } from "svelte";
 import {
 	autoCollapse,
 	clampDockWidth,
@@ -428,10 +428,15 @@ $effect(() => {
 	layerDockColumn.set(dockColumn);
 });
 
-function expandDockColumn() {
+async function expandDockColumn() {
+	const fromRail = !!document.activeElement?.closest("[data-testid='right-rail']");
 	isCollapsed = false;
 	autoCollapsed = false;
 	saveState();
+	// The pressed rail icon may be gone: keyboard focus moves to the column's header.
+	await tick();
+	if (fromRail && !document.activeElement?.closest("[data-testid='right-rail']"))
+		document.querySelector<HTMLElement>("[data-testid='layer-panel'] .panel-header")?.focus();
 }
 
 function collapseDockColumn() {

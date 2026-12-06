@@ -1,12 +1,12 @@
 <script lang="ts">
-import { onDestroy, onMount } from "svelte";
+import { onDestroy, onMount, tick } from "svelte";
 import type { ParticipantViewport } from "../../lib/collaboration/types";
 import { createMinimapSource } from "../../lib/gl/minimapSource";
 import {
 	DOCK_WIDTH_DEFAULT,
 	dockAllowed,
+	dockColumnInset,
 	followViewerRightInset,
-	viewerRightInset,
 } from "../../lib/layers/layerPanelDock";
 import { MinimapRenderer } from "../../lib/renderer/MinimapRenderer";
 import type { ViewerRenderer } from "../../lib/viewer/initializeViewerRenderer";
@@ -22,7 +22,9 @@ import {
 } from "../../lib/viewer/minimapDock";
 import { defaultMinimapPosition, viewerArea, viewerAreaNow } from "../../lib/viewer/panelLayout";
 import {
+	focusRailItem,
 	isMinimapOnRail,
+	keepActivationKeys,
 	MINIMAP_RAIL_ICON,
 	minimapOnRail,
 	setRailItem,
@@ -97,7 +99,8 @@ const DOCKED_Z_INDEX = 120;
 
 /** Canvas height when docked in the column: column width x layout aspect, clamped. */
 const columnHeight = $derived(
-	columnMinimapHeight($viewerRightInset || DOCK_WIDTH_DEFAULT, document?.boundingBox ?? null),
+	// The column's own width (the right rail beside it is not part of it)
+	columnMinimapHeight($dockColumnInset || DOCK_WIDTH_DEFAULT, document?.boundingBox ?? null),
 );
 /** Corner resize (top-left handle): +1 grows up and left. */
 let resizeSign = 1;
@@ -471,10 +474,16 @@ function toggleCollapse() {
 	saveState();
 }
 
-// Docked: minimize to the right rail, or restore from it
-function setMinimized(next: boolean) {
+// Docked: minimize to the right rail, or restore from it. Focus follows (the pressed button
+// disappears): to the rail icon, or back to the minimize button.
+async function setMinimized(next: boolean) {
 	isMinimized = next;
 	saveState();
+	if (next) focusRailItem("minimap");
+	else {
+		await tick();
+		panelElement?.querySelector<HTMLElement>("[data-testid='minimap-minimize']")?.focus();
+	}
 }
 
 // Initialize renderer
@@ -706,6 +715,7 @@ const contentStyle = $derived(
 						onmousedown={stopHeaderPointer}
 						ontouchstart={stopHeaderPointer}
 						onclick={() => setMinimized(true)}
+						onkeydown={keepActivationKeys}
 						data-testid="minimap-minimize"
 					>
 						<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
