@@ -1,7 +1,7 @@
 # DevLog-008-01: Geometry Store and Worker Parser (W1)
 
 **Date**: 2026-12-05
-**Status**: Wave 0 complete (new files only; not wired). Handoff below.
+**Status**: Wave 0 complete; Wave 1 wiring done on this branch (loader and store use the geometry store; renderer unchanged). Not landed: the orchestrator merges into the trunk.
 **Branch / worktree**: `feature/devlog-008-geometry` / `gdsjam-geometry`, based on `feature/devlog-007-integration@84f14b5`, merged with `feature/devlog-008-integration@086757d` at 18:58
 **Master plan**: [DevLog-008-00](DevLog-008-00-Instanced-Renderer-Hierarchy-and-Interactive-LVS-Plan.md) (contracts C1 instance path, C2 geometry store)
 **Inherited decisions**: [DevLog-007-02](DevLog-007-02-Execution-Decisions-and-Plan.md) 15-38 (integer DBU canonical, `metersPerDBU` physical truth, Y-up, deterministic source-ordinal identity, BOX/TEXT semantics, completeness diagnostics)
@@ -84,7 +84,7 @@ GDS absolute magnification/angle mean the instance's world magnification/angle d
 - [x] Merge `feature/devlog-008-integration`, adopt main parser rules and `composeGDSHierarchyTransform`
 - [x] Benchmark (Node) and headless Chromium worker smoke (Vite dev and build)
 - [x] Wiring plan, handoff notes
-- [ ] Wave 1 (W8, not this workstream): wiring per the plan below
+- [x] Wave 1 wiring (reassigned to W1 by the orchestrator): loader, store, abort, `VITE_PARSER=legacy` escape hatch, context-cell top-cell decision, gate, viewer benchmark
 
 ## Progress
 
@@ -94,6 +94,10 @@ GDS absolute magnification/angle mean the instance's world magnification/angle d
 - 2026-12-05 19:00 (`b44a337`): aligned with the main parser rules (per-element PATH reset, unsupported PATH diagnostics, acyclic-only bbox cache, cycle bbox semantics) and switched absolute STRANS composition to `composeGDSHierarchyTransform`; 200 random chains agree with it.
 - 2026-12-05 19:08 (`94362f9`): C1 percent-encoding with hostile-name round-trip tests; one shared empty reference table and unresolved-name map for leaf cells; benchmark script; golden file conventions mention the encoding (paths unchanged).
 - 2026-12-05 19:10: benchmark, worker smoke, checks recorded below.
+- 2026-12-05 19:12: orchestrator decisions: (1) drop context cells from top-cell detection in both parsers; (2) `.gitignore` cleanup accepted; (3) the 40 B/vertex overshoot on sg13g2/tt02 is accepted as small-file per-batch overhead, no repacking now. Wave 1 wiring assigned to W1.
+- 2026-12-05 19:13: merged `feature/devlog-008-integration` (`d7f4471`, contract amendments `b609680`).
+- 2026-12-05 19:14 (`b56f583`): context cells excluded from top-cell detection in `GDSParser` and `findTopCells` (shared predicate `src/lib/gds/contextCells.ts`).
+- 2026-12-05 19:26: loader/store wiring, loader tests, Infinera e2e test, gate and viewer benchmark (Wave 1 section below).
 
 ## Findings
 
@@ -112,7 +116,7 @@ Scanned every PROPATTR/PROPVALUE in the Infinera `outputs/layout.gds` (read in p
 - 577 cells, 1,992 polygons, 8,527 references, 78,031 AREF elements stored as lattices (legacy expands them to 81,061 instances).
 - 9,406 occurrences under `infinera_pic`, max level 6 (by level: 26, 340, 7,945, 774, 320, 1). No duplicate sibling names.
 - Non-orthogonal rotations exist (263.02, 137.1155, 245 deg), so some occurrence bboxes are non-integer.
-- Legacy top-cell detection returns `[$$$CONTEXT_INFO$$$, infinera_pic]`: the context cell's own references are ignored, and nothing references it. The store reproduces this for parity (open decision below).
+- Wave 0 legacy top-cell detection returned `[$$$CONTEXT_INFO$$$, infinera_pic]`: the context cell's own references are ignored, and nothing references it. Resolved by decision D-W1-1 below: both parsers now return `[infinera_pic]`.
 
 ### Python cross-check
 
@@ -157,13 +161,14 @@ Scanned every PROPATTR/PROPVALUE in the Infinera `outputs/layout.gds` (read in p
 
 - W2 (renderer): compose instance transforms with `composeReferenceAffine` (absolute STRANS via `composeGDSHierarchyTransform`); use `subtreeHasAbsoluteTransform` to decide when a cell's instances cannot share a context-free transform. `colVector`/`rowVector` are per-element steps: element `(i, j)` offset = `i * colVector + j * rowVector` in the parent frame. Positions are relative to `cell.origin`, so the instance transform is `world * translate(origin)`.
 - W5 (LVS): TEXT origins are inside the TS bboxes (Python excludes them); the golden file states this. Use the percent-encoded segment form for names with reserved characters.
-- Orchestrator decisions:
-  1. Top-cell detection: legacy (and this store, for parity) lists `$$$CONTEXT_INFO$$$` as a top cell; W5 says to ignore it. Proposal: keep `topCellIds` as legacy, and have the top-cell selector and LVS skip `isContextCellName` cells. If you prefer the store to drop it, it is a one-line change in `findTopCells`, but the adapter equivalence test then needs a matching legacy change.
-  2. Root `.gitignore` already ignores `artifacts/devlog-008/`; the extra `artifacts/devlog-008/.gitignore` from this branch was removed.
+- Orchestrator decisions (answered 2026-12-05):
+  1. D-W1-1, top-cell detection: context cells (`isContextCellName`: name contains `CONTEXT_INFO` or starts with `$$$`) are never top cells, in both the legacy parser and the store. Fallback: if a library has no other unreferenced cell, the context cells stay top cells, so such a file still opens. Reason: the context cell made Infinera look multi-top and forced the selector.
+  2. Root `.gitignore` already ignores `artifacts/devlog-008/`; the extra `artifacts/devlog-008/.gitignore` from this branch was removed (accepted).
+  3. D-W1-2: the 40 B/vertex overshoot on sg13g2 (51.2) and tt02 (40.6) is accepted as small-file per-batch overhead (absolute MiB is small). Batches are not repacked now.
 - W4 / package.json owner: `earcut ^3.2.4` added (ships its own types).
-- Optional follow-up for the 40 B/vertex target: pack per-cell batch tables into SoA arrays to remove the about 1 kB per-batch object overhead (sg13g2, tt02).
+- Note for later (not scheduled, D-W1-2): packing per-cell batch tables into SoA arrays would remove the about 1 kB per-batch object overhead.
 
-## Wiring plan (Wave 1, W8; not done here)
+## Wiring plan (Wave 0 proposal; executed in Wave 1 below)
 
 1. `src/lib/utils/gdsLoader.ts`: replace `parseGDSII(arrayBuffer, fileName, onProgress)` with `parseGeometry(arrayBuffer, {onProgress, signal})` from `src/workers/gdsParseClient.ts`, then `toLegacyDocument(geometry)` while the legacy renderer is in use. Build `FileStatistics` from `geometry.statistics` (cells, polygons, vertices, references, AREF elements, parse ms), per-layer counts from the batches (`polygonCount` per `layerId`), plus file name and size. Cancel the previous load's `AbortController` when a new file is opened. The DXF branch is unchanged.
 2. `src/stores/gdsStore.ts`: `setDocument` also stores the `LayoutGeometry` (new field) next to the adapted `GDSDocument`. Statistics `totalInstances` comes from the adapter (`instances` count) until the renderer stops needing expanded AREFs.
@@ -175,7 +180,45 @@ Scanned every PROPATTR/PROPVALUE in the Infinera `outputs/layout.gds` (read in p
 
 ## Open issues
 
-- Context-cell top-cell decision (above).
-- 40 B/vertex all-in exceeded on batch-heavy files (sg13g2 51.2, tt02 40.6).
+- 40 B/vertex all-in exceeded on batch-heavy files (sg13g2 51.2, tt02 40.6): accepted (D-W1-2).
 - Progress during the record loop is coarse for files under about 100 ms (two messages); acceptable, since the parse is short.
 - Absolute-width PATH and PATHTYPE 4 extensions remain unsupported (diagnostic), as in the main parser.
+
+## Wave 1: wiring (2026-12-05)
+
+### Changes
+
+| File | Change |
+|---|---|
+| `src/lib/utils/gdsLoader.ts` | GDSII goes through `parseGDSIIGeometry` (worker) by default; `VITE_PARSER=legacy` (build or dev env) selects `parseGDSII`. Every load aborts the previous one (`AbortController`); a superseded load's result or error is discarded (also for DXF and the legacy parser, which cannot be interrupted). DXF conversion unchanged. |
+| `src/lib/gds/geometryParse.ts` (new) | Same 1 GB limit, `validateGDSIIFormat` messages and out-of-memory mapping as `parseGDSII`; worker parse (input copied, never detached, because collaboration and examples keep using the buffer); falls back to the main thread only when the worker itself fails to start (`GDSParseWorkerError`); `toLegacyDocument` (AREFs expanded, legacy renderer only); statistics. |
+| `src/lib/gds/fileStatistics.ts` (new) | `buildFileStatistics`, now used by both `parseGDSII` and the geometry path, so statistics are identical by construction. |
+| `src/lib/gds/contextCells.ts` (new) | `isContextCellName`, shared by `GDSParser` and `findTopCells`. |
+| `src/lib/gds/GDSParser.ts` | Top cells exclude context cells (D-W1-1); `validateGDSIIFormat` exported; statistics through `buildFileStatistics`. |
+| `src/stores/gdsStore.ts` | `geometry: LayoutGeometry \| null` next to `document` (null for DXF and the legacy escape hatch); `setDocument(document, fileName, statistics, geometry)`. |
+| `src/workers/gdsParseClient.ts` | Worker start-up failures carry the name `GDSParseWorkerError`. |
+| `tests/geometry/gdsLoader.test.ts` (new) | Statistics, diagnostics and top cells equal to `parseGDSII` on every devlog-007 fixture; invalid input message; store holds the geometry and the input stays attached; a newer load aborts the older one (one `setDocument`); a stale failure does not overwrite the newer document. |
+| `e2e/infinera-top-cell.spec.ts` (new) | Loads the cached Infinera GDS (git-ignored `artifacts/devlog-008/cache/`, or `GDSJAM_E2E_CACHE`; skipped when absent) through the test API: single top cell `infinera_pic`, auto-selected, no selector, 577 cells, 1,992 polygons, a `gdsParse` worker was created, no console errors. |
+
+Collaboration: every entry point (file picker, drag and drop, URL, examples, Python output, collaboration download and session recovery, e2e API) calls `loadGDSIIFromBuffer`, so a participant receiving a file goes through the same path.
+
+### Gate (2026-12-05 19:16-19:24, logs in `artifacts/devlog-008/2026-12-05-wave1-gate/`)
+
+- Vitest: 32 files, 230 passed, 1 skipped (opt-in golden check without the env var).
+- `pnpm check`: 0 errors, 0 warnings (svelte-check, node and e2e tsconfigs).
+- `pnpm lint` (biome on `src`): 76 warnings, 1 info, unchanged from the trunk.
+- `pnpm build`: passes; the app bundle now contains `gdsParse.worker-*.js` (32.5 kB).
+- Playwright, `E2E_PORT=48111`, desktop and iPad projects: 14 passed (12 existing plus the Infinera test in both). With `VITE_PARSER=legacy`, desktop: 7 passed.
+- Infinera e2e timings under the dev server: load 271 ms (desktop), 732 ms (iPad); render idle 23 s and 66 s with the Pixi renderer, hence the 180 s test timeout.
+
+### Viewer benchmark
+
+[geometry-parser-viewer-2026-12-05.md](benchmarks/devlog-008/geometry-parser-viewer-2026-12-05.md). Same build and environment, legacy vs geometry parser: parse 209.8 to 85.5 ms (Infinera), 151.8 to 66.3 ms (tt02); heap neutral (+4 MiB on Infinera, the stored geometry). Against the Pixi baseline: tt02 heap equal (1,966.5 MiB) once the main checkout's env is matched; Infinera +86 MiB with both parsers, following the context-cell decision (document bbox no longer includes the context cell's extent).
+
+### Behavior differences
+
+- Infinera (and any KLayout/kfactory file with `$$$CONTEXT_INFO$$$`) opens directly in its design top cell; no selector. The document bbox and fit view cover only the design.
+- Polygon ids are deterministic (`c<cellId>:p<ordinal>`) instead of random UUIDs; still unique.
+- Opening a file while another is loading cancels the earlier parse; previously both completed and the last to finish won.
+- Parse progress messages differ ("Reading records... N%", "Building hierarchy...", "Preparing document...").
+- Known, unchanged: the app logs `VITE_FILE_SERVER_URL is not configured` at start-up when the env var is absent; the e2e specs capture console output only after `beforeEach`, so start-up errors are not asserted.
