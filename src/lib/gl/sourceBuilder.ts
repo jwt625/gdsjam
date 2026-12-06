@@ -192,7 +192,12 @@ export class RenderSourceBuilder {
 		});
 	}
 
-	build(): RenderSource {
+	/**
+	 * Finish the source. `topCellNames` (e.g. the parser's `document.topCells`)
+	 * overrides the default "not referenced by any cell" rule; unknown names
+	 * are ignored.
+	 */
+	build(topCellNames?: readonly string[]): RenderSource {
 		const cells: RenderCell[] = this.cells.map((draft) => this.buildCell(draft));
 		const info = analyzeHierarchy(cells);
 		for (let i = 0; i < cells.length; i++) {
@@ -205,8 +210,15 @@ export class RenderSourceBuilder {
 				if (child !== NO_CELL) referenced[child] = 1;
 			}
 		}
-		const topCellIds: number[] = [];
+		let topCellIds: number[] = [];
 		for (let i = 0; i < cells.length; i++) if (!referenced[i]) topCellIds.push(i);
+		if (topCellNames) {
+			const idByName = new Map(this.cells.map((cell, id) => [cell.name, id]));
+			const named = topCellNames
+				.map((name) => idByName.get(name))
+				.filter((id): id is number => id !== undefined);
+			if (named.length > 0) topCellIds = named;
+		}
 		return {
 			name: this.name,
 			units: { ...this.units },

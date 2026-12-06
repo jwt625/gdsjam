@@ -4,8 +4,11 @@
  * load-time triangulation; this one only has to be correct for simple
  * (possibly concave, possibly keyholed) GDS boundaries.
  *
- * Convex rings use a fan. Concave rings use ear clipping on a linked list
- * (O(n^2) typical). If no ear is found (self-intersecting input), the
+ * Convex rings use a fan. Concave rings use ear clipping on a linked list;
+ * rings above GRID_MIN_VERTICES bucket their vertices in a uniform grid so
+ * the ear test only visits vertices near the candidate triangle (curved
+ * photonic waveguides have thousands of vertices; O(n^2) took ~1.2 s on the
+ * Infinera PIC). If no ear is found (self-intersecting input), the
  * remaining ring is fanned and `fallback` is reported.
  */
 
@@ -31,6 +34,8 @@ export function ringArea2(xy: ArrayLike<number>, start = 0, count = xy.length / 
 	}
 	return sum;
 }
+
+const GRID_MIN_VERTICES = 64;
 
 export function triangulateRing(xy: ArrayLike<number>): TriangulationResult {
 	const n = xy.length / 2;
@@ -87,6 +92,68 @@ export function triangulateRing(xy: ArrayLike<number>): TriangulationResult {
 		const d3 = cross(cx, cy, ax, ay, px, py) * orient;
 		return d1 >= 0 && d2 >= 0 && d3 >= 0;
 	};
+	const removed = new Uint8Array(n);
+	// Uniform grid over the ring bbox (about one vertex per cell), CSR layout.
+	let grid: {
+		minX: number;
+		minY: number;
+		inv: number;
+		gw: number;
+		gh: number;
+		start: Int32Array;
+		items: Int32Array;
+	} | null = null;
+	if (n > GRID_MIN_VERTICES) {
+		let minX = Number.POSITIVE_INFINITY;
+		let minY = Number.POSITIVE_INFINITY;
+		let maxX = Number.NEGATIVE_INFINITY;
+		let maxY = Number.NEGATIVE_INFINITY;
+		for (let i = 0; i < n; i++) {
+			minX = Math.min(minX, X(i));
+			minY = Math.min(minY, Y(i));
+			maxX = Math.max(maxX, X(i));
+			maxY = Math.max(maxY, Y(i));
+		}
+		const side = Math.max(maxX - minX, maxY - minY) / Math.max(1, Math.ceil(Math.sqrt(n)));
+		if (side > 0) {
+			const inv = 1 / side;
+			const gw = Math.min(4096, Math.floor((maxX - minX) * inv) + 1);
+			const gh = Math.min(4096, Math.floor((maxY - minY) * inv) + 1);
+			const cellOf = (i: number) =>
+				Math.min(gh - 1, Math.floor((Y(i) - minY) * inv)) * gw +
+				Math.min(gw - 1, Math.floor((X(i) - minX) * inv));
+			const start = new Int32Array(gw * gh + 1);
+			for (let i = 0; i < n; i++) {
+				const c = cellOf(i);
+				start[c + 1] = (start[c + 1] as number) + 1;
+			}
+			for (let c = 0; c < gw * gh; c++)
+				start[c + 1] = (start[c + 1] as number) + (start[c] as number);
+			const fill = start.slice(0, gw * gh);
+			const items = new Int32Array(n);
+			for (let i = 0; i < n; i++) {
+				const c = cellOf(i);
+				items[fill[c] as number] = i;
+				fill[c] = (fill[c] as number) + 1;
+			}
+			grid = { minX, minY, inv, gw, gh, start, items };
+		}
+	}
+	const blocks = (
+		k: number,
+		ax: number,
+		ay: number,
+		bx: number,
+		by: number,
+		cx: number,
+		cy: number,
+	): boolean => {
+		const kx = X(k);
+		const ky = Y(k);
+		const coincident =
+			(kx === ax && ky === ay) || (kx === bx && ky === by) || (kx === cx && ky === cy);
+		return !coincident && !isConvex(k) && inTriangle(kx, ky, ax, ay, bx, by, cx, cy);
+	};
 	const isEar = (i: number) => {
 		if (!isConvex(i)) return false;
 		const p = prev[i] as number;
@@ -97,13 +164,27 @@ export function triangulateRing(xy: ArrayLike<number>): TriangulationResult {
 		const by = Y(i);
 		const cx = X(q);
 		const cy = Y(q);
+		if (grid) {
+			const g = grid;
+			const x0 = Math.max(0, Math.floor((Math.min(ax, bx, cx) - g.minX) * g.inv));
+			const x1 = Math.min(g.gw - 1, Math.floor((Math.max(ax, bx, cx) - g.minX) * g.inv));
+			const y0 = Math.max(0, Math.floor((Math.min(ay, by, cy) - g.minY) * g.inv));
+			const y1 = Math.min(g.gh - 1, Math.floor((Math.max(ay, by, cy) - g.minY) * g.inv));
+			for (let gy = y0; gy <= y1; gy++) {
+				for (let gx = x0; gx <= x1; gx++) {
+					const c = gy * g.gw + gx;
+					for (let s = g.start[c] as number; s < (g.start[c + 1] as number); s++) {
+						const k = g.items[s] as number;
+						if (removed[k] || k === p || k === i || k === q) continue;
+						if (blocks(k, ax, ay, bx, by, cx, cy)) return false;
+					}
+				}
+			}
+			return true;
+		}
 		let k = next[q] as number;
 		while (k !== p) {
-			const kx = X(k);
-			const ky = Y(k);
-			const coincident =
-				(kx === ax && ky === ay) || (kx === bx && ky === by) || (kx === cx && ky === cy);
-			if (!coincident && !isConvex(k) && inTriangle(kx, ky, ax, ay, bx, by, cx, cy)) return false;
+			if (blocks(k, ax, ay, bx, by, cx, cy)) return false;
 			k = next[k] as number;
 		}
 		return true;
@@ -113,6 +194,7 @@ export function triangulateRing(xy: ArrayLike<number>): TriangulationResult {
 		const q = next[i] as number;
 		next[p] = q;
 		prev[q] = p;
+		removed[i] = 1;
 		remaining--;
 	};
 

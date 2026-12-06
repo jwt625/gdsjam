@@ -52,7 +52,10 @@ export interface DrawStats {
 	trianglesDrawn: number;
 	uploadedBatches: number;
 	uploadedBytes: number;
+	/** Resident cell geometry (VAO buffers, edge textures), bytes. */
 	gpuBytes: number;
+	/** Per-frame instance and proxy stream buffers (allocated capacity), bytes. */
+	streamBytes: number;
 	residentBatches: number;
 	submitMs: number;
 }
@@ -462,6 +465,7 @@ export class GLBackend {
 			uploadedBatches: 0,
 			uploadedBytes: 0,
 			gpuBytes: this.gpuBytes,
+			streamBytes: 0,
 			residentBatches: 0,
 			submitMs: 0,
 		};
@@ -523,6 +527,8 @@ export class GLBackend {
 		}
 		this.evictIfNeeded();
 		stats.gpuBytes = this.gpuBytes;
+		stats.streamBytes = this.proxyCapacity;
+		for (const capacity of this.instanceCapacity) stats.streamBytes += capacity ?? 0;
 		for (const list of this.cache.values()) for (const b of list) if (b) stats.residentBatches++;
 		stats.submitMs = performance.now() - start;
 		return stats;

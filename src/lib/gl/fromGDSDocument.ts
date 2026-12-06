@@ -92,7 +92,8 @@ export function renderSourceFromGDSDocument(
 			}
 		}
 	}
-	const source = builder.build();
+	// Parser semantics for top cells (a KLayout context cell may reference the real top).
+	const source = builder.build(document.topCells);
 	if (statistics) {
 		statistics.polygons = polygons;
 		statistics.triangulationFallbacks = builder.triangulationFallbacks;

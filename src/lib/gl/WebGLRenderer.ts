@@ -354,7 +354,8 @@ export class WebGLRenderer {
 		topCellNames?: readonly string[],
 		options: { fit?: boolean } = {},
 	): void {
-		if (this.source !== source) {
+		const sourceChanged = this.source !== source;
+		if (sourceChanged) {
 			let scene = this.sceneCache.get(source);
 			if (!scene) {
 				scene = prepareScene(source);
@@ -373,9 +374,13 @@ export class WebGLRenderer {
 			.filter((name) => !CONTEXT_CELL(name))
 			.map((name) => idByName.get(name))
 			.filter((id): id is number => id !== undefined);
-		if (!this.currentRenderScope || this.currentRenderScope.topCellNames !== topCellNames) {
+		// Harness / direct sources own the scope; renderGDSDocument sets its own scope first.
+		if (
+			!this.currentDocument &&
+			(sourceChanged || topCellNames !== undefined || !this.currentRenderScope)
+		) {
 			const bounds = this.rootsBounds() ?? { minX: 0, minY: 0, maxX: 0, maxY: 0 };
-			if (!this.currentDocument) this.currentRenderScope = { topCellNames: names, bounds };
+			this.currentRenderScope = { topCellNames: names, bounds };
 		}
 		this.updateVisibleMask(scene);
 		if (options.fit ?? true) this.fitToView();
@@ -992,6 +997,7 @@ export class WebGLRenderer {
 			capHits: t?.capHits ?? 0,
 			effectiveProxyPx: t?.effectiveProxyPx ?? this.proxyPx,
 			gpuBytes: d?.gpuBytes ?? 0,
+			gpuStreamBytes: d?.streamBytes ?? 0,
 			residentBatches: d?.residentBatches ?? 0,
 		};
 	}
