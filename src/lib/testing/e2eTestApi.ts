@@ -68,6 +68,24 @@ export interface GDSJamTestApi {
 	getWorldViewport(): BoundingBox;
 	setWorldViewport(bounds: BoundingBox): Promise<BoundingBox>;
 	getSemanticDigest(): Promise<SemanticDigest>;
+	/** Parser statistics of the loaded document (null before a load). */
+	getFileStatistics(): E2EFileStatistics | null;
+	/** JSON-safe copy of the active renderer's own `getPerformanceMetrics()` result. */
+	getRendererMetrics(): Record<string, unknown> | null;
+	/** Fit the active render scope into the viewport and return the resulting world viewport. */
+	fitToView(): Promise<BoundingBox>;
+	/** Choose the render scope: a top-cell name, or null for the explicit "Show all" mode. */
+	selectRenderScope(cellName: string | null): void;
+}
+
+export interface E2EFileStatistics {
+	fileName: string;
+	fileSizeBytes: number;
+	parseTimeMs: number;
+	totalCells: number;
+	topCellNames: string[];
+	totalPolygons: number;
+	totalInstances: number;
 }
 
 declare global {
@@ -272,6 +290,38 @@ export function installE2ETestApi(getRenderer: () => PixiRenderer | null): () =>
 				},
 			};
 			return { sha256: await sha256(JSON.stringify(snapshot)), snapshot };
+		},
+		getFileStatistics() {
+			const statistics = get(gdsStore).statistics;
+			if (!statistics) return null;
+			return {
+				fileName: statistics.fileName,
+				fileSizeBytes: statistics.fileSizeBytes,
+				parseTimeMs: statistics.parseTimeMs,
+				totalCells: statistics.totalCells,
+				topCellNames: [...statistics.topCellNames],
+				totalPolygons: statistics.totalPolygons,
+				totalInstances: statistics.totalInstances,
+			};
+		},
+		getRendererMetrics() {
+			const renderer = getRenderer();
+			if (!renderer) return null;
+			return JSON.parse(JSON.stringify(renderer.getPerformanceMetrics())) as Record<
+				string,
+				unknown
+			>;
+		},
+		async fitToView() {
+			const renderer = getRenderer();
+			if (!renderer) throw new Error("Renderer is not ready");
+			renderer.fitToView();
+			await nextFrame();
+			return { ...renderer.getPublicViewportBounds() };
+		},
+		selectRenderScope(cellName) {
+			if (cellName === null) gdsStore.showAllTopCells();
+			else gdsStore.selectTopCell(cellName);
 		},
 	};
 
