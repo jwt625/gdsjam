@@ -299,7 +299,26 @@ An agent that needs a change in a file it does not own records the request in it
   - WebGL2 exact highlight; Pixi box-highlight fallback.
   - Connector lines removed (user decision).
   - Gate: vitest 437 passed, Playwright 37/37 in both modes (LVS spec about 10 s on WebGL2 vs 2.7-3.4 min on Pixi).
-- [ ] W7 picking by path/level (started from the trunk `d106882`; shared pick dispatcher, Hierarchy tab, level selector, breadcrumb)
+- [x] W7 picking by path and level, landed on the trunk `867a77c`.
+  - Shared `pickDispatcher` and `highlightCompositor` (owners: hover, lvs, selection).
+  - Hierarchy tab: lazy tree, AREF ranges, search.
+  - Level selector Auto/0..n/Polygon; Alt/Ctrl+click goes up a level; Shift adds; repeated click cycles.
+  - The LVS probe uses the dispatcher; with the LVS view open, one click gives one selection in both places.
+  - Auto ranking never selects the die outline (15 x 15 grid test); pick 3.5 ms mean, 15 ms max on Infinera.
+  - Picking spec 8/8 in both modes.
+- [x] W10 KLayout `.lyp` loading, landed on the trunk `362e6cf`.
+  - Names, groups, colors, patterns, `visible`/`valid`, wildcards, custom patterns.
+  - Layer panel: names, sections, search, pattern picker, fill-mode selector, load and reset.
+  - Load paths: `lypUrl`, `?lyp=`, Files tab, drag-drop.
+  - Fixed a race where a fast `.lyp` load hid layers in the panel but not on the canvas.
+  - Gate: 481 vitest; Playwright 49 passed in both modes.
+- [x] W11 Infinera `.lyp` (PlayGround `ec30365`, not pushed; HF `6e39124`, 9,512 B, sha256 `865d9795...3994`).
+  - 26 layers in 4 groups.
+  - Hidden by default: 83/0 dummy fill, 84/0 fill keep-out, 85/0 window, 87/0 mark band, 88/0 test window, 90/0 net labels.
+  - Validated in KLayout 0.30.5.
+  - 7 `render.yaml` colors lightened to contrast ratio 3.0 on the dark canvas (to confirm with Wentao).
+- [x] W12 footer info popover, landed on the trunk `a8ac04d`.
+- [ ] W9 fill patterns (KLayout bitmaps, GPL-2.0-or-later, allowed): final merge and gate in progress
 
 ### Wave 3
 - [ ] W8 default WebGL2, pixi removed, regression checklist green
