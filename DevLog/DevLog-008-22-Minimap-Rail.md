@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Date | 2026-12-06 |
-| Status | In progress |
+| Status | Implemented, gate green, branch pushed, not merged (2026-12-06) |
 | Workstream | W24 of [DevLog-008-00](DevLog-008-00-Instanced-Renderer-Hierarchy-and-Interactive-LVS-Plan.md) |
 | Branch / worktree | `feature/devlog-008-minimap-rail` / `gdsjam-minimap-rail`, from `main` `282a49c` (web-v0.3.5 + DevLog) |
 | E2E ports | 48331 (main suite), 48332 (WebGL2 harness), 48333 (dev server for screenshots) |
@@ -47,18 +47,54 @@ User decision on the open case: "Rail only when needed": the right rail appears 
 ## TODO
 
 - [x] DevLog plan (this file)
-- [ ] `rightRail.ts` + unit tests (rail presence, item order, layer mode)
-- [ ] `parseMinimapState` `minimized` + migration + unit tests
-- [ ] `viewerRightInset` = column + rail; existing unit tests still pass
-- [ ] `RightRail.svelte` + App placement
-- [ ] LayerPanel: rail item instead of in-panel rail; auto-fold and width clamp count the rail
-- [ ] Minimap: minimize to rail, restore, persistence, rects
-- [ ] Menu button avoids the rail; LVS reserve
-- [ ] Help and README lines
-- [ ] E2E `e2e/ui/minimap-rail.spec.ts` (four cases, restore, reload, viewer width, menu button) and updated specs
-- [ ] Screenshots 1440 x 900 and 1280 x 720 (Infinera), each case + restored; looked at each
-- [ ] Gate (check, lint, vitest, build, Playwright x2, gl), commit, push
+- [x] `rightRail.ts` + unit tests (rail presence, item order, layer mode)
+- [x] `parseMinimapState` `minimized` + migration + unit tests
+- [x] `viewerRightInset` = column + rail; existing unit tests still pass
+- [x] `RightRail.svelte` + App placement
+- [x] LayerPanel: rail item instead of in-panel rail; auto-fold and width clamp count the rail
+- [x] Minimap: minimize to rail, restore, persistence, rects
+- [x] Menu button avoids the rail; LVS reserve
+- [x] Help and README lines
+- [x] E2E `e2e/ui/minimap-rail.spec.ts` (four cases, restore, reload, viewer width, menu button) and updated specs
+- [x] Fresh-context review of the diff; findings applied
+- [x] Screenshots 1440 x 900 and 1280 x 720 (Infinera), each case + restored; looked at each
+- [x] Gate (check, lint, vitest, build, Playwright x2, gl), commit, push
 
 ## Progress
 
 - 2026-12-06 Read DevLog-008-12, -15, -18, -20, -21 and the tracker's decision log; read Minimap, LayerPanel, App, minimapDock, layerPanelDock, fabPosition, panelLayout, MobileControls, ViewerCanvas, SidePanel rail, LvsDock reserve. Plan written.
+- 2026-12-06 10:57 Stores, rules and unit tests (`tests/viewer/rightRail.test.ts`, migration cases in `minimapDock.test.ts`, inset sum and rail reserve in `layerPanelDock.test.ts`).
+- 2026-12-06 11:01 RightRail, LayerPanel, Minimap, menu button and LVS reserve wired; `pnpm check` 0/0. First e2e run: the rail measured 32 px (global `box-sizing: border-box`), so the rail is `width: 33px` like the old layer rail; canvas size settles a frame after the rail appears (checks retried).
+- 2026-12-06 11:02 Found by the e2e: Enter and Space on a focused button are cancelled by the viewer's window-level shortcuts (Enter zooms, Space pans; `KeyboardShortcutManager` and `MouseController` call `preventDefault` unless the target is a text field). Rail buttons stop these two keys so the browser activates them.
+- 2026-12-06 11:03 Screenshot review: with the layer panel floating, its default spot (10 px from the window edge) lay 23 px over the new rail. The floating layer panel now follows the viewer's right edge with the same rule as the minimap (`followViewerRightInset`); the spec asserts floating panels end left of the rail.
+- 2026-12-06 11:05 Existing specs updated: the collapsed column is App's rail (`right-rail`), not the hidden layer panel; the docked minimap's header-strip checks replaced by minimize and restore; `dockColumn` in the collision spec is the slot plus the rail.
+- 2026-12-06 11:12 Fresh-context review (read-only subagent): no bugs; applied: Enter on the minimize button (same guard), focus moves to the rail icon on minimize and back to the minimize button on restore (and to the column header when the Layers icon expands the column), column minimap height from the column inset (not column + rail), migration keeps `collapsed` for the floating minimap. Not changed: while the column is at its maximum width, minimizing the minimap changes the right inset in two steps (rail +33, then the column -33 from its ResizeObserver); floating panels near the edge move left and back within a frame, final positions correct.
+- 2026-12-06 11:18 Gate green on `d1f8928` (below). Final screenshots taken on port 48333 and reviewed.
+
+## Results
+
+### Gate (WebGL2; logs `artifacts/devlog-008/w24-gate-20261206T111255/`, git-ignored)
+
+| Step | Baseline (`282a49c`) | This branch |
+|---|---|---|
+| `pnpm check` | 0 errors, 0 warnings | 0 errors, 0 warnings |
+| `pnpm lint` | 72 warnings, 1 info | 72 warnings, 1 info |
+| `pnpm vitest run --exclude 'e2e/**'` | 596 passed | 607 passed, 1 skipped (11 new) |
+| `pnpm build` | ok | ok |
+| `E2E_PORT=48331 pnpm playwright test` run 1 | 101 passed | 108 passed, 88 skipped (2.2 min) |
+| same, run 2 | | 108 passed, 88 skipped (2.2 min) |
+| `E2E_PORT=48332 pnpm playwright test -c e2e/gl/playwright.config.ts` | 33 passed | 33 passed |
+
+New spec `e2e/ui/minimap-rail.spec.ts` (7 desktop tests; iPad skipped, docking starts at 1024 px): column expanded + minimized (active Layers icon, column 300 px, viewer narrower by 33 px), active icon collapses the column (one rail, both icons), reload keeps both, restore to the corner, keyboard restore and minimize (Enter, Space, focus moves); layer panel floating and hidden with only the minimap icon, menu button dragged onto the icon stays clear, M removes and returns the icon, floating collapse unchanged; migration of an old docked + collapsed state; narrow window shows a saved minimized minimap floating; Infinera at 1440 x 900 (DPR 2) and 1280 x 720 through all cases; auto-fold with the LVS pane counting the rail (viewer keeps 240 px, fold undone on restore). Every rail check asserts: 33 px wide at the window edge, viewer top to bottom, 1 px divider, column or viewer ending at its left edge, 32 x 32 icons uncovered, Layers at the top, minimap at the bottom, menu button 8 px clear, floating panels left of it.
+
+### Screenshots (`artifacts/devlog-008/w24-shots-20261206T111831/`, git-ignored)
+
+Looked at: column expanded + minimized (1440, 1280): rail right of the column, active fill on Layers, minimap icon flush with the rail bottom above the footer; column collapsed + minimized: one rail, Layers top, minimap bottom, divider continuous; column collapsed + minimap shown: Layers only, minimap in the corner, menu button left of it; layer floating + minimized: floating panel left of the rail; layer hidden + minimized; restored: minimap at the bottom of the column, no rail; LVS widest: column folded, both icons, viewer 240 px.
+
+## Handoff
+
+- Rail: `src/components/ui/RightRail.svelte` (App, right of the dock slot) renders `rightRailItems` from `src/lib/viewer/rightRail.ts`; LayerPanel and Minimap register their items with `setRailItem`. The rail publishes `railInset` (part of `viewerRightInset`) and `rightRailRect` (menu button avoid rect).
+- `minimap-state` gains `minimized`; an old `{docked: true, collapsed: true}` loads minimized (collapsed kept for the floating minimap).
+- Open:
+  - With the column at its maximum width, minimizing the minimap changes the right inset in two steps within a frame (floating panels near the edge move left and back; final positions correct).
+  - App-wide: Enter and Space on focused buttons outside the rail and the minimize button are still cancelled by the viewer's shortcuts (pre-existing; e.g. the left rail, dock buttons). Fix belongs in `KeyboardShortcutManager` / `MouseController` (skip when the target is a button).
