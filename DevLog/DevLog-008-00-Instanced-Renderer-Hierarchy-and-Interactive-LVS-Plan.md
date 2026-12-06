@@ -212,7 +212,13 @@ An agent that needs a change in a file it does not own records the request in it
   - Node retained memory, legacy vs store: Infinera 73.8 vs 5.4 MiB; tt02 51.9 vs 7.0 MiB; 1000 x 100 AREF 71.1 vs 0.013 MiB.
   - Parse: Infinera 187 vs 37 ms.
   - 40 B/vertex budget met on large layouts; sg13g2 51.2 and tt02 40.6 accepted (per-batch overhead, small absolute size).
-- [ ] W2 WebGL2 core (new files, standalone harness page, tests)
+- [x] W2 WebGL2 core: `feature/devlog-008-webgl` at `4e916d0`.
+  - Tests: 27 unit, 24 browser.
+  - No-gap check against the reference raster: 0 missing pixels over 19 crops (aliased and MSAA x4).
+  - Harness first frame vs Pixi: Infinera 342 vs 1,988 ms; sg13g2 77 vs 3,572 ms; AREF 1000 x 100 128 ms vs Pixi `failed`. Harness heap 3-20 MB (not like-for-like; the app also keeps the document).
+  - Zoom/pan p95 at the 60 Hz cap.
+  - Open: fit traversal 6.4 ms on synthetic deep/tiny stress scenes; sg13g2 GPU p95 14.3 ms; two unexplained Infinera long frames; large flat cells not chunked.
+- [ ] W6 Wave 2 wiring started (renderer probe with Pixi box-highlight fallback, LVS tab, split view, `lvsUrl` and `?lvs=` activation)
 - [x] W5 manifest exporter, golden paths, HF upload (PlayGround commit `3696d20`, not pushed; HF dataset commit `76d2680`). 489 components: exact 97, alias 339, geometry 50, none 3; 543 paths all resolve; 406 layout-only paths; 257 nets; 451 schematic items, 15 groups. Manifest 566,238 B.
 - [x] W5 follow-up: hierarchy-node `layout` field on 16 nodes, re-uploaded (PlayGround `ec21ca2`, HF `0ffd53b`, 568,289 B)
 - [x] W5 follow-up 2: hierarchy `color`/`desc` (15 subsystems), `items[].kind` (device 181, wire 176, label 85, frame 9), C1 escaping in Python with unit checks, no path changes. PlayGround `ae42081`; HF `34eb30f`; manifest 577,692 B, sha256 `bc9f33d4...59ec`.
@@ -261,6 +267,12 @@ An agent that needs a change in a file it does not own records the request in it
 - W6 schema questions resolved as amendments to C1 and C4 (root `/`, percent-escaping, bbox order, mirror nodes allowed, optional hierarchy color/desc, item kind, block-plus-outside-members highlight).
 - W1 decision: `$$$CONTEXT_INFO$$$` (KLayout/kfactory metadata) is never a top cell unless it is the only candidate. This fixes Infinera opening as a multi-top design. Document bounds now cover the design only.
 - W1: polygon ids are deterministic (`c<cellId>:p<ordinal>`), no longer UUIDs.
+- W2 deviations accepted:
+  - Proxies are convex quads, not boxes (skewed lattices).
+  - Outline width 1 CSS px vs Pixi 2 px (configurable).
+  - `pickAll` added.
+  - Proxy/polygon/occurrence hit kinds.
+  - The only possible gap: a truncated frame for AREF enumerations above 1e6 elements of absolute-STRANS cells after 12 cap retries, flagged in telemetry.
 - Deferred to W8:
   - Tauri fs scope for the desktop Files tab: prefer dialog-granted scope over a blanket `$HOME/**`.
   - The participant list overlaps the side-panel tab strip.
