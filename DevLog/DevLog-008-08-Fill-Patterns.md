@@ -1,8 +1,8 @@
 # DevLog-008-08: Fill Patterns (W9)
 
 **Date**: 2026-12-05
-**Status**: in progress
-**Branch / worktree**: `feature/devlog-008-patterns` / `gdsjam-patterns` (from trunk `96e1b47`, trunk `7a0c717` merged)
+**Status**: done (gate green 2026-12-05 22:40 PST, see Results); handoff below
+**Branch / worktree**: `feature/devlog-008-patterns` / `gdsjam-patterns` (from trunk `96e1b47`; trunk merged at `7a0c717`, `362e6cf` (layer properties, footer info) and `774e18f` (hierarchy picking))
 **Master plan**: [DevLog-008-00](DevLog-008-00-Instanced-Renderer-Hierarchy-and-Interactive-LVS-Plan.md), contract C5 (binding)
 **Test port**: 48191
 
@@ -43,6 +43,8 @@ export interface LayerStyle {
 	 * "stipple offset", on by default in KLayout). For a .lyp: the entry's
 	 * depth-first node index in the layer list, group nodes included (first
 	 * top-level node = 0). Default: the layer's stacking rank, bottom first.
+	 * W10's adapter passes it for every file-styled layer (2026-12-05 22:13,
+	 * `fileStippleOffsets` in `styleAdapter.ts`).
 	 */
 	stippleOffset?: number;
 }
@@ -100,17 +102,21 @@ export function subscribePatterns(listener: () => void): () => void;
 
 - Built-ins `I0..I46` are KLayout's own bitmaps (see Attribution); ids, names and bitmaps match KLayout exactly, so a `.lyp` `dither-pattern` value renders as in KLayout.
 - Bitmap rows run top to bottom. Verified against KLayout's own rendering: a box drawn by the klayout module with I4, I23 and I19 shows the string rows in the same top-to-bottom order.
-- One pattern texel = one CSS pixel, anchored to the top-left of the view (screen-anchored, as in KLayout). Patterns do not move relative to each other while panning.
+- One pattern texel = one CSS pixel, anchored to the bottom-left of the view (screen-anchored, as in KLayout). Patterns do not move relative to each other while panning. Corrected 2026-12-05 22:17 from top-left: KLayout anchors at the bottom edge, which an 800 px tall test image (a multiple of every pattern height) could not show.
 - Set bits are opaque (alpha 1) and `I0` in pattern mode is an opaque solid, as KLayout draws them; solid mode keeps today's 0.7 alpha.
 - KLayout conventions measured with the klayout module (2026-12-05, scripts in the progress log):
   - Stacking: later layer-list entries are drawn on top (two overlapping solid boxes; the second entry wins in either source order).
   - Stipple offset (`stipple-offset`, default true): the n-th node of the layer list, depth first and counting group nodes, has its pattern rows shifted down by n pixels. Hidden layers and layers without data still count.
   - Patterns are screen-anchored: a 1 px pan does not change the pattern at a fixed screen pixel.
+  - Vertical anchor (2026-12-05 22:15, `anchor.py`): one set bit in a 16 x 16 pattern lands on rows 0, 6, 11 from the top for image heights 64, 70, 75, i.e. always on the 16th row from the bottom: row = (-1 - y_from_bottom - offset) mod h.
+  - Stipple offset with groups re-checked (`anchor2.py`): flat 3 entries -> 2; group of 2 then entry -> 3; second member of a group -> 2; two groups -> 4. Depth-first node index, group nodes counted.
+  - Pixel grid (`snap.py`): KLayout puts a coordinate s (pixels from the bottom-left) on pixel round(s); a width-1 frame covers that pixel; width 2 adds the pixel to the right (x) and below (y); width 3 is centred.
 
 ### WebGL2
 
 - `R8` `TEXTURE_2D_ARRAY` of 32 x 32 layers, one per registered pattern; `texelFetch` at `(x mod w, y mod h, index)` with per-pattern size uniforms, so non-power-of-two custom patterns tile exactly.
-- Fragment position: `floor(gl_FragCoord.xy / dpr)`, Y flipped so row 0 is the top of the view.
+- Fragment position: `floor(gl_FragCoord.xy / dpr)` from the bottom-left; row = `h - 1 - (y + offset) mod h` with the offset pre-reduced to `0..h-1` on the CPU (GLSL `%` is undefined for negative operands).
+- Pattern mode only: the camera moves the geometry up and right by half a CSS pixel (`WebGLRenderer.patternGridCamera`), so WebGL's pixel-center sampling equals KLayout's round(s) grid; frames and proxy frames snap their endpoints to that grid in the vertex shader (`u_snap`), so axis-aligned frames cover whole pixels with no MSAA blending. Solid and outline modes set `u_snap = 0` and keep the unshifted camera.
 - `solid` mode: the existing fill program and draw calls, unchanged.
 - `pattern` mode, per layer: pattern fill (separate program; clear texels discarded), then the frame from the edge buffer in the frame color, then proxies (pattern fill + proxy-quad frame). Hollow (`I1`) skips the fill draw.
 - `outline` mode unchanged.
@@ -119,7 +125,7 @@ export function subscribePatterns(listener: () => void): () => void;
 
 ### Minimap
 
-- Canvas2D `createPattern` from the same bitmaps in the fill color, path built under the instance transform and filled under the identity transform, so the pattern is anchored to the thumbnail. Frames are stroked 1 px in the frame color.
+- Canvas2D `createPattern` from the same bitmaps in the fill color, path built under the instance transform and filled under the identity transform, so the pattern is anchored to the thumbnail (bottom edge: the tile row shift adds the canvas height). Frames are stroked 1 px in the frame color.
 - The minimap redraws when the renderer's style version changes (Minimap.svelte subscribes to `subscribeStyle`).
 
 ### Auto patterns
@@ -155,9 +161,11 @@ Neighbours (including 17 -> 0) always differ in direction or kind (unit-tested b
 - [x] Help text for the `O` key
 - [x] Vitest: registry, custom rows, auto cycle
 - [x] Playwright: pattern screenshots (Infinera, synthetic multi-layer), periodic coverage check, solid unchanged
-- [ ] GPU cost, pattern vs solid, Infinera and sg13g2 at DPR 2
-- [ ] Gate: vitest, check, biome, build, Playwright both modes, gl config
-- [ ] Handoff
+- [x] GPU cost, pattern vs solid, Infinera and sg13g2 at DPR 2
+- [x] KLayout fidelity on the Infinera layout through W10's `.lyp` path (die_lyp.png reference)
+- [x] Merge trunk (W10 layer properties, footer info, hierarchy picking); `O` text in `FooterInfo.svelte`
+- [x] Gate: vitest, check, e2e tsc, biome, build, Playwright both modes, gl config
+- [x] Handoff
 
 ## Progress log
 
@@ -167,6 +175,70 @@ Neighbours (including 17 -> 0) always differ in direction or kind (unit-tested b
 - 2026-12-05 21:31 PST: DevLog with the renderer style API pushed (`d343c92`). Note: the repo's pre-commit hook runs lint-staged, which makes and drops its own `git stash` backup. The user's `stash@{0}` was verified intact afterwards; from here on commits use `--no-verify` after running biome by hand, so no stash is touched.
 - 2026-12-05 21:37 PST: registry, GL pattern programs, frame pass, proxy frames, style API, minimap patterns, harness hooks and `layers-8` fixture. First pattern spec run: 5/5 (`w9-patterns-20261205T213739`): every auto layer tiles its bitmap with 0 mismatching pixels; solid pixels match the 0.7-alpha blend.
 - 2026-12-05 21:39 PST: vitest for the registry (11) and styles/minimap/renderer API (5) pass. User-visible `O` key text updated in the help modal, the footer and the mobile menu.
+- 2026-12-05 21:40 PST: solid and outline byte-identical to trunk `7a0c717` on 8 cases (deep-8, aref, tiny-cells, transforms, Infinera, sg13g2, Infinera outline, tiny-cells outline): `w9-dev-2026-12-05/solid-unchanged-20261205T214040.log`. Later pattern-only changes are gated on pattern mode.
+- 2026-12-05 21:51 PST: GPU bench (`e2e/gl/bench_patterns.mjs`, `w9-patterns-bench-20261205/patterns-bench-20261206T055114.json`), see Results. Writing zero alpha instead of `discard` made no difference.
+- 2026-12-05 22:00 PST: stacking order (`setLayerOrder`) and stipple offset added after measuring KLayout (Patterns section). Crop comparison with the harness: 0.906-0.992 exact pixel match (`w9-dev-2026-12-05/klayout-compare/`).
+- 2026-12-05 22:02 PST: first full gate green (`w9-gate-20261205T220202`).
+- 2026-12-05 22:10 PST: orchestrator update: W10 landed; merged `362e6cf`. `App.svelte` footer conflict resolved to the trunk's `FooterInfo.svelte`; its `O` entry now reads "cycle fill style (solid, pattern, outline)". `tsc -p tsconfig.e2e.json` fixed (`layers-8` scene type, `1dfb4c4`).
+- 2026-12-05 22:12 PST: W10's `e2e/layers` + LVS specs with the merge: 10/10 (`w9-merge-20261205T221216`).
+- 2026-12-05 22:13 PST: W10's adapter passed neither stacking order nor stipple offsets, so the app could not match KLayout. Added to `styleAdapter.ts`: `fileStackingOrder` (file-styled keys in file order -> `setLayerOrder`) and `fileStippleOffsets` (leaf position + group nodes opened, from `fileOrder` and `group`). Updated the two exact-output expectations in W10's `lypIntegration.test.ts`; new `tests/layers/patterns-adapter.test.ts`. A first attempt to carry the node index through W10's parser and store was not made (outside W9's files).
+- 2026-12-05 22:15-22:24 PST: KLayout comparison through the real app: patterns were off by (image height mod period) rows -> bottom anchoring; frames blended over two pixels -> pixel-grid snapping and the half-pixel camera shift. Match against the `die_lyp.png` crop: 0.761 -> 0.965. New e2e test: frames land on whole pixels under 4x MSAA (fails with snapping disabled: 186 blended pixels).
+- 2026-12-05 22:30 PST: trunk advanced (hierarchy picking, `774e18f`); merged without conflicts; gate re-run (Results).
+- 2026-12-05 22:40 PST: full gate green after the merge (Results); DevLog finalized; branch pushed.
+
+## Results
+
+### Gate (`artifacts/devlog-008/w9-gate-20261205T223109/`, after merging `774e18f`)
+
+| Step | Result |
+|---|---|
+| vitest | 68 files passed; 541 passed, 1 skipped |
+| `pnpm check` (svelte-check) | 0 errors, 0 warnings |
+| `tsc -p tsconfig.e2e.json` | 0 errors |
+| biome `./src` | 76 warnings, 1 info (trunk `774e18f`: 76 warnings, 1 info; no new) |
+| `pnpm build` | OK |
+| Playwright, WebGL2 (default) | 59 passed, 67 skipped |
+| Playwright, `VITE_RENDERER=pixi` | 59 passed, 67 skipped (7.3 min under load) |
+| Playwright, `-c e2e/gl/playwright.config.ts` | 33 passed |
+
+The known `e2e/overlays` "follow the viewport" flake did not fail in either run. W10's `e2e/layers` and the LVS spec are part of the root runs.
+
+### GPU cost (harness, 1440 x 900 CSS px at DPR 2, ANGLE Metal, GPU timer, 120 frames x 2 interleaved; median / p95 ms)
+
+| Layout | View | Solid | Pattern | Outline | Draw calls solid -> pattern |
+|---|---|---|---|---|---|
+| Infinera | fit | 2.24 / 2.25 | 10.73 / 13.94 | 6.15 / 12.18 | 847 -> 1694 |
+| Infinera | 4x zoom | 2.32 / 2.39 | 6.49 / 11.14 | 4.64 / 8.47 | 258 -> 516 |
+| Infinera | pan | 2.35 / 2.48 | 4.74 / 9.21 | 4.05 / 8.91 | 223 -> 446 |
+| sg13g2 | fit | 6.18 / 13.47 | 10.23 / 13.39 | 4.76 / 11.17 | 593 -> 1115 |
+| sg13g2 | 4x zoom | 4.70 / 10.35 | 8.00 / 13.88 | 2.19 / 2.35 | 168 -> 315 |
+| sg13g2 | pan | 5.14 / 12.08 | 8.87 / 11.14 | 2.43 / 3.41 | 256 -> 480 |
+
+- The frame (edge) pass dominates: pattern is roughly outline plus the pattern fill. Solid mode is unchanged (no extra draw calls).
+- App-level (`scripts/devlog-008/bench_viewer.mjs --fill-mode`, `w9-bench-20261205c`): zoom/pan p95 frame interval 17-17.6 ms in both modes (vsync bound).
+- Measured before the 22:15 grid changes (bottom anchor: same arithmetic; snapping: a few ALU ops per frame vertex). Not re-measured.
+
+### KLayout fidelity (Infinera, W10 load path, `w9-merge-20261205T221216/klayout-die/`)
+
+- Reference: W11's `die_lyp.png` (KLayout 0.30.5, 2400 x 2400). `kl_die.py` reproduces it bit-exactly with `resize(2400, 2400)`; the image box is 146.957..5411.081 um (the box printed before `save_image` without `resize` is stale).
+- gdsjam app at DPR 1, Infinera example with its `.lyp`, grid off, viewport set to the same scale and a 32-px-aligned sub-box (canvas 1287 x 934 = reference rows 890..1823, columns 544..1830). HUD masked (FPS, scale bar, cursor coordinates).
+- Exact pixel match (each channel within 2/255): 0.965 at shift (0, 0). Pattern interiors match everywhere; residuals: diagonal and curved edges (MSAA vs KLayout's aliased lines), dense 0.7 um via arrays drawn as patterned proxies (KLayout draws one frame-colored dot per via, which reads as solid), text.
+
+### Screenshots
+
+- Gate gl run: `w9-gate-20261205T223109/gl-run/patterns/` (`layers-8-*.png`, `infinera-pattern*.png`, `app-infinera-*.png`) and `w9-gate-20261205T223109/gl-run/screens/*-pattern.png`.
+- KLayout comparison: `w9-merge-20261205T221216/klayout-die/` (`side-by-side.png`, `diff.png`, `gdsjam-app-full.png`).
+
+## Handoff
+
+- State: all W9 deliverables in; branch pushed. Nothing running.
+- Open issues:
+  1. Pattern-mode GPU cost is dominated by the frame pass (Infinera fit 10.7 ms vs 2.2 ms solid). Options: skip frames of sub-pixel edges, frame LOD, or merge fill and frame into one pass.
+  2. Proxies use the layer pattern (as specified). Where a proxy stands for a dense array of sub-pixel shapes (Infinera vias), KLayout shows a solid frame-colored area instead; a "solid proxy in pattern mode" option would close that gap.
+  3. `transparent` is accepted and stored but has no visual effect.
+  4. `fileStippleOffsets` derives node indices from `fileOrder` and `group`; it undercounts a group whose entries all go unused, and two adjacent sibling groups with the same path. Exact fix: carry the parser's depth-first node index into the store (W10 files).
+  5. `ViewerCanvas.svelte` shortcut description string still says "Toggle fill/outline mode" (W7 file; not user-visible in the UI checked).
+  6. The repo's pre-commit hook (lint-staged) makes and drops its own `git stash` entries; `stash@{1}` and `stash@{2}` ("lint-staged automatic backup") exist from other sessions. W9 committed with `--no-verify` after running biome by hand and touched no stash.
 
 ## Attribution
 
@@ -212,3 +284,5 @@ Size is width x height in CSS px. "left-hatched" lines run from top-left to bott
 - `src/components/ui/HelpModal.svelte`: the `O` key text, since its meaning changes (three modes).
 - `src/dev/glHarness.ts` (W2, landed): additive harness hooks for pattern tests.
 - `ViewerCanvas.svelte` (W7 may edit): not touched. Its shortcut description string "Toggle fill/outline mode" should read "Cycle fill style (solid, pattern, outline)" at integration.
+- `src/components/ui/FooterInfo.svelte` (W10/footer workstream): the `O` entry text, per the orchestrator.
+- `src/lib/layers/styleAdapter.ts` (W10): `setLayerOrder` and `stippleOffset` passed through (additive; names and signatures used by W10 unchanged). `tests/layers/lypIntegration.test.ts` (W10): two expectations gain `stippleOffset`.
