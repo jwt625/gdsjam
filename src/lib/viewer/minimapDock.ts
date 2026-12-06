@@ -98,17 +98,26 @@ export function setMinimapRect(rect: Rect | null): void {
 export interface MinimapState {
 	position: { x: number; y: number };
 	size: { width: number; height: number } | null;
+	/** Floating only: collapsed to its header strip. */
 	collapsed: boolean;
 	docked: boolean;
+	/** Docked only: minimized to an icon on the right rail (DevLog-008-22). */
+	minimized: boolean;
 }
 
-/** Parse the saved `minimap-state`; fields that are absent or malformed get defaults. */
+/**
+ * Parse the saved `minimap-state`; fields that are absent or malformed get defaults. States saved
+ * before the right rail (no `minimized` field) with a docked, collapsed minimap load as minimized
+ * to the rail (the docked minimap no longer collapses to a header strip); `collapsed` stays for
+ * the floating minimap.
+ */
 export function parseMinimapState(raw: string | null): MinimapState {
 	const state: MinimapState = {
 		position: { x: -1, y: -1 },
 		size: null,
 		collapsed: false,
 		docked: false,
+		minimized: false,
 	};
 	if (!raw) return state;
 	try {
@@ -128,6 +137,9 @@ export function parseMinimapState(raw: string | null): MinimapState {
 			state.size = { width: s.width as number, height: s.height as number };
 		if (typeof saved.collapsed === "boolean") state.collapsed = saved.collapsed;
 		state.docked = saved.docked === true;
+		if (typeof saved.minimized === "boolean") state.minimized = saved.minimized;
+		// `collapsed` is kept: it applies again when the minimap floats (narrow window, undock).
+		else if (state.docked && state.collapsed) state.minimized = true;
 	} catch {
 		// unreadable state: defaults
 	}

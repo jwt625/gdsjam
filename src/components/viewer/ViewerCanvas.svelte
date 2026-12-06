@@ -11,6 +11,7 @@ import { KeyboardShortcutManager } from "../../lib/keyboard/KeyboardShortcutMana
 import type { ViewerRenderer } from "../../lib/viewer/initializeViewerRenderer";
 import { initializeViewerRenderer } from "../../lib/viewer/initializeViewerRenderer";
 import { dockedMinimapRect } from "../../lib/viewer/minimapDock";
+import { rightRailRect } from "../../lib/viewer/rightRail";
 import { setupViewerCollabSync } from "../../lib/viewer/setupViewerCollabSync";
 import { ViewerCommentController } from "../../lib/viewer/ViewerCommentController";
 import { ViewerKeyModeController } from "../../lib/viewer/ViewerKeyModeController";
@@ -818,8 +819,13 @@ function handleMinimapNavigate(worldX: number, worldY: number, scale?: number) {
 	}
 }
 
-/** The menu button keeps clear of the minimap docked in the viewer's corner (DevLog-008-18). */
-const menuButtonAvoid = $derived($dockedMinimapRect ? [$dockedMinimapRect] : []);
+/**
+ * The menu button keeps clear of the minimap docked in the viewer's corner (DevLog-008-18) and of
+ * the right icon rail with the minimized panels' icons (DevLog-008-22).
+ */
+const menuButtonAvoid = $derived(
+	[$dockedMinimapRect, $rightRailRect].filter((r): r is NonNullable<typeof r> => r !== null),
+);
 
 // Toggle minimap visibility
 function toggleMinimap() {

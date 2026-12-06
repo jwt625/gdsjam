@@ -6,19 +6,21 @@ installLypIntegration();
 </script>
 
 <script lang="ts">
-import { onDestroy, onMount } from "svelte";
+import { onDestroy, onMount, tick } from "svelte";
 import {
 	autoCollapse,
 	clampDockWidth,
+	DOCK_RAIL_WIDTH,
 	DOCK_WIDTH_DEFAULT,
 	DOCK_WIDTH_STEP,
 	DOCK_WIDTH_STEP_LARGE,
 	dockAllowed,
+	dockColumnInset,
 	dockColumnSpace,
+	followViewerRightInset,
 	isSnapToDock,
 	parseDockWidth,
 	parseLayerPanelState,
-	viewerRightInset,
 } from "../../lib/layers/layerPanelDock";
 import { applyLayerVisibility } from "../../lib/layers/layerVisibility";
 import {
@@ -40,6 +42,12 @@ import {
 	viewerArea,
 	viewerAreaNow,
 } from "../../lib/viewer/panelLayout";
+import {
+	LAYERS_RAIL_ICON,
+	layerRailMode,
+	minimapOnRail,
+	setRailItem,
+} from "../../lib/viewer/rightRail";
 import { collaborationStore } from "../../stores/collaborationStore";
 import { type FillMode, type LayerStyle, layerStore } from "../../stores/layerStore";
 import { getPanelZIndex, panelZIndexStore } from "../../stores/panelZIndexStore";
@@ -57,8 +65,6 @@ const { statistics, visible = true, renderer = null }: Props = $props();
 const zIndex = getPanelZIndex("layers");
 const STORAGE_KEY = "layer-panel-state";
 const PANEL_WIDTH = 300;
-/** Stacked-layers stroke icon (24x24, square caps), drawn like the side-panel rail icons. */
-const LAYERS_ICON = "M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5";
 
 // Panel state
 let isCollapsed = $state(false);
@@ -170,15 +176,20 @@ let dockDragStart: { x: number; width: number } | null = null;
 /** Bumped on window resize: the displayed width is re-clamped, the preference kept. */
 let layoutVersion = $state(0);
 
+/** Width of the right rail beside the expanded column while the minimap is on it (DevLog-008-22). */
+const railReserve = $derived($minimapOnRail ? DOCK_RAIL_WIDTH : 0);
+
 function clampDock(px: number): number {
 	const viewerLeft = viewerRect()?.left ?? 0;
-	return clampDockWidth(px, window.innerWidth, window.innerWidth - viewerLeft);
+	return clampDockWidth(px, window.innerWidth, window.innerWidth - viewerLeft - railReserve);
 }
 
 const dockWidth = $derived.by(() => {
 	void layoutVersion;
-	// Re-clamped when the panes beside it change (LVS pane opens, closes or resizes).
+	// Re-clamped when the panes beside it change (LVS pane opens, closes or resizes) or the right
+	// rail comes or goes.
 	void $viewerArea;
+	void railReserve;
 	return typeof window === "undefined"
 		? dockWidthPref
 		: clampDock(dockDragWidth ?? dockWidthPref);
@@ -255,8 +266,8 @@ function stopHeaderPointer(e: Event) {
 /**
  * Moves the panel's root element into App's dock slot while docked and back to its own place
  * when floating. The `{#if}` block around the panel has this element as its only node, so Svelte
- * removes it correctly wherever it sits. While docked, its width is published as the viewer's
- * right inset so right-anchored floating panels move with the viewer's edge.
+ * removes it correctly wherever it sits. While docked, its width is published as the column's part
+ * of the viewer's right inset so right-anchored floating panels move with the viewer's edge.
  */
 function dockInto(node: HTMLElement, dock: boolean) {
 	const home = node.parentNode;
@@ -267,10 +278,10 @@ function dockInto(node: HTMLElement, dock: boolean) {
 		if (want && slot) {
 			if (node.parentNode !== slot) slot.appendChild(node);
 			if (!observer && typeof ResizeObserver !== "undefined") {
-				observer = new ResizeObserver(() => viewerRightInset.set(node.offsetWidth));
+				observer = new ResizeObserver(() => dockColumnInset.set(node.offsetWidth));
 				observer.observe(node);
 			}
-			viewerRightInset.set(node.offsetWidth);
+			dockColumnInset.set(node.offsetWidth);
 			return;
 		}
 		observer?.disconnect();
@@ -278,7 +289,7 @@ function dockInto(node: HTMLElement, dock: boolean) {
 		if (home && node.parentNode !== home) {
 			home.insertBefore(node, homeNext && homeNext.parentNode === home ? homeNext : null);
 		}
-		viewerRightInset.set(0);
+		dockColumnInset.set(0);
 	};
 	apply(dock);
 	return {
@@ -286,7 +297,7 @@ function dockInto(node: HTMLElement, dock: boolean) {
 		destroy() {
 			observer?.disconnect();
 			observer = null;
-			if (dock || node.parentNode !== home) viewerRightInset.set(0);
+			if (dock || node.parentNode !== home) dockColumnInset.set(0);
 		},
 	};
 }
@@ -382,22 +393,91 @@ function handleTouchEnd(e: TouchEvent) {
 	handlePointerEnd(e.changedTouches[0]!.clientX, e.changedTouches[0]!.clientY);
 }
 
+/** Floating: move with the viewer's right edge as the right rail comes and goes (DevLog-008-22). */
+let stopFollowEdge: (() => void) | null = null;
+
 onMount(() => {
 	loadState();
 	initDefaultPosition();
 	window.addEventListener("resize", handleWindowResize);
+	stopFollowEdge = followViewerRightInset(
+		// While docked, the saved floating position stays as it is (undock returns there).
+		() => (docked ? null : { x: panelPosition.x, width: PANEL_WIDTH }),
+		(x) => {
+			panelPosition = { ...panelPosition, x };
+			saveState();
+		},
+	);
 });
 
 onDestroy(() => {
 	window.removeEventListener("resize", handleWindowResize);
+	stopFollowEdge?.();
 	clearTimeout(searchTimer);
 	layerDockColumn.set("none");
+	setRailItem("layers", null);
 });
+
+const dockColumn = $derived(
+	visible && statistics && docked ? (isCollapsed ? "rail" : "column") : "none",
+);
 
 // The minimap docks below the expanded docked panel (DevLog-008-15); with the rail or no column
 // it docks in the viewer's corner instead.
 $effect(() => {
-	layerDockColumn.set(visible && statistics && docked ? (isCollapsed ? "rail" : "column") : "none");
+	layerDockColumn.set(dockColumn);
+});
+
+async function expandDockColumn() {
+	const fromRail = !!document.activeElement?.closest("[data-testid='right-rail']");
+	isCollapsed = false;
+	autoCollapsed = false;
+	saveState();
+	// The pressed rail icon may be gone: keyboard focus moves to the column's header.
+	await tick();
+	if (fromRail && !document.activeElement?.closest("[data-testid='right-rail']"))
+		document.querySelector<HTMLElement>("[data-testid='layer-panel'] .panel-header")?.focus();
+}
+
+function collapseDockColumn() {
+	isCollapsed = true;
+	autoCollapsed = false;
+	saveState();
+}
+
+/**
+ * The right rail (DevLog-008-22): the collapsed column is the Layers icon at the rail's top; while
+ * the rail is shown for the minimap, the expanded column's icon is active and collapses it.
+ */
+$effect(() => {
+	const mode = layerRailMode(dockColumn, $minimapOnRail);
+	const count = allRows.length;
+	setRailItem(
+		"layers",
+		mode === "none"
+			? null
+			: mode === "collapsed"
+				? {
+						id: "layers",
+						slot: "top",
+						title: `Layers (${count})`,
+						ariaLabel: `Show layers (${count})`,
+						icon: LAYERS_RAIL_ICON,
+						active: false,
+						testId: "layer-dock-expand",
+						onActivate: expandDockColumn,
+					}
+				: {
+						id: "layers",
+						slot: "top",
+						title: `Hide layers (${count})`,
+						ariaLabel: `Layers (${count})`,
+						icon: LAYERS_RAIL_ICON,
+						active: true,
+						testId: "layer-dock-collapse",
+						onActivate: collapseDockColumn,
+					},
+	);
 });
 
 /**
@@ -422,7 +502,8 @@ const floatingMaxHeight = $derived(
 $effect(() => {
 	const area = $viewerArea;
 	if (!area || !docked || !visible || !statistics) return;
-	const space = dockColumnSpace(area.windowWidth, area.rect.left);
+	// The rail beside the expanded column (minimap minimized) takes its width too (DevLog-008-22).
+	const space = dockColumnSpace(area.windowWidth, area.rect.left, railReserve);
 	const next = autoCollapse({ collapsed: isCollapsed, auto: autoCollapsed }, space);
 	if (next.collapsed === isCollapsed && next.auto === autoCollapsed) return;
 	isCollapsed = next.collapsed;
@@ -756,28 +837,8 @@ function testIdKey(key: string): string {
 		data-testid="layer-panel"
 		data-docked={docked}
 	>
-		{#if docked && isCollapsed}
-			<!-- Collapsed while docked: a rail like the side panel's, mirrored on the right edge -->
-			<nav class="dock-rail" aria-label="Layers">
-				<button
-					type="button"
-					class="rail-button"
-					title="Layers ({allRows.length})"
-					aria-label="Show layers ({allRows.length})"
-					aria-expanded="false"
-					onclick={() => {
-						isCollapsed = false;
-						autoCollapsed = false;
-						saveState();
-					}}
-					data-testid="layer-dock-expand"
-				>
-					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
-						<path d={LAYERS_ICON} stroke-linecap="square" stroke-linejoin="miter" />
-					</svg>
-				</button>
-			</nav>
-		{:else}
+		<!-- Collapsed while docked, the panel is the Layers icon on App's right rail (RightRail) -->
+		{#if !(docked && isCollapsed)}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
 			class="panel-header"
@@ -1074,31 +1135,8 @@ function testIdKey(key: string): string {
 	}
 	.layer-panel.docked .panel-header { cursor: pointer; }
 
-	/* Collapsed while docked: the side panel's rail (32 px + 1 px divider), mirrored */
-	.layer-panel.docked.collapsed {
-		width: 33px;
-		flex-shrink: 0;
-		max-height: none;
-		background: #0f0f0f;
-		border-left: 1px solid #2a2a2a;
-	}
-	.dock-rail { display: flex; flex-direction: column; width: 32px; }
-	.rail-button {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 32px;
-		height: 32px;
-		padding: 0;
-		background: none;
-		border: none;
-		border-radius: 0;
-		color: #777;
-		cursor: pointer;
-	}
-	.rail-button:hover { color: #ddd; background: rgba(255, 255, 255, 0.05); }
-	.rail-button:focus-visible { outline: 1px solid #4a9eff; outline-offset: -1px; }
-	.rail-button svg { width: 16px; height: 16px; }
+	/* Collapsed while docked: shown as the Layers icon on App's right rail (DevLog-008-22) */
+	.layer-panel.docked.collapsed { display: none; }
 
 	.header-controls { display: flex; align-items: center; gap: 8px; }
 
@@ -1120,13 +1158,6 @@ function testIdKey(key: string): string {
 	.dock-button:hover { color: #ddd; border-color: #555; }
 	.dock-button[aria-pressed="true"] { color: #4a9eff; }
 	.dock-button:focus-visible { outline: 1px solid #4a9eff; outline-offset: 0; }
-
-	/* The rail stays visible beside the LVS pane at its widest: the LVS pane leaves the viewer's
-	   240 px plus the 33 px rail (DevLog-008-20). The slot rule is App's; it applies only while the
-	   slot holds the rail. */
-	:global(.layer-dock-slot:has(> .layer-panel.docked.collapsed)) {
-		min-width: 33px;
-	}
 
 	/* Left edge of the docked column, like the LVS pane splitter */
 	.dock-splitter {

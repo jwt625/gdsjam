@@ -106,7 +106,16 @@ function layout(page: Page): Promise<Layout> {
 				// The docked layer panel and the column minimap are parts of the dock column.
 				layerPanel: layersDocked ? null : box(layer),
 				minimap: placement === "column" ? null : box(minimap),
-				dockColumn: box(q("[data-layer-dock-slot]")),
+				// The dock column with the right rail beside it (DevLog-008-22).
+				dockColumn: ((a: Box | null, b: Box | null): Box | null =>
+					a && b
+						? {
+								l: Math.min(a.l, b.l),
+								t: Math.min(a.t, b.t),
+								r: Math.max(a.r, b.r),
+								b: Math.max(a.b, b.b),
+							}
+						: (a ?? b))(box(q("[data-layer-dock-slot]")), box(q("[data-testid='right-rail']"))),
 				menuButton: box(q("[data-testid='menu-button']")),
 				performancePanel: box(q(".performance-panel")),
 				commentPanel: box(q(".comment-panel")),
