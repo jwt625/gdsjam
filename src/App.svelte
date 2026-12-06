@@ -12,6 +12,7 @@ import HelpModal from "./components/ui/HelpModal.svelte";
 import LoadingOverlay from "./components/ui/LoadingOverlay.svelte";
 import ParticipantList from "./components/ui/ParticipantList.svelte";
 import RenderDiagnosticsBanner from "./components/ui/RenderDiagnosticsBanner.svelte";
+import RightRail from "./components/ui/RightRail.svelte";
 import TopCellSelector from "./components/ui/TopCellSelector.svelte";
 import ViewerCanvas from "./components/viewer/ViewerCanvas.svelte";
 import { type ExecutionResult, pythonExecutor } from "./lib/api/pythonExecutor";
@@ -664,6 +665,8 @@ onDestroy(() => {
 	<!-- The layer panel moves itself in here when docked to the right edge; the docked minimap
 	     joins it at the bottom -->
 	<div class="layer-dock-slot" data-layer-dock-slot data-testid="layer-dock-slot"></div>
+	<!-- Icons of minimized docked panels (collapsed layer column, minimized docked minimap) -->
+	<RightRail />
 	</div>
 
 	{#if !fullscreenMode}

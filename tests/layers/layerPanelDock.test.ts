@@ -7,11 +7,13 @@ import {
 	DOCK_VIEWER_MIN,
 	DOCK_WIDTH_MIN,
 	dockAllowed,
+	dockColumnInset,
 	dockColumnSpace,
 	followRightEdge,
 	followViewerRightInset,
 	isSnapToDock,
 	parseLayerPanelState,
+	railInset,
 	viewerRightInset,
 } from "../../src/lib/layers/layerPanelDock";
 
@@ -101,8 +103,25 @@ describe("followRightEdge", () => {
 	});
 });
 
+describe("viewerRightInset", () => {
+	afterEach(() => {
+		dockColumnInset.set(0);
+		railInset.set(0);
+	});
+
+	it("is the docked column plus the right rail", () => {
+		expect(get(viewerRightInset)).toBe(0);
+		dockColumnInset.set(300);
+		expect(get(viewerRightInset)).toBe(300);
+		railInset.set(33);
+		expect(get(viewerRightInset)).toBe(333);
+		dockColumnInset.set(0);
+		expect(get(viewerRightInset)).toBe(33);
+	});
+});
+
 describe("followViewerRightInset", () => {
-	afterEach(() => viewerRightInset.set(0));
+	afterEach(() => dockColumnInset.set(0));
 
 	it("moves a subscribed panel with the inset and back", () => {
 		const width = window.innerWidth;
@@ -113,14 +132,14 @@ describe("followViewerRightInset", () => {
 				x = next;
 			},
 		);
-		viewerRightInset.set(300);
+		dockColumnInset.set(300);
 		expect(x).toBe(width - 630);
-		viewerRightInset.set(300);
+		dockColumnInset.set(300);
 		expect(x).toBe(width - 630);
-		viewerRightInset.set(0);
+		dockColumnInset.set(0);
 		expect(x).toBe(width - 330);
 		stop();
-		viewerRightInset.set(300);
+		dockColumnInset.set(300);
 		expect(x).toBe(width - 330);
 		expect(get(viewerRightInset)).toBe(300);
 	});
@@ -138,15 +157,15 @@ describe("followViewerRightInset", () => {
 			},
 			{ glueOnlyAfterShift: true },
 		);
-		viewerRightInset.set(300);
+		dockColumnInset.set(300);
 		expect(x).toBe(start);
-		viewerRightInset.set(0);
+		dockColumnInset.set(0);
 		expect(x).toBe(start);
 		// A panel the column pushed left comes back.
 		x = width - 330;
-		viewerRightInset.set(300);
+		dockColumnInset.set(300);
 		expect(x).toBe(width - 630);
-		viewerRightInset.set(0);
+		dockColumnInset.set(0);
 		expect(x).toBe(width - 330);
 		stop();
 	});
@@ -155,6 +174,18 @@ describe("followViewerRightInset", () => {
 describe("auto-collapse of the docked column", () => {
 	it("space beside the viewer: window right minus viewer left minus 240", () => {
 		expect(dockColumnSpace(1440, 313)).toBe(1440 - 313 - DOCK_VIEWER_MIN);
+	});
+
+	it("the right rail beside the expanded column counts against the space", () => {
+		expect(dockColumnSpace(1440, 313, 33)).toBe(1440 - 313 - DOCK_VIEWER_MIN - 33);
+		// 1440 - 954 - 240 = 246 fits the 220 px column alone, not with the 33 px rail
+		expect(autoCollapse({ collapsed: false, auto: false }, dockColumnSpace(1440, 954))).toEqual({
+			collapsed: false,
+			auto: false,
+		});
+		expect(autoCollapse({ collapsed: false, auto: false }, dockColumnSpace(1440, 954, 33))).toEqual(
+			{ collapsed: true, auto: true },
+		);
 	});
 
 	it("folds below the minimum, unfolds only an automatic fold", () => {

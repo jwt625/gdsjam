@@ -14,6 +14,7 @@ import { type C3LayoutProbe, createRendererProbe } from "../../lib/lvs/rendererP
 import type { LvsSource } from "../../lib/lvs/session";
 import type { LvsIssue } from "../../lib/lvs/types";
 import { layerDockColumn } from "../../lib/viewer/minimapDock";
+import { rightRailItems } from "../../lib/viewer/rightRail";
 import { gdsStore } from "../../stores/gdsStore";
 import { measurementStore } from "../../stores/measurementStore";
 import LvsView from "./LvsView.svelte";
@@ -67,8 +68,11 @@ let layoutTick = $state(0);
 /**
  * A docked layer column on the right can always fold to its rail, so the pane leaves the rail's
  * width beside the viewer's minimum (DevLog-008-20): the viewer keeps 240 px at the widest pane.
+ * The same for the right rail shown for a minimized docked minimap alone (DevLog-008-22).
  */
-const railReserve = $derived($layerDockColumn === "none" ? 0 : DOCK_RAIL_WIDTH);
+const railReserve = $derived(
+	$layerDockColumn === "none" && $rightRailItems.length === 0 ? 0 : DOCK_RAIL_WIDTH,
+);
 const width = $derived.by(() => {
 	void layoutTick;
 	return clampWidth(preferred, railReserve);

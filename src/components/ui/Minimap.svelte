@@ -21,6 +21,12 @@ import {
 	setMinimapRect,
 } from "../../lib/viewer/minimapDock";
 import { defaultMinimapPosition, viewerArea, viewerAreaNow } from "../../lib/viewer/panelLayout";
+import {
+	isMinimapOnRail,
+	MINIMAP_RAIL_ICON,
+	minimapOnRail,
+	setRailItem,
+} from "../../lib/viewer/rightRail";
 import { layerStore } from "../../stores/layerStore";
 import { getPanelZIndex, panelZIndexStore } from "../../stores/panelZIndexStore";
 import type { BoundingBox, GDSDocument } from "../../types/gds";
@@ -50,8 +56,9 @@ const {
 // Z-index for this panel
 const zIndex = getPanelZIndex("minimap");
 
-// Panel state
+// Panel state. Floating: collapses to its header strip. Docked: minimizes to the right rail.
 let isCollapsed = $state(false);
+let isMinimized = $state(false);
 let panelPosition = $state({ x: -1, y: -1 }); // -1 means use default (bottom-right)
 let panelSize = $state({ width: 200, height: 150 }); // Default 30% will be calculated on mount
 let isDragging = $state(false);
@@ -64,6 +71,10 @@ let isDocked = $state(false);
 let canDock = $state(typeof window !== "undefined" && dockAllowed(window.innerWidth));
 const placement = $derived(minimapPlacement(isDocked, canDock, $layerDockColumn));
 const docked = $derived(placement !== "floating");
+/** Header strip only: a floating minimap's collapse (the docked one minimizes to the rail instead). */
+const stripOnly = $derived(!docked && isCollapsed);
+/** Docked, shown and minimized: an icon at the bottom of App's right rail (DevLog-008-22). */
+const onRail = $derived(isMinimapOnRail(docked, visible, isMinimized));
 /** Floating position when the current drag started (kept when the drag docks the minimap). */
 let dragOrigin = { x: 0, y: 0 };
 let lastPointer = { x: 0, y: 0 };
@@ -99,6 +110,7 @@ function loadState() {
 		panelPosition = state.position;
 		if (state.size) panelSize = state.size;
 		isCollapsed = state.collapsed;
+		isMinimized = state.minimized;
 		// No saved state: docked (bottom of the layer column, else the viewer's corner) where
 		// docking is offered (DevLog-008-18).
 		isDocked = raw === null ? true : state.docked;
@@ -117,6 +129,7 @@ function saveState() {
 				size: panelSize,
 				collapsed: isCollapsed,
 				docked: isDocked,
+				minimized: isMinimized,
 			}),
 		);
 	} catch (e) {
@@ -232,13 +245,14 @@ function snapTarget(
 		if (!slot) return null;
 		if (!nearViewer && !isSnapToCorner(clientX, clientY, { x: slot.right, y: slot.bottom }))
 			return null;
-		const height = headerHeight + (isCollapsed ? 0 : columnHeight);
+		// Docked, the minimap is never a header strip
+		const height = headerHeight + columnHeight;
 		return { left: slot.left, top: slot.bottom - height, width: slot.width, height };
 	}
 	if (!nearViewer) return null;
 	const size = clampToViewer(panelSize);
 	const width = size.width + 1;
-	const height = headerHeight + (isCollapsed ? 0 : size.height) + 1;
+	const height = headerHeight + size.height + 1;
 	return { left: viewer.right - width, top: viewer.bottom - height, width, height };
 }
 
@@ -269,7 +283,7 @@ function dockInto(node: HTMLElement, inColumn: boolean) {
  * in any placement but the column (floating panels keep above it, DevLog-008-18).
  */
 function publishReservedRect() {
-	if (placement === "column" || !visible || !panelElement) {
+	if (placement === "column" || !visible || onRail || !panelElement) {
 		setDockedMinimapRect(null);
 		setMinimapRect(null);
 		return;
@@ -290,7 +304,28 @@ $effect(() => {
 	void panelPosition;
 	void panelSize;
 	void isCollapsed;
+	void onRail;
 	publishReservedRect();
+});
+
+// The right rail: the minimized docked minimap is its bottom icon; click restores it in place.
+$effect(() => {
+	minimapOnRail.set(onRail);
+	setRailItem(
+		"minimap",
+		onRail
+			? {
+					id: "minimap",
+					slot: "bottom",
+					title: "Show minimap",
+					ariaLabel: "Show minimap",
+					icon: MINIMAP_RAIL_ICON,
+					active: false,
+					testId: "minimap-rail-restore",
+					onActivate: () => setMinimized(false),
+				}
+			: null,
+	);
 });
 
 // The observer covers size changes of the panel (collapse) and of the viewer container it sits in
@@ -430,9 +465,15 @@ function startResize(clientX: number, clientY: number) {
 	window.addEventListener("touchend", handlePointerUp);
 }
 
-// Toggle collapse
+// Toggle collapse (floating: header strip)
 function toggleCollapse() {
 	isCollapsed = !isCollapsed;
+	saveState();
+}
+
+// Docked: minimize to the right rail, or restore from it
+function setMinimized(next: boolean) {
+	isMinimized = next;
 	saveState();
 }
 
@@ -569,6 +610,8 @@ onDestroy(() => {
 	window.removeEventListener("touchmove", handleTouchMove);
 	window.removeEventListener("touchend", handlePointerUp);
 	stopFollowDock?.();
+	minimapOnRail.set(false);
+	setRailItem("minimap", null);
 	setDockedMinimapRect(null);
 	setMinimapRect(null);
 	minimapRenderer?.destroy();
@@ -591,7 +634,7 @@ const shownSize = $derived.by(() => {
 });
 
 const panelStyle = $derived.by(() => {
-	const display = `display: ${visible ? "block" : "none"};`;
+	const display = `display: ${visible && !onRail ? "block" : "none"};`;
 	if (placement === "column") return display;
 	// Corner: 1 px left border outside the floating canvas width (canvas size unchanged)
 	if (placement === "corner")
@@ -600,8 +643,8 @@ const panelStyle = $derived.by(() => {
 });
 const contentStyle = $derived(
 	placement === "column"
-		? `height: ${columnHeight}px; display: ${isCollapsed ? "none" : "block"};`
-		: `width: ${shownSize.width}px; height: ${shownSize.height}px; display: ${isCollapsed ? "none" : "block"};`,
+		? `height: ${columnHeight}px;`
+		: `width: ${shownSize.width}px; height: ${shownSize.height}px; display: ${stripOnly ? "none" : "block"};`,
 );
 </script>
 
@@ -609,7 +652,7 @@ const contentStyle = $derived(
 <div
 	bind:this={panelElement}
 	class="minimap-panel"
-	class:collapsed={isCollapsed}
+	class:collapsed={stripOnly}
 	class:docked-corner={placement === "corner"}
 	class:docked-column={placement === "column"}
 	style={panelStyle}
@@ -618,6 +661,7 @@ const contentStyle = $derived(
 	use:dockInto={placement === "column"}
 	data-testid="minimap-panel"
 	data-placement={placement}
+	data-minimized={onRail}
 >
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
@@ -653,16 +697,33 @@ const contentStyle = $derived(
 						</svg>
 					</button>
 				{/if}
-				<button
-					type="button"
-					class="collapse-btn"
-					onmousedown={stopHeaderPointer}
-					onclick={toggleCollapse}
-					aria-label={isCollapsed ? "Expand the minimap" : "Collapse the minimap"}
-					data-testid="minimap-collapse"
-				>
-					{isCollapsed ? "▼" : "▲"}
-				</button>
+				{#if docked}
+					<button
+						type="button"
+						class="dock-button"
+						aria-label="Minimize the minimap to the right rail"
+						title="Minimize to the right rail"
+						onmousedown={stopHeaderPointer}
+						ontouchstart={stopHeaderPointer}
+						onclick={() => setMinimized(true)}
+						data-testid="minimap-minimize"
+					>
+						<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
+							<path d="M3 12.5h10" stroke-linecap="square"></path>
+						</svg>
+					</button>
+				{:else}
+					<button
+						type="button"
+						class="collapse-btn"
+						onmousedown={stopHeaderPointer}
+						onclick={toggleCollapse}
+						aria-label={isCollapsed ? "Expand the minimap" : "Collapse the minimap"}
+						data-testid="minimap-collapse"
+					>
+						{isCollapsed ? "▼" : "▲"}
+					</button>
+				{/if}
 			</div>
 		</div>
 
@@ -675,7 +736,7 @@ const contentStyle = $derived(
 			<div
 				class="resize-handle"
 				class:top-left={placement === "corner"}
-				style="display: {isCollapsed ? 'none' : 'block'};"
+				style="display: {stripOnly ? 'none' : 'block'};"
 				data-testid="minimap-resize"
 				onmousedown={handleResizeMouseDown}
 				ontouchstart={handleResizeTouchStart}

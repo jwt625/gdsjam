@@ -2,10 +2,17 @@
  * Layer panel docking (DevLog-008-12): the panel can sit as a full-height column right of the
  * viewer. This module holds the pieces shared with other components and the pure rules.
  */
-import { writable } from "svelte/store";
+import { derived, writable } from "svelte/store";
 
-/** CSS px taken from the viewer's right side by the docked layer column; 0 when none. */
-export const viewerRightInset = writable(0);
+/** CSS px taken by the docked layer column (written by the layer panel); 0 when none. */
+export const dockColumnInset = writable(0);
+/** CSS px taken by the right icon rail (written by the rail, DevLog-008-22); 0 when hidden. */
+export const railInset = writable(0);
+/** CSS px taken from the viewer's right side: the docked layer column plus the right rail. */
+export const viewerRightInset = derived(
+	[dockColumnInset, railInset],
+	([column, rail]) => column + rail,
+);
 
 /** Docking is offered only at or above the app's mobile breakpoint. */
 export const DOCK_MIN_WINDOW_WIDTH = 1024;
@@ -147,10 +154,11 @@ export function clampDockWidth(px: number, windowWidth: number, available: numbe
 
 /**
  * Width the docked column could have next to the viewer area starting at `viewerLeft`: the window
- * right edge minus the viewer's left edge, less the viewer's DOCK_VIEWER_MIN (DevLog-008-18).
+ * right edge minus the viewer's left edge, less the viewer's DOCK_VIEWER_MIN (DevLog-008-18) and
+ * `reserve` (the right rail beside the column, DevLog-008-22).
  */
-export function dockColumnSpace(windowWidth: number, viewerLeft: number): number {
-	return windowWidth - viewerLeft - DOCK_VIEWER_MIN;
+export function dockColumnSpace(windowWidth: number, viewerLeft: number, reserve = 0): number {
+	return windowWidth - viewerLeft - DOCK_VIEWER_MIN - reserve;
 }
 
 /**
