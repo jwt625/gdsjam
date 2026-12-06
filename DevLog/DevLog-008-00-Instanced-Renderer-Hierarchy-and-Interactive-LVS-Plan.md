@@ -52,7 +52,8 @@ Orchestrator decisions (defaults, revisit on evidence):
 - `ordinal` = 0-based index of the SREF/AREF record within its parent cell, in GDS file record order.
 - Array element suffix: `[<col>,<row>]`, 0-based, for example `/fill/dots@0[12,3]`. A path that ends at an AREF without a suffix addresses the whole array.
 - Instance-name source: GDS PROPATTR/PROPVALUE on the SREF/AREF record, as written by gdsfactory/KLayout. W1 must confirm which attribute key gdsfactory 9.23 writes on the Infinera GDS. Record the finding in DevLog-008-01.
-- **Level** = number of segments; level 0 = the top cell itself.
+- **Level** = number of segments; level 0 = the top cell itself, written `/`.
+- Escaping (amendment 2026-12-05): the characters `%`, `/`, `[`, `]` and `@` inside an instance name are percent-encoded (`%25`, `%2F`, `%5B`, `%5D`, `%40`) when the name is formatted into a segment, and decoded when parsing. No other characters are escaped. The Infinera GDS has none of these characters.
 - The same function (TS in gdsjam, Python in the exporter) must produce identical strings. A shared golden test file lists 50+ paths from the Infinera GDS with expected cell names.
 
 ### C2. Geometry store (`LayoutGeometry`, W1 implements, W2/W6/W7 consume)
@@ -119,6 +120,12 @@ Shape (names may be refined by W1; semantics may not):
 ```
 
 - Additive extension (2026-12-05, accepted from W5): hierarchy nodes may carry optional `layout: { paths, match, note }` (same shape as `components[].layout`) when a GDS block clearly corresponds to a subsystem (for example `tx1_te` -> `/tx1/mod_te`). Without it, selecting a node highlights the union of its members' paths.
+- Amendments 2026-12-05, after review of the W6 report:
+  - Order conventions: `schematic.viewBox` is `[x, y, w, h]` (SVG convention). Every `bbox` (groups, nets) is `[x0, y0, x1, y1]`.
+  - `hierarchy` may mirror components as `component`/`part` nodes. `components[]` remains the source of truth, and the UI may hide mirror nodes.
+  - Optional `color` and `desc` on hierarchy nodes (subsystem colors from the registry).
+  - Optional `schematic.items[].kind`: `device | wire | label | frame`. Cross-pane connector lines skip `wire` items.
+  - Selecting a node that has a `layout` block highlights the union of the block paths and any member paths that lie outside the block. For example, TX TE1 highlights `/tx1/mod_te` plus its 3 members outside it.
 - Paths follow C1. `match: "none"` is allowed and is shown as schematic-only, never hidden.
 - SVG fragments are sanitized at load in gdsjam: elements/attributes allowlist, no script, no `on*`, no external refs.
 - Example metadata gains `lvsUrl?: string` and `folder?: string` (directory path for the example tree, W4). A user-dropped `.lvs.json` next to a loaded GDS also activates LVS when `design.topCell` matches.
@@ -203,8 +210,11 @@ An agent that needs a change in a file it does not own records the request in it
 - [ ] W1 geometry core (new files, tests, benchmark)
 - [ ] W2 WebGL2 core (new files, standalone harness page, tests)
 - [x] W5 manifest exporter, golden paths, HF upload (PlayGround commit `3696d20`, not pushed; HF dataset commit `76d2680`). 489 components: exact 97, alias 339, geometry 50, none 3; 543 paths all resolve; 406 layout-only paths; 257 nets; 451 schematic items, 15 groups. Manifest 566,238 B.
-- [ ] W5 follow-up: hierarchy-node `layout` field, re-upload
-- [ ] W6 LVS core (schema, loader, sanitizer, components against mock highlight API)
+- [x] W5 follow-up: hierarchy-node `layout` field on 16 nodes, re-uploaded (PlayGround `ec21ca2`, HF `0ffd53b`, 568,289 B)
+- [ ] W5 follow-up 2: hierarchy `color`/`desc`, `items[].kind`, C1 escaping in the Python path formatter, re-upload
+- [x] W6 LVS core: commits `1d1fb93`, `e742b8b`, `b42a210` on `feature/devlog-008-lvs`.
+  - Tests: 84 LVS tests, 255/255 suite. Two Playwright harness runs, on the mini fixture and the real Infinera manifest (489 components, 0 warnings, fetch to index in 33 ms).
+  - Open for Wave 2: touch pan/zoom in the schematic, nested subsystem rows in the report, key-scope rules while LVS is open, and keeping LVS URL state out of collaboration sync.
 
 ### Wave 1
 - [ ] W1/W2 merged `main`, wired behind `VITE_RENDERER`
