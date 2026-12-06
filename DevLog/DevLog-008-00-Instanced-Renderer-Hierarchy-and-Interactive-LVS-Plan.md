@@ -231,7 +231,12 @@ An agent that needs a change in a file it does not own records the request in it
   - Browser parse: Infinera 210 -> 86 ms; tt02 152 -> 66 ms.
   - Heap is unchanged: Pixi dominates it.
 - [ ] W2 wired behind `VITE_RENDERER`
-- [ ] W3 minimap/overlays off pixi
+- [x] W3 minimap and overlays off pixi, landed on the trunk `c56f779`.
+  - Canvas2D `OverlayLayer`, which implements the W2 `OverlayHost`. `MinimapSource` is identical to W2's.
+  - Infinera: first frame about 1,930 -> 1,440 ms and heap about 640 -> 414 MB (second Pixi app removed).
+  - Minimap area-weighted IoU vs a gdstk flatten: 0.772 -> 0.970.
+  - Fixed: grid not redrawn after resize; iPad white box (the Pixi FPS text broke when the second Pixi app was present).
+  - Gate: vitest 285 passed / 1 skipped, Playwright 35 passed / 1 skipped.
 - [x] W4 side panel and FE simplification, landed on the trunk `3759fe3`.
   - Files and Examples tabs, a tab-registration API, a shared open path with collaboration sync, the Infinera example and its preview.
   - Removed Tailwind, PostCSS, pako, puppeteer and the pnpm runtime dependency: 37 -> 30 direct dependencies, 416 -> 314 locked packages.
