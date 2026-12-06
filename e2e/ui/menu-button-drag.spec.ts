@@ -62,7 +62,7 @@ async function loadSmall(page: Page) {
 		const api = window.__GDSJAM_TEST__ as GDSJamTestApi;
 		const buffer = await (await fetch("/__e2e_fixture__/small.gds")).arrayBuffer();
 		await api.loadFixture(buffer, "non_default_dbu.gds");
-		await api.waitForRenderIdle({ timeoutMs: 60_000 });
+		await api.waitForRenderIdle({ timeoutMs: 20_000 });
 	});
 }
 
@@ -324,7 +324,7 @@ test.describe("review screenshots", () => {
 	}, testInfo) => {
 		test.skip(isTouch(testInfo), "desktop screenshots");
 		test.skip(!existsSync(infineraGdsPath), `Infinera GDS not cached in ${cacheDir}`);
-		test.setTimeout(300_000);
+		test.setTimeout(60_000);
 		const served: Record<string, { body: Buffer; type: string }> = {
 			[`${HF}/infinera_pic_layout_20261205.gds`]: {
 				body: await readFile(infineraGdsPath),
@@ -359,7 +359,7 @@ test.describe("review screenshots", () => {
 		await page.waitForFunction(() => window.__GDSJAM_TEST__?.version === 1);
 		await page.getByTestId("side-panel-example-infinera-pic").click();
 		await page.evaluate(() =>
-			(window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 200_000 }),
+			(window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 45_000 }),
 		);
 		const viewer = await viewerBox(page);
 		const def = await fabBox(page);
