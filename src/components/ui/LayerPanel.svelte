@@ -7,6 +7,12 @@ installLypIntegration();
 
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
+import {
+	dockAllowed,
+	isSnapToDock,
+	parseLayerPanelState,
+	viewerRightInset,
+} from "../../lib/layers/layerPanelDock";
 import { applyLayerVisibility } from "../../lib/layers/layerVisibility";
 import {
 	applyLypFile,
@@ -40,7 +46,15 @@ const PANEL_WIDTH = 300;
 
 // Panel state
 let isCollapsed = $state(false);
+/** Floating position; kept while docked so undocking returns there. */
 let panelPosition = $state({ x: -1, y: -1 });
+/** Saved preference; the panel is shown docked only where docking is offered (wide windows). */
+let isDocked = $state(false);
+let canDock = $state(typeof window !== "undefined" && dockAllowed(window.innerWidth));
+const docked = $derived(isDocked && canDock);
+/** Dock preview while a drag would snap docked (viewer's right edge, client coordinates). */
+let snapPreview = $state<{ left: number; top: number; height: number } | null>(null);
+let dragOrigin = { x: 0, y: 0 };
 let isDragging = $state(false);
 let dragStart = $state({ x: 0, y: 0 });
 let mouseDownTime = $state(0);
@@ -50,12 +64,10 @@ const DRAG_THRESHOLD_PX = 5;
 
 function loadState() {
 	try {
-		const saved = localStorage.getItem(STORAGE_KEY);
-		if (saved) {
-			const state = JSON.parse(saved);
-			if (state.position) panelPosition = state.position;
-			if (state.collapsed !== undefined) isCollapsed = state.collapsed;
-		}
+		const state = parseLayerPanelState(localStorage.getItem(STORAGE_KEY));
+		panelPosition = state.position;
+		isCollapsed = state.collapsed;
+		isDocked = state.docked;
 	} catch (_e) {
 		/* ignore */
 	}
@@ -65,7 +77,7 @@ function saveState() {
 	try {
 		localStorage.setItem(
 			STORAGE_KEY,
-			JSON.stringify({ position: panelPosition, collapsed: isCollapsed }),
+			JSON.stringify({ position: panelPosition, collapsed: isCollapsed, docked: isDocked }),
 		);
 	} catch (_e) {
 		/* ignore */
@@ -111,21 +123,103 @@ function constrainPosition() {
 
 // Handle window resize
 function handleWindowResize() {
+	canDock = dockAllowed(window.innerWidth);
 	constrainPosition();
 }
 
-// Drag handlers
+// ---------------------------------------------------------------- docking
+
+function viewerRect(): DOMRect | null {
+	return document.querySelector(".viewer-wrapper")?.getBoundingClientRect() ?? null;
+}
+
+function setDocked(next: boolean) {
+	if (next && !canDock) return;
+	isDocked = next;
+	snapPreview = null;
+	if (!next) constrainPosition();
+	saveState();
+}
+
+function stopHeaderPointer(e: Event) {
+	e.stopPropagation();
+}
+
+/**
+ * Moves the panel's root element into App's dock slot while docked and back to its own place
+ * when floating. The `{#if}` block around the panel has this element as its only node, so Svelte
+ * removes it correctly wherever it sits. While docked, its width is published as the viewer's
+ * right inset so right-anchored floating panels move with the viewer's edge.
+ */
+function dockInto(node: HTMLElement, dock: boolean) {
+	const home = node.parentNode;
+	const homeNext = node.nextSibling;
+	let observer: ResizeObserver | null = null;
+	const apply = (want: boolean) => {
+		const slot = document.querySelector<HTMLElement>("[data-layer-dock-slot]");
+		if (want && slot) {
+			if (node.parentNode !== slot) slot.appendChild(node);
+			if (!observer && typeof ResizeObserver !== "undefined") {
+				observer = new ResizeObserver(() => viewerRightInset.set(node.offsetWidth));
+				observer.observe(node);
+			}
+			viewerRightInset.set(node.offsetWidth);
+			return;
+		}
+		observer?.disconnect();
+		observer = null;
+		if (home && node.parentNode !== home) {
+			home.insertBefore(node, homeNext && homeNext.parentNode === home ? homeNext : null);
+		}
+		viewerRightInset.set(0);
+	};
+	apply(dock);
+	return {
+		update: apply,
+		destroy() {
+			observer?.disconnect();
+			observer = null;
+			if (dock || node.parentNode !== home) viewerRightInset.set(0);
+		},
+	};
+}
+
+/** A `.lyp` dropped on the docked column (outside the viewer area) is applied like a viewer drop. */
+function handleDockDragOver(e: DragEvent) {
+	if (docked && e.dataTransfer?.types.includes("Files")) e.preventDefault();
+}
+async function handleDockDrop(e: DragEvent) {
+	if (!docked || !e.dataTransfer) return;
+	e.preventDefault();
+	const file = Array.from(e.dataTransfer.files).find((f) => f.name.toLowerCase().endsWith(".lyp"));
+	if (file) await applyLypFile(file, file.name);
+}
+
+// Drag handlers (the docked column does not move; a click on its header still collapses it)
 function handlePointerStart(clientX: number, clientY: number) {
 	mouseDownTime = Date.now();
 	mouseDownPos = { x: clientX, y: clientY };
 	dragStart = { x: clientX - panelPosition.x, y: clientY - panelPosition.y };
+	dragOrigin = { ...panelPosition };
+}
+
+function snapTarget(clientX: number, clientY: number): DOMRect | null {
+	if (!canDock) return null;
+	const rect = viewerRect();
+	return rect && isSnapToDock(clientX, clientY, rect) ? rect : null;
 }
 
 function handlePointerMove(clientX: number, clientY: number) {
+	if (docked) return;
 	const dx = Math.abs(clientX - mouseDownPos.x);
 	const dy = Math.abs(clientY - mouseDownPos.y);
 	if (!isDragging && (dx > DRAG_THRESHOLD_PX || dy > DRAG_THRESHOLD_PX)) isDragging = true;
-	if (isDragging) panelPosition = { x: clientX - dragStart.x, y: clientY - dragStart.y };
+	if (!isDragging) return;
+	panelPosition = { x: clientX - dragStart.x, y: clientY - dragStart.y };
+	const rect = snapTarget(clientX, clientY);
+	snapPreview = rect
+		? { left: rect.right - Math.min(PANEL_WIDTH, rect.width), top: rect.top, height: rect.height }
+		: null;
 }
 
 function handlePointerEnd(clientX: number, clientY: number) {
@@ -134,8 +228,13 @@ function handlePointerEnd(clientX: number, clientY: number) {
 	const dy = Math.abs(clientY - mouseDownPos.y);
 	if (elapsed < CLICK_THRESHOLD_MS && dx < DRAG_THRESHOLD_PX && dy < DRAG_THRESHOLD_PX) {
 		isCollapsed = !isCollapsed;
+	} else if (isDragging && !docked && snapTarget(clientX, clientY)) {
+		// docked by the drag: the floating position stays where the drag started
+		panelPosition = dragOrigin;
+		isDocked = true;
 	}
 	isDragging = false;
+	snapPreview = null;
 	saveState();
 }
 
@@ -511,9 +610,14 @@ function testIdKey(key: string): string {
 		class="layer-panel"
 		class:collapsed={isCollapsed}
 		class:dragging={isDragging}
-		style="left: {panelPosition.x}px; top: {panelPosition.y}px; z-index: {$zIndex}; width: {PANEL_WIDTH}px;"
+		class:docked
+		style={docked ? undefined : `left: ${panelPosition.x}px; top: ${panelPosition.y}px; z-index: ${$zIndex}; width: ${PANEL_WIDTH}px;`}
 		onmousedown={() => panelZIndexStore.bringToFront("layers")}
+		ondragover={handleDockDragOver}
+		ondrop={handleDockDrop}
+		use:dockInto={docked}
 		data-testid="layer-panel"
+		data-docked={docked}
 	>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
@@ -525,10 +629,42 @@ function testIdKey(key: string): string {
 			aria-expanded={!isCollapsed}
 		>
 			<h3>Layers ({allRows.length})</h3>
-			<svg class="chevron-icon" class:rotated={isCollapsed} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-				<polyline points="6 9 12 15 18 9"></polyline>
-			</svg>
+			<div class="header-controls">
+				{#if canDock}
+					<button
+						type="button"
+						class="dock-button"
+						aria-pressed={docked}
+						aria-label={docked ? "Undock the layer panel" : "Dock the layer panel to the right edge"}
+						title={docked ? "Undock: float the panel at its last position" : "Dock to the right edge of the viewer (or drag the panel to the right edge)"}
+						onmousedown={stopHeaderPointer}
+						ontouchstart={stopHeaderPointer}
+						onclick={() => setDocked(!docked)}
+						data-testid="layer-dock-toggle"
+					>
+						<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
+							{#if docked}
+								<rect x="1.5" y="2.5" width="13" height="11"></rect>
+								<rect x="5.5" y="5.5" width="6" height="5" fill="currentColor" stroke="none"></rect>
+							{:else}
+								<rect x="1.5" y="2.5" width="13" height="11"></rect>
+								<rect x="10" y="2.5" width="4.5" height="11" fill="currentColor" stroke="none"></rect>
+							{/if}
+						</svg>
+					</button>
+				{/if}
+				<svg class="chevron-icon" class:rotated={isCollapsed} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+					<polyline points="6 9 12 15 18 9"></polyline>
+				</svg>
+			</div>
 		</div>
+		{#if snapPreview}
+			<div
+				class="dock-preview"
+				style="left: {snapPreview.left}px; top: {snapPreview.top}px; height: {snapPreview.height}px; width: {PANEL_WIDTH}px;"
+				data-testid="layer-dock-preview"
+			></div>
+		{/if}
 
 		{#if !isCollapsed}
 			{#if isInSession}
@@ -735,6 +871,60 @@ function testIdKey(key: string): string {
 
 	.layer-panel.collapsed { max-height: 44px; }
 	.layer-panel.dragging { cursor: grabbing; opacity: 0.9; }
+
+	/* Docked: a full-height column in App's dock slot, right of the viewer */
+	.layer-panel.docked {
+		position: relative;
+		width: 300px;
+		min-width: 0;
+		flex: 0 1 auto;
+		height: 100%;
+		max-height: none;
+		box-sizing: border-box;
+		border-left: 1px solid #333;
+		box-shadow: none;
+	}
+	.layer-panel.docked.collapsed { width: 28px; max-height: none; }
+	.layer-panel.docked .panel-header { cursor: pointer; }
+	.layer-panel.docked.collapsed .panel-header {
+		flex-direction: column-reverse;
+		justify-content: flex-end;
+		gap: 10px;
+		padding: 8px 0;
+		border-bottom: none;
+		flex: 1;
+	}
+	.layer-panel.docked.collapsed h3 { writing-mode: vertical-rl; white-space: nowrap; }
+	.layer-panel.docked.collapsed .header-controls { flex-direction: column; }
+
+	.header-controls { display: flex; align-items: center; gap: 8px; }
+
+	.dock-button {
+		width: 20px;
+		height: 20px;
+		padding: 2px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		background: none;
+		border: 1px solid transparent;
+		border-radius: 0;
+		color: #888;
+		cursor: pointer;
+		flex-shrink: 0;
+	}
+	.dock-button svg { width: 14px; height: 14px; }
+	.dock-button:hover { color: #ddd; border-color: #555; }
+	.dock-button[aria-pressed="true"] { color: #4a9eff; }
+	.dock-button:focus-visible { outline: 1px solid #4a9eff; outline-offset: 0; }
+
+	.dock-preview {
+		position: fixed;
+		box-sizing: border-box;
+		background: rgba(74, 158, 255, 0.15);
+		border: 1px solid #4a9eff;
+		pointer-events: none;
+	}
 
 	.panel-header {
 		padding: 12px;

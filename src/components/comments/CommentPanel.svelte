@@ -2,6 +2,7 @@
 import { onDestroy, onMount } from "svelte";
 import type { Comment } from "../../lib/collaboration/types";
 import { formatTimestamp } from "../../lib/comments/utils";
+import { followViewerRightInset } from "../../lib/layers/layerPanelDock";
 import { generateUUID } from "../../lib/utils/uuid";
 import { collaborationStore } from "../../stores/collaborationStore";
 import { commentStore } from "../../stores/commentStore";
@@ -446,14 +447,29 @@ function submitReply(parentComment: Comment): void {
 	cancelReply();
 }
 
+// Move with the viewer's right edge when the layer panel docks there (DevLog-008-12). The panel
+// is positioned inside the viewer container, so convert to window coordinates for the rule.
+let stopFollowDock: (() => void) | null = null;
+function viewerLeft(): number {
+	return document.querySelector(".viewer-container")?.getBoundingClientRect().left ?? 0;
+}
+
 onMount(() => {
 	loadState();
 	initDefaultPosition();
 	window.addEventListener("resize", handleWindowResize);
+	stopFollowDock = followViewerRightInset(
+		() => ({ x: panelPosition.x + viewerLeft(), width: 320 }),
+		(x) => {
+			panelPosition = { ...panelPosition, x: x - viewerLeft() };
+			saveState();
+		},
+	);
 });
 
 onDestroy(() => {
 	window.removeEventListener("resize", handleWindowResize);
+	stopFollowDock?.();
 });
 </script>
 

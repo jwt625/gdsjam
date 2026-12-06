@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
+import { followViewerRightInset } from "../../lib/layers/layerPanelDock";
 import type { ViewerRenderer } from "../../lib/viewer/initializeViewerRenderer";
 import { getPanelZIndex, panelZIndexStore } from "../../stores/panelZIndexStore";
 import type { FileStatistics } from "../../types/gds";
@@ -181,10 +182,20 @@ let metrics = $state<ReturnType<ViewerRenderer["getPerformanceMetrics"]>>({
 const METRICS_UPDATE_INTERVAL_MS = 500;
 let updateInterval: number | null = null;
 
+// Move with the viewer's right edge when the layer panel docks there (DevLog-008-12).
+let stopFollowDock: (() => void) | null = null;
+
 onMount(() => {
 	loadState();
 	initDefaultPosition();
 	window.addEventListener("resize", handleWindowResize);
+	stopFollowDock = followViewerRightInset(
+		() => ({ x: panelPosition.x, width: 280 }),
+		(x) => {
+			panelPosition = { ...panelPosition, x };
+			saveState();
+		},
+	);
 	updateInterval = window.setInterval(() => {
 		if (renderer && visible) {
 			metrics = renderer.getPerformanceMetrics();
@@ -194,6 +205,7 @@ onMount(() => {
 
 onDestroy(() => {
 	window.removeEventListener("resize", handleWindowResize);
+	stopFollowDock?.();
 	if (updateInterval !== null) {
 		clearInterval(updateInterval);
 	}

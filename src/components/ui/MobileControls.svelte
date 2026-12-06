@@ -1,4 +1,5 @@
 <script lang="ts">
+import { viewerRightInset } from "../../lib/layers/layerPanelDock";
 import type { ViewerRenderer } from "../../lib/viewer/initializeViewerRenderer";
 
 interface Props {
@@ -147,7 +148,7 @@ function handleClearMeasurements() {
 }
 </script>
 
-<div class="mobile-controls">
+<div class="mobile-controls" style:right={$viewerRightInset > 0 ? `${20 + $viewerRightInset}px` : undefined}>
 	<!-- Menu Items (shown when open) -->
 	{#if menuOpen}
 		<button type="button" class="menu-backdrop" onclick={toggleMenu} aria-label="Close menu"></button>

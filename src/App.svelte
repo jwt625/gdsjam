@@ -655,6 +655,8 @@ onDestroy(() => {
 		<!-- Help Modal (shown on first page load) -->
 		<HelpModal visible={showHelpModal} onClose={handleCloseHelpModal} />
 	</div>
+	<!-- The layer panel moves itself in here when docked to the right edge -->
+	<div class="layer-dock-slot" data-layer-dock-slot data-testid="layer-dock-slot"></div>
 	</div>
 
 	{#if !fullscreenMode}
@@ -693,6 +695,17 @@ onDestroy(() => {
 		min-width: 0;
 		overflow: hidden;
 		position: relative;
+	}
+
+	/* Docked layer column: shrinks before the viewer goes below 240 px (the LVS split minimum) */
+	.layer-dock-slot {
+		flex: 0 1 auto;
+		min-width: 0;
+		display: flex;
+		overflow: hidden;
+	}
+	.app-body:has(> .layer-dock-slot:not(:empty)) > .viewer-wrapper {
+		min-width: 240px;
 	}
 
 	/* Formerly Tailwind text-sm text-gray-400 (v4 values) */
