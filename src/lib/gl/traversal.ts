@@ -10,7 +10,13 @@
  * exact instance or covered by a proxy box (no budget, no depth limit).
  */
 
-import { axisRange, intervalAt, type LatticeQuery, latticeRegion } from "./lattice";
+import {
+	axisRangeInto,
+	createLatticeRegion,
+	intervalAtInto,
+	type LatticeQuery,
+	latticeRegionInto,
+} from "./lattice";
 import { exactCosSin } from "./math";
 import { maskIntersects, type PreparedScene, proxyLayerFor } from "./prepareScene";
 import {
@@ -182,6 +188,28 @@ export class FrameBuilder {
 	private proxyLayerScratch = new Int32Array(1024);
 	private proxyBoxScratch = new Float64Array(1024 * PROXY_STRIDE);
 	protected readonly latticeScratch = new Float64Array(8);
+	// Per-frame AREF scratch (no allocation in the frame loop).
+	private readonly latticeQuery: LatticeQuery = {
+		cols: 0,
+		rows: 0,
+		cpx: 0,
+		cpy: 0,
+		rpx: 0,
+		rpy: 0,
+		boxMinX: 0,
+		boxMinY: 0,
+		boxMaxX: 0,
+		boxMaxY: 0,
+		viewMinX: 0,
+		viewMinY: 0,
+		viewMaxX: 0,
+		viewMaxY: 0,
+	};
+	private readonly latticeRegion = createLatticeRegion();
+	private readonly rangeA = new Float64Array(2);
+	private readonly rangeB = new Float64Array(2);
+	private layerCountScratch = new Uint32Array(0);
+	private layerOffsetScratch = new Uint32Array(0);
 	/** World size of one device pixel for the current frame (minimum proxy extent). */
 	private pixelWorld = 0;
 	private instCount = 0;
@@ -393,8 +421,8 @@ export class FrameBuilder {
 		const cx = ((L[4] as number) + (L[6] as number)) / 2 + i0 * cpx + j0 * rpx;
 		const cy = ((L[5] as number) + (L[7] as number)) / 2 + i0 * cpy + j0 * rpy;
 		// Basis directions: lattice vectors (unit); substitute a perpendicular for a missing one.
-		const cLen = Math.hypot(cpx, cpy);
-		const rLen = Math.hypot(rpx, rpy);
+		const cLen = Math.sqrt(cpx * cpx + cpy * cpy);
+		const rLen = Math.sqrt(rpx * rpx + rpy * rpy);
 		let ux = cLen > 0 ? cpx / cLen : 1;
 		let uy = cLen > 0 ? cpy / cLen : 0;
 		const vx = rLen > 0 ? rpx / rLen : -uy;
@@ -739,23 +767,24 @@ export class FrameBuilder {
 		const boxMaxX = wb[2] as number;
 		const boxMaxY = wb[3] as number;
 		const view = this.view;
-		const q: LatticeQuery = {
-			cols,
-			rows,
-			cpx,
-			cpy,
-			rpx,
-			rpy,
-			boxMinX,
-			boxMinY,
-			boxMaxX,
-			boxMaxY,
-			viewMinX: view[0] as number,
-			viewMinY: view[1] as number,
-			viewMaxX: view[2] as number,
-			viewMaxY: view[3] as number,
-		};
-		const region = latticeRegion(q);
+		const q = this.latticeQuery;
+		q.cols = cols;
+		q.rows = rows;
+		q.cpx = cpx;
+		q.cpy = cpy;
+		q.rpx = rpx;
+		q.rpy = rpy;
+		q.boxMinX = boxMinX;
+		q.boxMinY = boxMinY;
+		q.boxMaxX = boxMaxX;
+		q.boxMaxY = boxMaxY;
+		q.viewMinX = view[0] as number;
+		q.viewMinY = view[1] as number;
+		q.viewMaxX = view[2] as number;
+		q.viewMaxY = view[3] as number;
+		const region = latticeRegionInto(q, this.latticeRegion);
+		const rangeA = this.rangeA;
+		const rangeB = this.rangeB;
 		const proxyLayer = proxyLayerFor(scene, child, visible);
 		const elemPx = Math.max(boxMaxX - boxMinX, boxMaxY - boxMinY) * scale;
 
@@ -793,15 +822,19 @@ export class FrameBuilder {
 			return;
 		}
 
-		const [j0, j1] = axisRange(region, "v", rows);
+		axisRangeInto(region, "v", rows, rangeA);
+		const j0 = rangeA[0] as number;
+		const j1 = rangeA[1] as number;
 		if (j0 > j1) return;
-		const colPx = cols > 1 ? Math.hypot(cpx, cpy) * scale : Number.POSITIVE_INFINITY;
-		const rowPx = rows > 1 ? Math.hypot(rpx, rpy) * scale : Number.POSITIVE_INFINITY;
+		const colPx = cols > 1 ? Math.sqrt(cpx * cpx + cpy * cpy) * scale : Number.POSITIVE_INFINITY;
+		const rowPx = rows > 1 ? Math.sqrt(rpx * rpx + rpy * rpy) * scale : Number.POSITIVE_INFINITY;
 
 		if (elemPx >= proxyPx) {
 			// Exact descent for every visible element.
 			for (let j = j0; j <= j1 && !this.aborted; j++) {
-				const [i0, i1] = intervalAt(region, "v", j, cols);
+				intervalAtInto(region, "v", j, cols, rangeB);
+				const i0 = rangeB[0] as number;
+				const i1 = rangeB[1] as number;
 				for (let i = i0; i <= i1 && !this.aborted; i++) {
 					telemetry.arefElementsVisited++;
 					const ox = i * pcx + j * prx;
@@ -836,7 +869,9 @@ export class FrameBuilder {
 			let iMin = Number.POSITIVE_INFINITY;
 			let iMax = Number.NEGATIVE_INFINITY;
 			for (let j = j0; j <= j1; j++) {
-				const [i0, i1] = intervalAt(region, "v", j, cols);
+				intervalAtInto(region, "v", j, cols, rangeB);
+				const i0 = rangeB[0] as number;
+				const i1 = rangeB[1] as number;
 				if (i0 > i1) continue;
 				iMin = Math.min(iMin, i0);
 				iMax = Math.max(iMax, i1);
@@ -850,7 +885,9 @@ export class FrameBuilder {
 		if (colPx < proxyPx) {
 			// One strip per visible row.
 			for (let j = j0; j <= j1 && !this.aborted; j++) {
-				const [i0, i1] = intervalAt(region, "v", j, cols);
+				intervalAtInto(region, "v", j, cols, rangeB);
+				const i0 = rangeB[0] as number;
+				const i1 = rangeB[1] as number;
 				if (i0 > i1) continue;
 				this.emitLatticeQuad(proxyLayer, i0, i1, j, j, cap);
 				telemetry.latticeProxies++;
@@ -859,9 +896,13 @@ export class FrameBuilder {
 		}
 		if (rowPx < proxyPx) {
 			// One strip per visible column.
-			const [i0, i1] = axisRange(region, "u", cols);
+			axisRangeInto(region, "u", cols, rangeA);
+			const i0 = rangeA[0] as number;
+			const i1 = rangeA[1] as number;
 			for (let i = i0; i <= i1 && !this.aborted; i++) {
-				const [jj0, jj1] = intervalAt(region, "u", i, rows);
+				intervalAtInto(region, "u", i, rows, rangeB);
+				const jj0 = rangeB[0] as number;
+				const jj1 = rangeB[1] as number;
 				if (jj0 > jj1) continue;
 				this.emitLatticeQuad(proxyLayer, i, i, jj0, jj1, cap);
 				telemetry.latticeProxies++;
@@ -870,7 +911,9 @@ export class FrameBuilder {
 		}
 		// Sparse lattice of tiny elements: one proxy per visible element.
 		for (let j = j0; j <= j1 && !this.aborted; j++) {
-			const [i0, i1] = intervalAt(region, "v", j, cols);
+			intervalAtInto(region, "v", j, cols, rangeB);
+			const i0 = rangeB[0] as number;
+			const i1 = rangeB[1] as number;
 			for (let i = i0; i <= i1 && !this.aborted; i++) {
 				const ox = i * cpx + j * rpx;
 				const oy = i * cpy + j * rpy;
@@ -945,13 +988,18 @@ export class FrameBuilder {
 		// Proxies grouped by layer.
 		const layerCount = scene.layerCount;
 		const p = this.proxyCount;
-		const layerCounts = new Uint32Array(layerCount);
+		if (this.layerCountScratch.length < layerCount) {
+			this.layerCountScratch = new Uint32Array(layerCount);
+			this.layerOffsetScratch = new Uint32Array(layerCount);
+		}
+		const layerCounts = this.layerCountScratch;
+		layerCounts.fill(0, 0, layerCount);
 		for (let k = 0; k < p; k++) {
 			const layer = this.proxyLayerScratch[k] as number;
 			layerCounts[layer] = (layerCounts[layer] as number) + 1;
 		}
 		this.proxyRuns = grow(this.proxyRuns, layerCount * 3);
-		const layerOffsets = new Uint32Array(layerCount);
+		const layerOffsets = this.layerOffsetScratch;
 		let runs = 0;
 		let proxyOffset = 0;
 		for (let l = 0; l < layerCount; l++) {

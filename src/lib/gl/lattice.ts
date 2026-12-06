@@ -48,73 +48,104 @@ const EPS = 1e-9;
 
 /**
  * Substitute a perpendicular vector for a dimension of count 1 so M is
- * invertible; such a dimension only ever takes index 0.
+ * invertible; such a dimension only ever takes index 0. Writes
+ * (cpx, cpy, rpx, rpy) into `out`.
  */
-function effectiveVectors(q: LatticeQuery): [number, number, number, number] {
-	let { cpx, cpy, rpx, rpy } = q;
+function effectiveVectorsInto(q: LatticeQuery, out: Float64Array): void {
+	let cpx = q.cpx;
+	let cpy = q.cpy;
+	let rpx = q.rpx;
+	let rpy = q.rpy;
 	const det = cpx * rpy - cpy * rpx;
-	const cLen = Math.hypot(cpx, cpy);
-	const rLen = Math.hypot(rpx, rpy);
+	const cLen = Math.sqrt(cpx * cpx + cpy * cpy);
+	const rLen = Math.sqrt(rpx * rpx + rpy * rpy);
 	const scaleRef = Math.max(cLen, rLen, 1);
-	if (Math.abs(det) > EPS * scaleRef * scaleRef) return [cpx, cpy, rpx, rpy];
-	if (q.rows === 1) {
-		if (cLen > 0) {
-			rpx = -cpy;
-			rpy = cpx;
-		} else {
-			cpx = 1;
-			cpy = 0;
-			rpx = 0;
-			rpy = 1;
+	if (!(Math.abs(det) > EPS * scaleRef * scaleRef)) {
+		if (q.rows === 1) {
+			if (cLen > 0) {
+				rpx = -cpy;
+				rpy = cpx;
+			} else {
+				cpx = 1;
+				cpy = 0;
+				rpx = 0;
+				rpy = 1;
+			}
+		} else if (q.cols === 1) {
+			if (rLen > 0) {
+				cpx = rpy;
+				cpy = -rpx;
+			} else {
+				cpx = 1;
+				cpy = 0;
+				rpx = 0;
+				rpy = 1;
+			}
 		}
-		return [cpx, cpy, rpx, rpy];
 	}
-	if (q.cols === 1) {
-		if (rLen > 0) {
-			cpx = rpy;
-			cpy = -rpx;
-		} else {
-			cpx = 1;
-			cpy = 0;
-			rpx = 0;
-			rpy = 1;
-		}
-		return [cpx, cpy, rpx, rpy];
-	}
-	return [cpx, cpy, rpx, rpy];
+	out[0] = cpx;
+	out[1] = cpy;
+	out[2] = rpx;
+	out[3] = rpy;
 }
 
+/** A reusable region (for allocation-free per-frame use with `latticeRegionInto`). */
+export function createLatticeRegion(): LatticeRegion {
+	return { ok: false, quad: new Float64Array(8), uMin: 0, uMax: -1, vMin: 0, vMax: -1 };
+}
+
+const vectorsScratch = new Float64Array(4);
+
 export function latticeRegion(q: LatticeQuery): LatticeRegion {
-	const [cpx, cpy, rpx, rpy] = effectiveVectors(q);
+	return latticeRegionInto(q, createLatticeRegion());
+}
+
+/** `latticeRegion` writing into `region` (no allocation). Returns `region`. */
+export function latticeRegionInto(q: LatticeQuery, region: LatticeRegion): LatticeRegion {
+	effectiveVectorsInto(q, vectorsScratch);
+	const cpx = vectorsScratch[0] as number;
+	const cpy = vectorsScratch[1] as number;
+	const rpx = vectorsScratch[2] as number;
+	const rpy = vectorsScratch[3] as number;
 	const det = cpx * rpy - cpy * rpx;
-	const quad = new Float64Array(8);
-	const scaleRef = Math.max(Math.hypot(cpx, cpy), Math.hypot(rpx, rpy), 1);
+	const quad = region.quad;
+	const scaleRef = Math.max(Math.sqrt(cpx * cpx + cpy * cpy), Math.sqrt(rpx * rpx + rpy * rpy), 1);
 	if (!(Math.abs(det) > EPS * scaleRef * scaleRef) || !Number.isFinite(det)) {
-		return { ok: false, quad, uMin: 0, uMax: -1, vMin: 0, vMax: -1 };
+		quad.fill(0);
+		region.ok = false;
+		region.uMin = 0;
+		region.uMax = -1;
+		region.vMin = 0;
+		region.vMax = -1;
+		return region;
 	}
 	const rMinX = q.viewMinX - q.boxMaxX;
 	const rMaxX = q.viewMaxX - q.boxMinX;
 	const rMinY = q.viewMinY - q.boxMaxY;
 	const rMaxY = q.viewMaxY - q.boxMinY;
-	// M^-1 = [rpy -rpx; -cpy cpx] / det
-	const corners = [rMinX, rMinY, rMaxX, rMinY, rMaxX, rMaxY, rMinX, rMaxY];
+	// M^-1 = [rpy -rpx; -cpy cpx] / det; corners (min,min) (max,min) (max,max) (min,max).
 	let uMin = Number.POSITIVE_INFINITY;
 	let uMax = Number.NEGATIVE_INFINITY;
 	let vMin = Number.POSITIVE_INFINITY;
 	let vMax = Number.NEGATIVE_INFINITY;
 	for (let k = 0; k < 4; k++) {
-		const x = corners[2 * k] as number;
-		const y = corners[2 * k + 1] as number;
+		const x = k === 0 || k === 3 ? rMinX : rMaxX;
+		const y = k < 2 ? rMinY : rMaxY;
 		const u = (rpy * x - rpx * y) / det;
 		const v = (-cpy * x + cpx * y) / det;
 		quad[2 * k] = u;
 		quad[2 * k + 1] = v;
-		uMin = Math.min(uMin, u);
-		uMax = Math.max(uMax, u);
-		vMin = Math.min(vMin, v);
-		vMax = Math.max(vMax, v);
+		if (u < uMin) uMin = u;
+		if (u > uMax) uMax = u;
+		if (v < vMin) vMin = v;
+		if (v > vMax) vMax = v;
 	}
-	return { ok: true, quad, uMin, uMax, vMin, vMax };
+	region.ok = true;
+	region.uMin = uMin;
+	region.uMax = uMax;
+	region.vMin = vMin;
+	region.vMax = vMax;
+	return region;
 }
 
 function tol(value: number): number {
@@ -123,12 +154,27 @@ function tol(value: number): number {
 
 /** Integer index range [lo, hi] of `axis` coordinate covered by the region, clamped to [0, count). */
 export function axisRange(region: LatticeRegion, axis: "u" | "v", count: number): [number, number] {
-	if (!region.ok) return [0, -1];
+	const out = new Float64Array(2);
+	axisRangeInto(region, axis, count, out);
+	return [out[0] as number, out[1] as number];
+}
+
+/** `axisRange` writing lo, hi into out[0], out[1] (no allocation). */
+export function axisRangeInto(
+	region: LatticeRegion,
+	axis: "u" | "v",
+	count: number,
+	out: Float64Array,
+): void {
+	if (!region.ok) {
+		out[0] = 0;
+		out[1] = -1;
+		return;
+	}
 	const min = axis === "u" ? region.uMin : region.vMin;
 	const max = axis === "u" ? region.uMax : region.vMax;
-	const lo = Math.max(0, Math.ceil(min - tol(min)));
-	const hi = Math.min(count - 1, Math.floor(max + tol(max)));
-	return [lo, hi];
+	out[0] = Math.max(0, Math.ceil(min - tol(min)));
+	out[1] = Math.min(count - 1, Math.floor(max + tol(max)));
 }
 
 /**
@@ -142,7 +188,22 @@ export function intervalAt(
 	value: number,
 	count: number,
 ): [number, number] {
-	if (!region.ok) return [0, -1];
+	const out = new Float64Array(2);
+	intervalAtInto(region, axis, value, count, out);
+	return [out[0] as number, out[1] as number];
+}
+
+/** `intervalAt` writing lo, hi into out[0], out[1] (no allocation). */
+export function intervalAtInto(
+	region: LatticeRegion,
+	axis: "u" | "v",
+	value: number,
+	count: number,
+	out: Float64Array,
+): void {
+	out[0] = 0;
+	out[1] = -1;
+	if (!region.ok) return;
 	const quad = region.quad;
 	const a = axis === "v" ? 1 : 0; // coordinate fixed by the line
 	const b = 1 - a; // coordinate whose interval we return
@@ -168,8 +229,9 @@ export function intervalAt(
 		min = Math.min(min, x);
 		max = Math.max(max, x);
 	}
-	if (min > max) return [0, -1];
-	return [Math.max(0, Math.ceil(min - tol(min))), Math.min(count - 1, Math.floor(max + tol(max)))];
+	if (min > max) return;
+	out[0] = Math.max(0, Math.ceil(min - tol(min)));
+	out[1] = Math.min(count - 1, Math.floor(max + tol(max)));
 }
 
 /** Brute-force reference: every (i, j) whose element AABB touches the view. */

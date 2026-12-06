@@ -139,6 +139,7 @@ export class GLBackend {
 	private programs!: Programs;
 	private uniforms = new Map<WebGLProgram, UniformMap>();
 	private outlineVao!: WebGLVertexArrayObject;
+	private proxyRunByLayer = new Int32Array(0);
 	private proxyVao!: WebGLVertexArrayObject;
 	private instanceBuffers: WebGLBuffer[] = [];
 	private instanceCapacity: number[] = [];
@@ -584,7 +585,9 @@ export class GLBackend {
 			}
 			gl.bufferSubData(gl.ARRAY_BUFFER, 0, frame.proxyData, 0, proxyFloats);
 		}
-		const proxyRunByLayer = new Int32Array(layerCount).fill(-1);
+		if (this.proxyRunByLayer.length < layerCount) this.proxyRunByLayer = new Int32Array(layerCount);
+		const proxyRunByLayer = this.proxyRunByLayer;
+		proxyRunByLayer.fill(-1, 0, layerCount);
 		for (let r = 0; r < frame.proxyRunCount; r++)
 			proxyRunByLayer[frame.proxyRuns[3 * r] as number] = r;
 
