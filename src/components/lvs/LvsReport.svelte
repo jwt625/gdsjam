@@ -248,15 +248,16 @@ function bar(r: CoverageRow): string {
 	.verify {
 		margin: 0 0 6px;
 		padding: 2px 5px;
-		border-left: 2px solid #5c6570;
+		background: rgba(138, 146, 158, 0.12);
 		color: var(--lvs-muted, #8a929e);
 		font-size: 11px;
 	}
 	.verify.ok {
-		border-color: #9ccc65;
+		background: rgba(156, 204, 101, 0.12);
+		color: #b5d98f;
 	}
 	.verify.warn {
-		border-color: #ef5350;
+		background: rgba(239, 83, 80, 0.14);
 		color: #ef9a9a;
 	}
 	h3 {

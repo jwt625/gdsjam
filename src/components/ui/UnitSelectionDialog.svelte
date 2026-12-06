@@ -3,6 +3,7 @@
  * Unit Selection Dialog
  * Prompts user to confirm or change units when loading DXF files without unit information
  */
+import { untrack } from "svelte";
 
 interface Props {
 	visible: boolean;
@@ -13,7 +14,8 @@ interface Props {
 
 const { visible, defaultUnit, onConfirm, onCancel }: Props = $props();
 
-let selectedUnit = $state(defaultUnit);
+// initial value only; the user picks from here
+let selectedUnit = $state(untrack(() => defaultUnit));
 
 const unitOptions = [
 	{ value: "0.001", label: "Millimeters (mm)", meters: 0.001 },

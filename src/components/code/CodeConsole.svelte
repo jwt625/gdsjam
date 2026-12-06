@@ -151,7 +151,6 @@ const formattedTime = $derived(
 	color: #f48771;
 	background: #5a1d1d;
 	padding: 8px 12px;
-	border-left: 3px solid #f48771;
 	margin-bottom: 12px;
 	border-radius: 0;
 }

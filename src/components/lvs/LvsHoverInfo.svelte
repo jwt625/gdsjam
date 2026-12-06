@@ -68,6 +68,7 @@ function onWindowDown(ev: PointerEvent): void {
 
 <span
 	class="hover-info"
+	role="group"
 	bind:this={root}
 	onpointerenter={onEnter}
 	onpointerleave={onLeave}

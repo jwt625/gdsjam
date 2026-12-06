@@ -10,6 +10,7 @@
  * - Click outside to cancel
  * - No animations (instant display)
  */
+import { untrack } from "svelte";
 
 interface Props {
 	visible: boolean;
@@ -21,7 +22,8 @@ interface Props {
 let { visible = $bindable(false), onSubmit, onCancel, initialContent = "" }: Props = $props();
 
 const MAX_CHARS = 1000;
-let content = $state(initialContent);
+// initial value only; later prop changes do not reset the draft
+let content = $state(untrack(() => initialContent));
 let textareaElement: HTMLTextAreaElement | null = $state(null);
 
 // Character count

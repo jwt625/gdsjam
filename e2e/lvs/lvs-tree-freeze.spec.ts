@@ -168,7 +168,6 @@ test("LVS tree: scroll down and back up, click the terminator rows, page stays r
 
 	await openExample(page);
 	await page.getByTestId("side-panel-tab-lvs").click();
-	await page.getByTestId("lvs-open-view").click();
 	await expect(page.getByTestId("lvs-dock")).toBeVisible();
 	await page.waitForFunction(
 		() => !!(window as unknown as { __GDSJAM_LVS__?: unknown }).__GDSJAM_LVS__,

@@ -72,6 +72,7 @@ function handleWindowPointerDown(event: PointerEvent) {
 
 <span
 	class="footer-info"
+	role="group"
 	bind:this={root}
 	onpointerenter={handlePointerEnter}
 	onpointerleave={handlePointerLeave}

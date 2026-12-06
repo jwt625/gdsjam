@@ -345,8 +345,8 @@ function rowTitle(n: TreeNode): string {
 	.row.pin {
 		background: #24384a;
 	}
-	.row.focus {
-		box-shadow: inset 2px 0 0 #4fc3f7;
+	.rows:focus-visible .row.focus {
+		box-shadow: inset 0 0 0 1px #4fc3f7;
 	}
 	.caret {
 		width: 10px;
