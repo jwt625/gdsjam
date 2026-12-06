@@ -1,6 +1,7 @@
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
 import type { ParticipantViewport } from "../../lib/collaboration/types";
+import { GDSDocumentMinimapSource } from "../../lib/overlays2d/MinimapSource";
 import { MinimapRenderer } from "../../lib/renderer/MinimapRenderer";
 import { layerStore } from "../../stores/layerStore";
 import { getPanelZIndex, panelZIndexStore } from "../../stores/panelZIndexStore";
@@ -37,8 +38,6 @@ let resizeStart = $state({ width: 0, height: 0, x: 0, y: 0 });
 // Canvas and renderer
 let canvasElement: HTMLCanvasElement | null = $state(null);
 let minimapRenderer: MinimapRenderer | null = $state(null);
-// Cached colors from initial document load (not reactive to layer store changes)
-let cachedColors: Map<string, number> = new Map();
 
 // Constants
 const MIN_SIZE = 100;
@@ -252,38 +251,35 @@ async function initRenderer() {
 	// Resize to match current panel size
 	newRenderer.resize(panelSize.width, panelSize.height);
 
-	// Assign to reactive state AFTER setup is complete
+	// Assign to reactive state AFTER setup is complete; the effects below then feed it.
 	minimapRenderer = newRenderer;
-
-	// Render if document is available
-	if (document) {
-		await renderMinimap();
-	}
-
-	// Update viewport outline with current bounds
-	if (viewportBounds) {
-		minimapRenderer.updateViewportOutline(viewportBounds);
-	}
-
-	// Update participant viewports if available
-	if (participantViewports.length > 0) {
-		minimapRenderer.updateParticipantViewports(participantViewports);
-	}
 }
 
-// Render minimap
-// Note: Layer visibility and color sync is DISABLED for performance optimization.
-// Minimap always shows all layers visible with colors cached at document load.
-async function renderMinimap() {
-	if (!minimapRenderer || !document) {
-		return;
-	}
+// Thumbnail source: rebuilt only when the document or the layer colors change.
+// The renderer caches the thumbnail bitmap and redraws it only on source, layer-visibility or
+// size changes; viewport and participant updates only recomposite.
+let sourceDocument: GDSDocument | null = null;
+let sourceColorsKey = "";
+$effect(() => {
+	const renderer = minimapRenderer;
+	const doc = document;
+	const colors = $layerStore.colors;
+	if (!renderer) return;
+	const colorsKey = JSON.stringify(colors);
+	if (doc === sourceDocument && colorsKey === sourceColorsKey) return;
+	sourceDocument = doc;
+	sourceColorsKey = colorsKey;
+	const source = doc
+		? new GDSDocumentMinimapSource(doc, { layerColors: new Map(Object.entries(colors)) })
+		: null;
+	renderer.setSource(source, source?.getWorldBounds() ?? null);
+});
 
-	// Pass empty visibility map - all layers default to visible
-	const visibility = new Map<string, boolean>();
-
-	await minimapRenderer.render(document, visibility, cachedColors);
-}
+// Layer visibility (from the layer panel and collaboration sync)
+$effect(() => {
+	const visibility = $layerStore.visibility;
+	minimapRenderer?.setLayerStyle(new Map(Object.entries(visibility)));
+});
 
 // Update viewport outline (this is cheap, runs on every viewport change)
 $effect(() => {
@@ -292,30 +288,6 @@ $effect(() => {
 
 	if (minimapRenderer && bounds) {
 		minimapRenderer.updateViewportOutline(bounds);
-	}
-});
-
-// Track document identity for re-render
-let lastDocumentName: string | null = null;
-
-// Layer visibility sync is DISABLED for minimap (performance optimization)
-// Minimap always shows all layers visible and doesn't re-render on layer changes
-// $effect(() => {
-// 	const version = $layerStore.updateVersion;
-// 	if (version !== lastLayerVersion && minimapRenderer && document) {
-// 		lastLayerVersion = version;
-// 		renderMinimap();
-// 	}
-// });
-
-// Re-render on document change (only when document actually changes)
-$effect(() => {
-	const docName = document?.name ?? null;
-	if (docName !== lastDocumentName && document && minimapRenderer) {
-		lastDocumentName = docName;
-		// Cache colors at document load time (not reactive to subsequent layer changes)
-		cachedColors = layerStore.getColorsMap($layerStore);
-		renderMinimap();
 	}
 });
 
@@ -337,10 +309,6 @@ $effect(() => {
 
 	if (minimapRenderer && !collapsed) {
 		minimapRenderer.resize(width, height);
-		// Re-render after resize to update layout scaling
-		if (document) {
-			renderMinimap();
-		}
 	}
 });
 
@@ -387,11 +355,8 @@ onDestroy(() => {
 		</div>
 
 		<div class="minimap-content" style="width: {panelSize.width}px; height: {panelSize.height}px; display: {isCollapsed ? 'none' : 'block'};">
-			<canvas
-				bind:this={canvasElement}
-				width={panelSize.width}
-				height={panelSize.height}
-			></canvas>
+			<!-- Backing-store size (CSS size x device pixel ratio) is set by MinimapRenderer -->
+			<canvas bind:this={canvasElement} data-testid="minimap-canvas"></canvas>
 		</div>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
@@ -449,6 +414,8 @@ onDestroy(() => {
 
 	.minimap-content canvas {
 		display: block;
+		width: 100%;
+		height: 100%;
 		border-radius: 0;
 	}
 
