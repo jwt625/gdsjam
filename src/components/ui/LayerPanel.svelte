@@ -8,8 +8,13 @@ installLypIntegration();
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
 import {
+	clampDockWidth,
+	DOCK_WIDTH_DEFAULT,
+	DOCK_WIDTH_STEP,
+	DOCK_WIDTH_STEP_LARGE,
 	dockAllowed,
 	isSnapToDock,
+	parseDockWidth,
 	parseLayerPanelState,
 	viewerRightInset,
 } from "../../lib/layers/layerPanelDock";
@@ -25,6 +30,11 @@ import {
 	patternsSupported,
 	type StyleRendererLike,
 } from "../../lib/layers/styleAdapter";
+import {
+	dockedMinimapRect,
+	layerDockColumn,
+	maxHeightAboveReserved,
+} from "../../lib/viewer/minimapDock";
 import { collaborationStore } from "../../stores/collaborationStore";
 import { type FillMode, type LayerStyle, layerStore } from "../../stores/layerStore";
 import { getPanelZIndex, panelZIndexStore } from "../../stores/panelZIndexStore";
@@ -69,6 +79,7 @@ function loadState() {
 		panelPosition = state.position;
 		isCollapsed = state.collapsed;
 		isDocked = state.docked;
+		dockWidthPref = parseDockWidth(localStorage.getItem(STORAGE_KEY));
 	} catch (_e) {
 		/* ignore */
 	}
@@ -78,7 +89,12 @@ function saveState() {
 	try {
 		localStorage.setItem(
 			STORAGE_KEY,
-			JSON.stringify({ position: panelPosition, collapsed: isCollapsed, docked: isDocked }),
+			JSON.stringify({
+				position: panelPosition,
+				collapsed: isCollapsed,
+				docked: isDocked,
+				dockWidth: dockWidthPref,
+			}),
 		);
 	} catch (_e) {
 		/* ignore */
@@ -126,6 +142,68 @@ function constrainPosition() {
 function handleWindowResize() {
 	canDock = dockAllowed(window.innerWidth);
 	constrainPosition();
+	layoutVersion++;
+}
+
+// ---------------------------------------------------------------- docked column width
+
+/** Saved preference (only a drag, a key step or a double-click writes it). */
+let dockWidthPref = $state(DOCK_WIDTH_DEFAULT);
+/** Live width while the splitter is dragged. */
+let dockDragWidth = $state<number | null>(null);
+let dockDragStart: { x: number; width: number } | null = null;
+/** Bumped on window resize: the displayed width is re-clamped, the preference kept. */
+let layoutVersion = $state(0);
+
+function clampDock(px: number): number {
+	const viewerLeft = viewerRect()?.left ?? 0;
+	return clampDockWidth(px, window.innerWidth, window.innerWidth - viewerLeft);
+}
+
+const dockWidth = $derived.by(() => {
+	void layoutVersion;
+	return typeof window === "undefined"
+		? dockWidthPref
+		: clampDock(dockDragWidth ?? dockWidthPref);
+});
+
+function setDockWidth(px: number) {
+	dockWidthPref = clampDock(px);
+	saveState();
+}
+
+function handleSplitterDown(e: PointerEvent) {
+	if (e.button !== 0) return;
+	e.preventDefault();
+	e.stopPropagation();
+	(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+	dockDragStart = { x: e.clientX, width: dockWidth };
+	dockDragWidth = dockWidth;
+}
+function handleSplitterMove(e: PointerEvent) {
+	if (!dockDragStart) return;
+	e.preventDefault();
+	e.stopPropagation();
+	// The splitter is on the column's left edge: moving it left widens the column.
+	dockDragWidth = clampDock(dockDragStart.width - (e.clientX - dockDragStart.x));
+}
+function handleSplitterUp(e: PointerEvent) {
+	if (!dockDragStart) return;
+	e.stopPropagation();
+	const el = e.currentTarget as HTMLElement;
+	if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+	const next = dockDragWidth ?? dockWidth;
+	dockDragStart = null;
+	dockDragWidth = null;
+	setDockWidth(next);
+}
+function handleSplitterKey(e: KeyboardEvent) {
+	const step = e.shiftKey ? DOCK_WIDTH_STEP_LARGE : DOCK_WIDTH_STEP;
+	if (e.key === "ArrowLeft") setDockWidth(dockWidth + step);
+	else if (e.key === "ArrowRight") setDockWidth(dockWidth - step);
+	else return;
+	e.preventDefault();
+	e.stopPropagation();
 }
 
 // ---------------------------------------------------------------- docking
@@ -284,7 +362,24 @@ onMount(() => {
 onDestroy(() => {
 	window.removeEventListener("resize", handleWindowResize);
 	clearTimeout(searchTimer);
+	layerDockColumn.set("none");
 });
+
+// The minimap docks below the expanded docked panel (DevLog-008-15); with the rail or no column
+// it docks in the viewer's corner instead.
+$effect(() => {
+	layerDockColumn.set(visible && statistics && docked ? (isCollapsed ? "rail" : "column") : "none");
+});
+
+/** Floating and expanded: keep the bottom above the minimap docked in the viewer's corner. */
+const floatingMaxHeight = $derived(
+	docked || isCollapsed
+		? null
+		: maxHeightAboveReserved(
+				{ x: panelPosition.x, y: panelPosition.y, width: PANEL_WIDTH },
+				$dockedMinimapRect,
+			),
+);
 
 $effect(() => bindStyleRenderer(renderer));
 
@@ -605,7 +700,7 @@ function testIdKey(key: string): string {
 		class:collapsed={isCollapsed}
 		class:dragging={isDragging}
 		class:docked
-		style={docked ? undefined : `left: ${panelPosition.x}px; top: ${panelPosition.y}px; z-index: ${$zIndex}; width: ${PANEL_WIDTH}px;`}
+		style={docked ? (isCollapsed ? undefined : `width: ${dockWidth}px;`) : `left: ${panelPosition.x}px; top: ${panelPosition.y}px; z-index: ${$zIndex}; width: ${PANEL_WIDTH}px;${floatingMaxHeight === null ? "" : ` max-height: min(80vh, ${floatingMaxHeight}px);`}`}
 		onmousedown={() => panelZIndexStore.bringToFront("layers")}
 		ondragover={handleDockDragOver}
 		ondrop={handleDockDrop}
@@ -673,6 +768,28 @@ function testIdKey(key: string): string {
 				</svg>
 			</div>
 		</div>
+		{/if}
+		{#if docked && !isCollapsed}
+			<!-- A focusable separator is an interactive splitter in ARIA; the checker does not know that. -->
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+			<div
+				class="dock-splitter"
+				class:dragging={dockDragWidth !== null}
+				role="separator"
+				aria-orientation="vertical"
+				aria-label="Resize the layer column"
+				aria-valuenow={dockWidth}
+				tabindex="0"
+				title="Drag to resize (arrow keys step), double-click to reset"
+				data-testid="layer-dock-splitter"
+				onpointerdown={handleSplitterDown}
+				onpointermove={handleSplitterMove}
+				onpointerup={handleSplitterUp}
+				onpointercancel={handleSplitterUp}
+				onmousedown={stopHeaderPointer}
+				ondblclick={() => setDockWidth(DOCK_WIDTH_DEFAULT)}
+				onkeydown={handleSplitterKey}
+			></div>
 		{/if}
 		{#if snapPreview}
 			<div
@@ -891,7 +1008,7 @@ function testIdKey(key: string): string {
 	/* Docked: a full-height column in App's dock slot, right of the viewer */
 	.layer-panel.docked {
 		position: relative;
-		width: 300px;
+		width: 300px; /* inline style carries the resizable width */
 		min-width: 0;
 		flex: 0 1 auto;
 		height: 100%;
@@ -899,6 +1016,12 @@ function testIdKey(key: string): string {
 		box-sizing: border-box;
 		border-left: 1px solid #333;
 		box-shadow: none;
+	}
+	/* With the docked minimap below it (DevLog-008-15) the slot stacks vertically: the panel
+	   takes the rest of the column height and the list scrolls; it never exceeds the column. */
+	:global(.layer-dock-slot:has(> .minimap-panel)) > .layer-panel.docked {
+		min-height: 0;
+		max-width: 100%;
 	}
 	.layer-panel.docked .panel-header { cursor: pointer; }
 
@@ -949,6 +1072,24 @@ function testIdKey(key: string): string {
 	.dock-button:hover { color: #ddd; border-color: #555; }
 	.dock-button[aria-pressed="true"] { color: #4a9eff; }
 	.dock-button:focus-visible { outline: 1px solid #4a9eff; outline-offset: 0; }
+
+	/* Left edge of the docked column, like the LVS pane splitter */
+	.dock-splitter {
+		position: absolute;
+		top: 0;
+		left: -1px;
+		width: 6px;
+		height: 100%;
+		cursor: col-resize;
+		touch-action: none;
+		z-index: 2;
+	}
+	.dock-splitter:hover,
+	.dock-splitter:focus-visible,
+	.dock-splitter.dragging {
+		background: #4fc3f7;
+		outline: none;
+	}
 
 	.dock-preview {
 		position: fixed;
