@@ -138,8 +138,8 @@ test("dock, reload, L while docked, undock to the floating position, snap by dra
 		// first visit only (the reload below keeps what the test saved)
 		if (!sessionStorage.getItem("dock-test-started")) {
 			sessionStorage.setItem("dock-test-started", "1");
-			localStorage.removeItem("layer-panel-state");
-			localStorage.removeItem("minimap-state");
+			localStorage.setItem("layer-panel-state", '{"docked":false}');
+			localStorage.setItem("minimap-state", '{"docked":false}');
 		}
 	});
 	await loadSmall(page);
@@ -331,7 +331,8 @@ test("Infinera: picking after docking, LVS split view next to the docked column"
 		});
 	});
 	await page.addInitScript(() => {
-		localStorage.removeItem("layer-panel-state");
+		localStorage.setItem("layer-panel-state", '{"docked":false}');
+		localStorage.setItem("minimap-state", '{"docked":false}');
 		localStorage.removeItem("gdsjam_lvs_dock_width");
 		localStorage.setItem(
 			"gdsjam_side_panel",
@@ -409,7 +410,7 @@ test("Infinera: picking after docking, LVS split view next to the docked column"
 				innerWidth: window.innerWidth,
 			};
 		});
-	const checkSplit = async () => {
+	const checkSplit = async (minCanvas = 239) => {
 		await expect
 			.poll(async () => {
 				const s = await splitSizes();
@@ -419,7 +420,7 @@ test("Infinera: picking after docking, LVS split view next to the docked column"
 		const s = await splitSizes();
 		if (!s) throw new Error("no split");
 		expect(Math.abs(s.panelRight - s.innerWidth)).toBeLessThanOrEqual(1);
-		expect(s.canvasWidth).toBeGreaterThanOrEqual(239);
+		expect(s.canvasWidth).toBeGreaterThanOrEqual(minCanvas);
 		return s;
 	};
 	const split = await checkSplit();
@@ -427,15 +428,18 @@ test("Infinera: picking after docking, LVS split view next to the docked column"
 	await renderIdle(page);
 	await shot(page, testInfo, "dock-06-infinera-docked-lvs");
 
-	// Splitter all the way right: the viewer keeps 240 px, the column gives way.
+	// Splitter all the way right: no room for the 220 px column, so it folds to its 33 px rail
+	// (the LVS pane leaves 240 px for viewer plus rail, so the viewer keeps 207 px).
 	const sp = await page.getByTestId("lvs-splitter").boundingBox();
 	if (!sp) throw new Error("no splitter");
 	await page.mouse.move(sp.x + 2, sp.y + sp.height / 2);
 	await page.mouse.down();
 	await page.mouse.move(split.innerWidth - 10, sp.y + sp.height / 2, { steps: 8 });
 	await page.mouse.up();
-	await checkSplit();
-	// And back to the middle: the column is full width again.
+	const folded = await checkSplit(206);
+	expect(folded.panelWidth).toBeCloseTo(33, 0);
+	await expect(page.getByTestId("layer-dock-expand")).toBeVisible();
+	// And back to the middle: the automatic fold is undone, the column is full width again.
 	const sp2 = await page.getByTestId("lvs-splitter").boundingBox();
 	if (!sp2) throw new Error("no splitter");
 	await page.mouse.move(sp2.x + 2, sp2.y + sp2.height / 2);

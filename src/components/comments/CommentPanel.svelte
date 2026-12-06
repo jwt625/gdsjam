@@ -4,6 +4,16 @@ import type { Comment } from "../../lib/collaboration/types";
 import { formatTimestamp } from "../../lib/comments/utils";
 import { followViewerRightInset } from "../../lib/layers/layerPanelDock";
 import { generateUUID } from "../../lib/utils/uuid";
+import { minimapRect } from "../../lib/viewer/minimapDock";
+import {
+	capPanelHeight,
+	defaultPanelX,
+	floatingBottomLimit,
+	floatingTop,
+	occupiedRects,
+	viewerArea,
+	viewerAreaNow,
+} from "../../lib/viewer/panelLayout";
 import { collaborationStore } from "../../stores/collaborationStore";
 import { commentStore } from "../../stores/commentStore";
 import { getPanelZIndex, panelZIndexStore } from "../../stores/panelZIndexStore";
@@ -186,14 +196,48 @@ function saveState() {
 	}
 }
 
+const PANEL_WIDTH = 320;
+let panelElement: HTMLDivElement | null = $state(null);
+
+/**
+ * No saved position: placed when first shown, below the FPS readout in the rightmost free slot
+ * along the viewer top (DevLog-008-18). The panel is positioned in the viewer container, so the
+ * window-space slot is converted. Not saved until the user drags it.
+ */
 function initDefaultPosition() {
-	if (panelPosition.x === -1 || panelPosition.y === -1) {
-		panelPosition = { x: window.innerWidth - 340, y: 100 };
-	}
+	if (panelPosition.x !== -1 && panelPosition.y !== -1) return;
+	const area = viewerAreaNow();
+	if (!area) return;
+	const y = floatingTop(area.rect);
+	const x = defaultPanelX(PANEL_WIDTH, y, area.rect, occupiedRects(panelElement));
+	const container = document.querySelector(".viewer-container")?.getBoundingClientRect();
+	panelPosition = {
+		x: Math.round(x - (container?.left ?? 0)),
+		y: Math.round(y - (container?.top ?? 0)),
+	};
 }
+
+$effect(() => {
+	if (visible) initDefaultPosition();
+});
+
+/** Expanded: bottom above the readout row, the menu button and the minimap below it. */
+const maxHeight = $derived.by(() => {
+	if (isCollapsed || !$viewerArea || panelPosition.x === -1) return null;
+	void $viewerArea;
+	const container = document.querySelector(".viewer-container")?.getBoundingClientRect();
+	const left = container?.left ?? 0;
+	const top = container?.top ?? 0;
+	return capPanelHeight(
+		{ x: panelPosition.x + left, y: panelPosition.y + top, width: PANEL_WIDTH },
+		floatingBottomLimit($viewerArea.rect, $viewerArea.windowHeight),
+		[$minimapRect],
+	);
+});
 
 // Constrain panel position to be within viewport bounds
 function constrainPosition() {
+	if (panelPosition.x === -1 || panelPosition.y === -1) return;
 	const viewportWidth = window.innerWidth;
 	const viewportHeight = window.innerHeight;
 	const panelWidth = 320;
@@ -456,14 +500,14 @@ function viewerLeft(): number {
 
 onMount(() => {
 	loadState();
-	initDefaultPosition();
 	window.addEventListener("resize", handleWindowResize);
 	stopFollowDock = followViewerRightInset(
-		() => ({ x: panelPosition.x + viewerLeft(), width: 320 }),
+		() => (panelPosition.x === -1 ? null : { x: panelPosition.x + viewerLeft(), width: 320 }),
 		(x) => {
 			panelPosition = { ...panelPosition, x: x - viewerLeft() };
 			saveState();
 		},
+		{ glueOnlyAfterShift: true },
 	);
 });
 
@@ -479,7 +523,8 @@ onDestroy(() => {
 		class="comment-panel"
 		class:collapsed={isCollapsed}
 		class:dragging={isDragging}
-		style="left: {panelPosition.x}px; top: {panelPosition.y}px; z-index: {$zIndex};"
+		bind:this={panelElement}
+		style="left: {panelPosition.x}px; top: {panelPosition.y}px; z-index: {$zIndex};{maxHeight === null ? '' : ` max-height: min(600px, ${maxHeight}px);`}"
 		onmousedown={() => panelZIndexStore.bringToFront("comments")}
 	>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -645,6 +690,9 @@ onDestroy(() => {
 <style>
 .comment-panel {
 	position: absolute;
+	/* Column so a capped height scrolls the content instead of cutting it (DevLog-008-18) */
+	display: flex;
+	flex-direction: column;
 	width: 320px;
 	max-height: 600px;
 	background: rgba(0, 0, 0, 0.9);
@@ -697,6 +745,8 @@ onDestroy(() => {
 	gap: 12px;
 	padding: 12px;
 	max-height: 540px;
+	min-height: 0;
+	flex: 0 1 auto;
 	overflow-y: auto;
 	-webkit-overflow-scrolling: touch;
 	overscroll-behavior: contain;

@@ -86,8 +86,11 @@ export function followRightEdge(
 export function followViewerRightInset(
 	getBox: () => { x: number; width: number } | null,
 	setX: (x: number) => void,
+	options: { glueOnlyAfterShift?: boolean } = {},
 ): () => void {
 	let previous = 0;
+	/** The rule moved the panel left (it overlapped the column); only then does it move back. */
+	let shifted = false;
 	return viewerRightInset.subscribe((inset) => {
 		const old = previous;
 		previous = inset;
@@ -95,7 +98,10 @@ export function followViewerRightInset(
 		const box = getBox();
 		if (!box) return;
 		const w = window.innerWidth;
+		if (inset < old && options.glueOnlyAfterShift && !shifted) return;
 		const x = followRightEdge(box.x, box.width, w - old, w - inset);
+		if (inset > old) shifted = x !== box.x || shifted;
+		else shifted = false;
 		if (x !== box.x) setX(x);
 	});
 }
@@ -135,4 +141,27 @@ export function clampDockWidth(px: number, windowWidth: number, available: numbe
 	let max = windowWidth * DOCK_WIDTH_MAX_FRACTION;
 	if (available > 0) max = Math.min(max, available - DOCK_VIEWER_MIN);
 	return Math.round(Math.min(Math.max(px, DOCK_WIDTH_MIN), Math.max(DOCK_WIDTH_MIN, max)));
+}
+
+/**
+ * Width the docked column could have next to the viewer area starting at `viewerLeft`: the window
+ * right edge minus the viewer's left edge, less the viewer's DOCK_VIEWER_MIN (DevLog-008-18).
+ */
+export function dockColumnSpace(windowWidth: number, viewerLeft: number): number {
+	return windowWidth - viewerLeft - DOCK_VIEWER_MIN;
+}
+
+/**
+ * Collapsed state of the docked column given the space next to the viewer: below DOCK_WIDTH_MIN
+ * an expanded column folds to its rail (automatically); when space returns, only an automatic
+ * fold is undone. A user's own collapse is never changed.
+ */
+export function autoCollapse(
+	state: { collapsed: boolean; auto: boolean },
+	space: number,
+): { collapsed: boolean; auto: boolean } {
+	if (!state.collapsed && space < DOCK_WIDTH_MIN) return { collapsed: true, auto: true };
+	if (state.collapsed && state.auto && space >= DOCK_WIDTH_MIN)
+		return { collapsed: false, auto: false };
+	return state;
 }

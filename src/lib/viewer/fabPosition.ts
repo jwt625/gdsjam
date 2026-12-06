@@ -19,6 +19,12 @@ export const FAB_MARGIN_PX = 8;
 export const FAB_DEFAULT_INSET_PX = 20;
 /** A press that moves less than this (Euclidean, px) is a click, not a drag. */
 export const FAB_DRAG_THRESHOLD_PX = 5;
+/**
+ * Weight of a vertical move against a horizontal one when the button is pushed out of a rect to
+ * avoid (DevLog-008-18): the button stays in its row, so the default spot moves left of the
+ * corner-docked minimap rather than up the right edge.
+ */
+export const FAB_VERTICAL_MOVE_COST = 2;
 /** Gap between the button and its menu (the menu sits 70 px from the button's far edge). */
 export const FAB_MENU_GAP_PX = 14;
 
@@ -129,14 +135,16 @@ function grow(rect: Rect, by: number): Rect {
 /**
  * Clamp the button rect into `bounds`, then keep it clear of every rect in `avoid` (each grown
  * by `margin`): if it overlaps one, take the smallest move (one axis, or one horizontal plus
- * one vertical edge for corners) that stays inside `bounds` and clear of all of them. When no
- * such move exists the bounded rect is returned unchanged (overlap accepted over hiding it).
+ * one vertical edge for corners) that stays inside `bounds` and clear of all of them; vertical
+ * distance counts `verticalCost` times. When no such move exists the bounded rect is returned
+ * unchanged (overlap accepted over hiding it).
  */
 export function clampFabRect(
 	rect: Rect,
 	bounds: Rect,
 	avoid: readonly Rect[] = [],
 	margin = FAB_MARGIN_PX,
+	verticalCost = 1,
 ): Rect {
 	const r = clampRectInto(rect, bounds);
 	if (avoid.length === 0) return r;
@@ -160,7 +168,7 @@ export function clampFabRect(
 		for (const y of ys) {
 			const c = { left: x, top: y, right: x + w, bottom: y + h };
 			if (!inside(c, bounds) || !clear(c)) continue;
-			const cost = Math.hypot(x - r.left, y - r.top);
+			const cost = Math.hypot(x - r.left, (y - r.top) * verticalCost);
 			if (cost < bestCost) {
 				best = c;
 				bestCost = cost;
@@ -182,7 +190,7 @@ export function resolveFabRect(
 	const def = offsetToRect(defaultFabOffset(viewer, windowHeight), viewer, size);
 	const bounds = fabBounds(viewer, def, margin);
 	const wanted = offset ? offsetToRect(offset, viewer, size) : def;
-	return clampFabRect(wanted, bounds, avoid, margin);
+	return clampFabRect(wanted, bounds, avoid, margin, FAB_VERTICAL_MOVE_COST);
 }
 
 export function exceedsDragThreshold(

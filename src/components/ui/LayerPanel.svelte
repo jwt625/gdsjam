@@ -8,11 +8,13 @@ installLypIntegration();
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
 import {
+	autoCollapse,
 	clampDockWidth,
 	DOCK_WIDTH_DEFAULT,
 	DOCK_WIDTH_STEP,
 	DOCK_WIDTH_STEP_LARGE,
 	dockAllowed,
+	dockColumnSpace,
 	isSnapToDock,
 	parseDockWidth,
 	parseLayerPanelState,
@@ -30,11 +32,14 @@ import {
 	patternsSupported,
 	type StyleRendererLike,
 } from "../../lib/layers/styleAdapter";
+import { layerDockColumn, minimapRect } from "../../lib/viewer/minimapDock";
 import {
-	dockedMinimapRect,
-	layerDockColumn,
-	maxHeightAboveReserved,
-} from "../../lib/viewer/minimapDock";
+	capPanelHeight,
+	floatingBottomLimit,
+	floatingTop,
+	viewerArea,
+	viewerAreaNow,
+} from "../../lib/viewer/panelLayout";
 import { collaborationStore } from "../../stores/collaborationStore";
 import { type FillMode, type LayerStyle, layerStore } from "../../stores/layerStore";
 import { getPanelZIndex, panelZIndexStore } from "../../stores/panelZIndexStore";
@@ -57,6 +62,8 @@ const LAYERS_ICON = "M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5";
 
 // Panel state
 let isCollapsed = $state(false);
+/** The docked column was folded to its rail for lack of room, not by the user (DevLog-008-18). */
+let autoCollapsed = $state(false);
 /** Floating position; kept while docked so undocking returns there. */
 let panelPosition = $state({ x: -1, y: -1 });
 /** Saved preference; the panel is shown docked only where docking is offered (wide windows). */
@@ -75,10 +82,12 @@ const DRAG_THRESHOLD_PX = 5;
 
 function loadState() {
 	try {
-		const state = parseLayerPanelState(localStorage.getItem(STORAGE_KEY));
+		const raw = localStorage.getItem(STORAGE_KEY);
+		const state = parseLayerPanelState(raw);
 		panelPosition = state.position;
 		isCollapsed = state.collapsed;
-		isDocked = state.docked;
+		// No saved state: docked at the right edge (shown docked only where docking is offered).
+		isDocked = raw === null ? true : state.docked;
 		dockWidthPref = parseDockWidth(localStorage.getItem(STORAGE_KEY));
 	} catch (_e) {
 		/* ignore */
@@ -91,7 +100,8 @@ function saveState() {
 			STORAGE_KEY,
 			JSON.stringify({
 				position: panelPosition,
-				collapsed: isCollapsed,
+				// An automatic fold (no room beside the viewer) is not the user's choice: not saved.
+				collapsed: isCollapsed && !autoCollapsed,
 				docked: isDocked,
 				dockWidth: dockWidthPref,
 			}),
@@ -103,7 +113,12 @@ function saveState() {
 
 function initDefaultPosition() {
 	if (panelPosition.x === -1 || panelPosition.y === -1) {
-		panelPosition = { x: window.innerWidth - (PANEL_WIDTH + 10), y: 150 };
+		// Top right, below the FPS and memory readout (DevLog-008-18).
+		const viewer = viewerAreaNow()?.rect;
+		panelPosition = {
+			x: window.innerWidth - (PANEL_WIDTH + 10),
+			y: viewer ? Math.round(floatingTop(viewer)) : 150,
+		};
 	}
 }
 
@@ -162,6 +177,8 @@ function clampDock(px: number): number {
 
 const dockWidth = $derived.by(() => {
 	void layoutVersion;
+	// Re-clamped when the panes beside it change (LVS pane opens, closes or resizes).
+	void $viewerArea;
 	return typeof window === "undefined"
 		? dockWidthPref
 		: clampDock(dockDragWidth ?? dockWidthPref);
@@ -216,6 +233,11 @@ function setDocked(next: boolean) {
 	if (next && !canDock) return;
 	isDocked = next;
 	snapPreview = null;
+	if (!next && autoCollapsed) {
+		// The fold was for the column only: the floating panel opens expanded.
+		isCollapsed = false;
+		autoCollapsed = false;
+	}
 	if (!next) constrainPosition();
 	saveState();
 }
@@ -307,6 +329,7 @@ function handlePointerEnd(clientX: number, clientY: number) {
 	const dy = Math.abs(clientY - mouseDownPos.y);
 	if (elapsed < CLICK_THRESHOLD_MS && dx < DRAG_THRESHOLD_PX && dy < DRAG_THRESHOLD_PX) {
 		isCollapsed = !isCollapsed;
+		autoCollapsed = false;
 	} else if (isDragging && !docked && snapTarget(clientX, clientY)) {
 		// docked by the drag: the floating position stays where the drag started
 		panelPosition = dragOrigin;
@@ -371,15 +394,34 @@ $effect(() => {
 	layerDockColumn.set(visible && statistics && docked ? (isCollapsed ? "rail" : "column") : "none");
 });
 
-/** Floating and expanded: keep the bottom above the minimap docked in the viewer's corner. */
+/**
+ * Floating and expanded: keep the bottom above the coordinate readout row, the menu button and the
+ * minimap (floating or docked in the viewer's corner) when it shares columns (DevLog-008-18).
+ */
 const floatingMaxHeight = $derived(
-	docked || isCollapsed
+	docked || isCollapsed || !$viewerArea
 		? null
-		: maxHeightAboveReserved(
+		: capPanelHeight(
 				{ x: panelPosition.x, y: panelPosition.y, width: PANEL_WIDTH },
-				$dockedMinimapRect,
+				floatingBottomLimit($viewerArea.rect, $viewerArea.windowHeight),
+				[$minimapRect],
 			),
 );
+
+/**
+ * Docked and expanded: when the panes left of the viewer (LVS pane, side panel) or a narrow window
+ * leave the column less than its minimum width beside the viewer's 240 px, fold it to the rail;
+ * expand it again when the space returns, but only if the fold was automatic (DevLog-008-18).
+ */
+$effect(() => {
+	const area = $viewerArea;
+	if (!area || !docked || !visible || !statistics) return;
+	const space = dockColumnSpace(area.windowWidth, area.rect.left);
+	const next = autoCollapse({ collapsed: isCollapsed, auto: autoCollapsed }, space);
+	if (next.collapsed === isCollapsed && next.auto === autoCollapsed) return;
+	isCollapsed = next.collapsed;
+	autoCollapsed = next.auto;
+});
 
 $effect(() => bindStyleRenderer(renderer));
 
@@ -719,6 +761,7 @@ function testIdKey(key: string): string {
 					aria-expanded="false"
 					onclick={() => {
 						isCollapsed = false;
+						autoCollapsed = false;
 						saveState();
 					}}
 					data-testid="layer-dock-expand"
@@ -1043,7 +1086,6 @@ function testIdKey(key: string): string {
 		padding: 0;
 		background: none;
 		border: none;
-		border-right: 2px solid transparent;
 		border-radius: 0;
 		color: #777;
 		cursor: pointer;
@@ -1072,6 +1114,16 @@ function testIdKey(key: string): string {
 	.dock-button:hover { color: #ddd; border-color: #555; }
 	.dock-button[aria-pressed="true"] { color: #4a9eff; }
 	.dock-button:focus-visible { outline: 1px solid #4a9eff; outline-offset: 0; }
+
+	/* The rail stays visible beside the LVS pane at its widest (DevLog-008-18): the LVS pane leaves
+	   240 px for the viewer area, which the viewer then shares with the 33 px rail. The slot and
+	   the viewer rule are App's; these apply only while the slot holds the rail. */
+	:global(.layer-dock-slot:has(> .layer-panel.docked.collapsed)) {
+		min-width: 33px;
+	}
+	:global(.app-body:has(> .layer-dock-slot > .layer-panel.docked.collapsed) > .viewer-wrapper) {
+		min-width: 207px;
+	}
 
 	/* Left edge of the docked column, like the LVS pane splitter */
 	.dock-splitter {

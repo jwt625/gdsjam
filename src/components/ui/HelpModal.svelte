@@ -102,6 +102,7 @@ $effect(() => {
 						<li>Mouse wheel to zoom, middle-click or Space+Drag to pan</li>
 						<li>Click a shape to select its instance; the Hierarchy tab shows where it sits</li>
 						<li>The chevron button at the right end of the header folds it to a slim bar; the same button on the bar expands it again</li>
+						<li>Drag the menu button (bottom right) to move it; Reset Position in its menu puts it back</li>
 					</ul>
 				</section>
 
@@ -155,7 +156,9 @@ $effect(() => {
 							<li><strong>Layer properties (KLayout .lyp):</strong> "Load layer properties..." in the layer panel, open one from the Files tab, drop it on the viewer, or use <code>?lyp=</code>; applies display names, colors, fill patterns, groups and hidden layers</li>
 							<li>Examples that come with a layer properties file load it automatically</li>
 							<li>Reset returns to automatic colors and patterns, no names, all layers shown and solid fill</li>
-							<li>Dock the layer panel to the right edge with its dock button; undock to float it again.</li>
+							<li>The layer panel and minimap start docked at the right edge on wide windows; their dock buttons float or dock them</li>
+							<li>Drag the docked column's left edge to resize it (arrow keys too; double-click resets); it folds to a rail when there is no room</li>
+							<li>Drag the floating minimap to the bottom-right corner to dock it; it sits there or at the bottom of the layer column</li>
 							<li>In a session, the host can broadcast layer visibility ("Broadcast layers") and viewers can follow it ("Follow host")</li>
 						</ul>
 					{/if}

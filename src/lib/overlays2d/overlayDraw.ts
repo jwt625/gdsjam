@@ -156,14 +156,38 @@ export function drawUnderlay(
 	return spacing;
 }
 
-export function drawScaleBar(ctx: OverlayContext, heightPx: number, spec: ScaleBarSpec): void {
-	const x = 20;
-	const y = heightPx - 40;
+/** Box of drawn overlay text or marks in canvas CSS px (for tests and diagnostics). */
+export interface DrawnRect {
+	left: number;
+	top: number;
+	right: number;
+	bottom: number;
+}
+
+/** Bottom-left overlay column: scale bar and, above it, the coordinate readout. */
+const BOTTOM_LEFT_X = 20;
+/** Scale bar line top above the canvas bottom (its end ticks start 4 px higher). */
+const SCALE_BAR_OFFSET = 40;
+/** Coordinate readout box top above the canvas bottom: 8 px above the scale bar's end ticks. */
+const COORDINATES_OFFSET = 64;
+
+export function drawScaleBar(ctx: OverlayContext, heightPx: number, spec: ScaleBarSpec): DrawnRect {
+	const x = BOTTOM_LEFT_X;
+	const y = heightPx - SCALE_BAR_OFFSET;
 	ctx.fillStyle = SCALE_BAR_FILL;
 	ctx.fillRect(x, y, spec.widthPx, 4);
 	ctx.fillRect(x, y - 4, 2, 12);
 	ctx.fillRect(x + spec.widthPx - 2, y - 4, 2, 12);
-	drawTextBox(ctx, spec.label, x, y + 8, { font: "12px monospace", fill: cssColor(0xffffff) });
+	const label = drawTextBox(ctx, spec.label, x, y + 8, {
+		font: "12px monospace",
+		fill: cssColor(0xffffff),
+	});
+	return {
+		left: x,
+		top: y - 4,
+		right: x + Math.max(spec.widthPx, label.width),
+		bottom: y + 8 + label.height,
+	};
 }
 
 export function drawFpsAndMemory(
@@ -171,22 +195,35 @@ export function drawFpsAndMemory(
 	widthPx: number,
 	fpsText: string,
 	memoryText: string | null,
-): void {
+): DrawnRect {
 	const style = { font: "14px monospace", fill: FPS_COLOR };
-	drawTextBox(ctx, fpsText, widthPx - 10, 10, style, 1, 0);
-	if (memoryText !== null) drawTextBox(ctx, memoryText, widthPx - 10, 28, style, 1, 0);
+	const fps = drawTextBox(ctx, fpsText, widthPx - 10, 10, style, 1, 0);
+	const mem =
+		memoryText !== null ? drawTextBox(ctx, memoryText, widthPx - 10, 28, style, 1, 0) : null;
+	return {
+		left: widthPx - 10 - Math.max(fps.width, mem?.width ?? 0),
+		top: 10,
+		right: widthPx - 10,
+		bottom: mem ? 28 + mem.height : 10 + fps.height,
+	};
 }
 
+/**
+ * Cursor readout at the bottom left, above the scale bar (DevLog-008-18): the bottom-right corner
+ * belongs to the minimap and the menu button, which used to cover it there.
+ */
 export function drawCoordinates(
 	ctx: OverlayContext,
-	widthPx: number,
+	_widthPx: number,
 	heightPx: number,
 	text: string,
-): void {
-	drawTextBox(ctx, text, widthPx - 200, heightPx - 30, {
+): DrawnRect {
+	const top = heightPx - COORDINATES_OFFSET;
+	const box = drawTextBox(ctx, text, BOTTOM_LEFT_X, top, {
 		font: "12px monospace",
 		fill: COORDINATES_COLOR,
 	});
+	return { left: BOTTOM_LEFT_X, top, right: BOTTOM_LEFT_X + box.width, bottom: top + box.height };
 }
 
 export interface MeasurementOverlayState {

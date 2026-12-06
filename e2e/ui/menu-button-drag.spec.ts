@@ -170,8 +170,8 @@ test.beforeEach(async ({ page }) => {
 		if (!sessionStorage.getItem("menu-button-test-started")) {
 			sessionStorage.setItem("menu-button-test-started", "1");
 			localStorage.removeItem(k);
-			localStorage.removeItem("layer-panel-state");
-			localStorage.removeItem("minimap-state");
+			localStorage.setItem("layer-panel-state", '{"docked":false}');
+			localStorage.setItem("minimap-state", '{"docked":false}');
 		}
 	}, KEY);
 });
