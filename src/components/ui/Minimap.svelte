@@ -283,16 +283,21 @@ function publishReservedRect() {
 	setMinimapRect(rect);
 }
 
-// Re-publish on placement and visibility changes (both read in publishReservedRect); the
-// observer covers size changes of the panel (collapse) and of the viewer container it sits in
-// (side panel, LVS split, layer column).
+// Re-publish on placement and visibility changes (both read in publishReservedRect) and on
+// floating moves and resizes, which change the rect without a size change of the observed boxes.
 $effect(() => {
-	const panel = panelElement;
-	// Floating moves and resizes change the rect without a size change of the observed boxes.
+	void panelElement;
 	void panelPosition;
 	void panelSize;
 	void isCollapsed;
 	publishReservedRect();
+});
+
+// The observer covers size changes of the panel (collapse) and of the viewer container it sits in
+// (side panel, LVS split, layer column). Own effect, so a drag move does not rebuild it
+// (DevLog-008-21).
+$effect(() => {
+	const panel = panelElement;
 	if (!panel || placement === "column" || typeof ResizeObserver === "undefined") return;
 	const observer = new ResizeObserver(() => publishReservedRect());
 	observer.observe(panel);

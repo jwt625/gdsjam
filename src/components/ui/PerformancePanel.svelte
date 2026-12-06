@@ -1,5 +1,5 @@
 <script lang="ts">
-import { onDestroy, onMount } from "svelte";
+import { onDestroy, onMount, untrack } from "svelte";
 import type {
 	RenderDiagnosticNote,
 	RenderDiagnostics,
@@ -97,20 +97,33 @@ function keepAnchor() {
 	if (x !== panelPosition.x) panelPosition = { ...panelPosition, x };
 }
 
+// Placement on show and hide. Position reads are untracked: a drag does not re-run this
+// (DevLog-008-21).
 $effect(() => {
-	if (!visible) {
-		// Hidden at its unsaved default spot: forget it, so the next show finds a slot in the layout
-		// of that moment (the viewer may have moved, e.g. beside the LVS pane; DevLog-008-20).
-		if (anchorRight !== null) {
-			anchorRight = null;
-			panelPosition = { x: -1, y: -1 };
+	const shown = visible;
+	void panelElement;
+	untrack(() => {
+		if (!shown) {
+			// Hidden at its unsaved default spot: forget it, so the next show finds a slot in the
+			// layout of that moment (the viewer may have moved, e.g. beside the LVS pane;
+			// DevLog-008-20).
+			if (anchorRight !== null) {
+				anchorRight = null;
+				panelPosition = { x: -1, y: -1 };
+			}
+			return;
 		}
-		return;
-	}
-	initDefaultPosition();
+		initDefaultPosition();
+	});
+});
+
+// Width changes keep the default spot's right edge. Own effect, so the observer lives as long as
+// the panel element, not one drag move.
+$effect(() => {
+	if (!visible) return;
 	const el = panelElement;
 	if (!el || typeof ResizeObserver === "undefined") return;
-	keepAnchor();
+	untrack(keepAnchor);
 	const observer = new ResizeObserver(keepAnchor);
 	observer.observe(el);
 	return () => observer.disconnect();

@@ -17,6 +17,30 @@ describe("layout source in the URL", () => {
 		expect(p.has("url") || p.has("lvs") || p.has("lyp")).toBe(false);
 		expect(p.get("lvssel")).toBe("hier:a");
 	});
+	it("keeps lvs and lyp that were applied to the example (the link reproduces the view)", () => {
+		const search = "?example=infinera-pic&lvs=%2Fm%2Fother.lvs.json&lyp=%2Fl%2Fother.lyp";
+		// both applied: nothing to change
+		expect(
+			searchForLayoutSource(search, { kind: "example", id: "infinera-pic", lvs: true, lyp: true }),
+		).toBeNull();
+		// only the manifest applied: lyp dropped, lvs kept, LVS view state kept
+		const p = new URLSearchParams(
+			searchForLayoutSource(`${search}&lvssel=hier%3Aa&url=u`, {
+				kind: "example",
+				id: "infinera-pic",
+				lvs: true,
+			}) ?? "",
+		);
+		expect(p.get("lvs")).toBe("/m/other.lvs.json");
+		expect(p.has("lyp") || p.has("url")).toBe(false);
+		expect(p.get("lvssel")).toBe("hier:a");
+		// a later example (not applied): both dropped
+		const later = new URLSearchParams(
+			searchForLayoutSource(search, { kind: "example", id: "other", lvs: false, lyp: false }) ?? "",
+		);
+		expect(later.get("example")).toBe("other");
+		expect(later.has("lvs") || later.has("lyp")).toBe(false);
+	});
 	it("returns null when the URL already names the source", () => {
 		expect(
 			searchForLayoutSource("?example=a&lvsmode=category", { kind: "example", id: "a" }),

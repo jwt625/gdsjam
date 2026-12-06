@@ -79,6 +79,22 @@ describe("side panel state", () => {
 		expect(sidePanel.snapshot()).toMatchObject({ collapsed: false, activeTabId: "files" });
 	});
 
+	it("toggle compares against the shown tab when the saved tab is not registered", () => {
+		clearTabs();
+		registerSidePanelTab(tab("files", 10));
+		registerSidePanelTab(tab("examples", 20));
+		// saved "lvs" while no LVS tab exists: the panel shows Files
+		sidePanel.open("lvs");
+		expect(get(activeSidePanelTab)?.id).toBe("files");
+		sidePanel.toggle("files");
+		expect(sidePanel.snapshot().collapsed).toBe(true);
+		sidePanel.toggle("files");
+		expect(sidePanel.snapshot()).toMatchObject({ collapsed: false, activeTabId: "files" });
+		sidePanel.open("lvs");
+		sidePanel.toggle("examples");
+		expect(sidePanel.snapshot()).toMatchObject({ collapsed: false, activeTabId: "examples" });
+	});
+
 	it("persists collapsed, tab and clamped width in localStorage", () => {
 		sidePanel.open("files");
 		sidePanel.setWidth(320.4);

@@ -189,6 +189,12 @@ function setDockWidth(px: number) {
 	saveState();
 }
 
+/** Double-click: back to the default preference, unclamped (the shown width stays clamped). */
+function resetDockWidth() {
+	dockWidthPref = DOCK_WIDTH_DEFAULT;
+	saveState();
+}
+
 function handleSplitterDown(e: PointerEvent) {
 	if (e.button !== 0) return;
 	e.preventDefault();
@@ -830,7 +836,7 @@ function testIdKey(key: string): string {
 				onpointerup={handleSplitterUp}
 				onpointercancel={handleSplitterUp}
 				onmousedown={stopHeaderPointer}
-				ondblclick={() => setDockWidth(DOCK_WIDTH_DEFAULT)}
+				ondblclick={resetDockWidth}
 				onkeydown={handleSplitterKey}
 			></div>
 		{/if}

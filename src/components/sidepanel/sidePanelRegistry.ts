@@ -123,6 +123,14 @@ function saveState(state: SidePanelState): void {
 	}
 }
 
+/**
+ * Id of the tab shown for a requested id: the requested one if registered, else the first
+ * registered (as `activeSidePanelTab`); the requested id while no tab is registered.
+ */
+function shownTabId(tabs: SidePanelTab[], requested: string): string {
+	return (tabs.find((t) => t.id === requested) ?? tabs[0])?.id ?? requested;
+}
+
 function createSidePanelStore() {
 	const state = writable<SidePanelState>(loadState());
 	const apply = (fn: (s: SidePanelState) => SidePanelState) => {
@@ -142,10 +150,13 @@ function createSidePanelStore() {
 		collapse(): void {
 			apply((s) => ({ ...s, collapsed: true }));
 		},
-		/** Rail-button behavior: clicking the visible tab collapses, any other tab opens it. */
+		/**
+		 * Rail-button behavior: clicking the visible tab collapses, any other tab opens it. The
+		 * visible tab is the shown one (the requested tab may not be registered, e.g. "lvs").
+		 */
 		toggle(tabId: string): void {
 			apply((s) =>
-				!s.collapsed && s.activeTabId === tabId
+				!s.collapsed && shownTabId(get(tabsStore), s.activeTabId) === tabId
 					? { ...s, collapsed: true }
 					: { ...s, collapsed: false, activeTabId: tabId },
 			);
