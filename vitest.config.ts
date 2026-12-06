@@ -3,6 +3,9 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
 	plugins: [svelte()],
+	// Browser builds (jsdom environment): Svelte's `mount` exists only in its browser entry, used
+	// by the component tests (tests/lvs/treeVirtualScroll.test.ts).
+	resolve: { conditions: ["browser"] },
 	test: {
 		globals: true,
 		environment: "jsdom",
