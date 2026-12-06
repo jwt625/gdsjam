@@ -201,8 +201,11 @@ describe("renderer and registry adapter", () => {
 				frameColor: "#ff0000",
 				transparent: false,
 				pattern: "I4",
+				// KLayout stipple offset: node 1 (after the "Group A" node)
+				stippleOffset: 1,
 			});
 			expect(last?.[hidden]?.pattern).toBeUndefined();
+			expect(last?.[hidden]?.stippleOffset).toBe(2);
 			expect(Object.values(last ?? {}).every((s) => !("visible" in s))).toBe(true);
 
 			// the renderer's own toggle (O key) comes back to the store
@@ -267,6 +270,7 @@ describe("renderer and registry adapter", () => {
 			frameColor: "#000020",
 			transparent: true,
 			frameWidthPx: 3,
+			stippleOffset: 0,
 		});
 	});
 });

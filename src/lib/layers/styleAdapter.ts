@@ -29,11 +29,15 @@ export interface RendererLayerStyle {
 	pattern?: string;
 	transparent?: boolean;
 	frameWidthPx?: number;
+	/** Pattern rows shift down by this many pixels (KLayout stipple offset). */
+	stippleOffset?: number;
 }
 
 /** Renderer surface used here; every method is optional. */
 export interface StyleRendererLike {
 	setLayerStyles?: (styles: Readonly<Record<string, RendererLayerStyle>>) => void;
+	/** Stacking order, keys bottom first (later file entries are drawn on top, as in KLayout). */
+	setLayerOrder?: (keysBottomFirst: readonly string[] | null) => void;
 	setFillMode?: (mode: FillMode) => void;
 	getFillMode?: () => FillMode;
 	subscribeStyle?: (listener: () => void) => () => void;
@@ -102,12 +106,47 @@ function hex(n: number): string {
 	return `#${(n & 0xffffff).toString(16).padStart(6, "0")}`;
 }
 
+/** Keys styled by a layer properties file, in file order (bottom first); empty when none. */
+export function fileStackingOrder(styles: Readonly<Record<string, LayerStyle>>): string[] {
+	return Object.entries(styles)
+		.filter(([, s]) => s.fromFile && s.fileOrder !== null)
+		.sort(([, a], [, b]) => (a.fileOrder as number) - (b.fileOrder as number))
+		.map(([key]) => key);
+}
+
+/**
+ * KLayout stipple offset per file-styled key: the entry's depth-first node position in the layer
+ * list, group nodes included (first top-level node = 0). Derived from the leaf position
+ * (`fileOrder`) plus the group nodes opened up to the entry (`group` paths). Exact when every
+ * group holds at least one entry that matched the layout; a group whose entries all went unused
+ * is not counted.
+ */
+export function fileStippleOffsets(
+	styles: Readonly<Record<string, LayerStyle>>,
+): Map<string, number> {
+	const out = new Map<string, number>();
+	let previous: string[] = [];
+	let groupsOpened = 0;
+	for (const key of fileStackingOrder(styles)) {
+		const s = styles[key] as LayerStyle;
+		const path = s.group ? s.group.split(" / ") : [];
+		let common = 0;
+		while (common < path.length && common < previous.length && path[common] === previous[common])
+			common++;
+		groupsOpened += path.length - common;
+		previous = path;
+		out.set(key, (s.fileOrder as number) + groupsOpened);
+	}
+	return out;
+}
+
 /** Renderer style map from the store styles (visibility is not included: it has its own path). */
 export function toRendererStyles(
 	styles: Readonly<Record<string, LayerStyle>>,
 ): Record<string, RendererLayerStyle> {
 	const out: Record<string, RendererLayerStyle> = {};
 	const reg = patternRegistry();
+	const offsets = fileStippleOffsets(styles);
 	for (const [key, s] of Object.entries(styles)) {
 		const entry: RendererLayerStyle = {
 			fillColor: hex(s.fillColor),
@@ -116,6 +155,8 @@ export function toRendererStyles(
 		};
 		if (s.pattern && (!reg || reg.getPattern(s.pattern))) entry.pattern = s.pattern;
 		if (s.frameWidthPx !== null && s.frameWidthPx > 0) entry.frameWidthPx = s.frameWidthPx;
+		const offset = offsets.get(key);
+		if (offset !== undefined) entry.stippleOffset = offset;
 		out[key] = entry;
 	}
 	return out;
@@ -128,6 +169,10 @@ export function pushStyles(
 ): boolean {
 	if (!r || !rendererHasStyles(r)) return false;
 	r.setLayerStyles?.(toRendererStyles(styles));
+	if (typeof r.setLayerOrder === "function") {
+		const order = fileStackingOrder(styles);
+		r.setLayerOrder(order.length > 0 ? order : null);
+	}
 	return true;
 }
 
