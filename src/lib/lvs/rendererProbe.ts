@@ -189,6 +189,7 @@ abstract class OverlayProbe implements LayoutProbe {
 	private lastView = "";
 	private dirty = true;
 	private destroyed = false;
+	private readonly detachPointer: () => void;
 
 	constructor(host: ProbeHost) {
 		this.host = host;
@@ -209,12 +210,7 @@ abstract class OverlayProbe implements LayoutProbe {
 		else host.overlayParent.appendChild(overlay);
 		this.overlay = overlay;
 		this.ctx = overlay.getContext("2d");
-		const c = host.canvas;
-		c.addEventListener("pointerdown", this.onDown);
-		c.addEventListener("pointerup", this.onUp);
-		c.addEventListener("pointercancel", this.onCancel);
-		c.addEventListener("pointermove", this.onMove);
-		c.addEventListener("pointerleave", this.onLeave);
+		this.detachPointer = this.attachPointer(host.canvas);
 		this.pollRaf = requestAnimationFrame(this.poll);
 	}
 
@@ -290,12 +286,7 @@ abstract class OverlayProbe implements LayoutProbe {
 		this.applyHighlight();
 		cancelAnimationFrame(this.pollRaf);
 		cancelAnimationFrame(this.hoverRaf);
-		const c = this.host.canvas;
-		c.removeEventListener("pointerdown", this.onDown);
-		c.removeEventListener("pointerup", this.onUp);
-		c.removeEventListener("pointercancel", this.onCancel);
-		c.removeEventListener("pointermove", this.onMove);
-		c.removeEventListener("pointerleave", this.onLeave);
+		this.detachPointer();
 		this.overlay.remove();
 		this.pickListeners.clear();
 		this.hoverListeners.clear();
@@ -324,12 +315,30 @@ abstract class OverlayProbe implements LayoutProbe {
 	}
 
 	// ---------- pointer ----------
+	/**
+	 * The only place that listens to the layout canvas. A shared pick dispatcher can replace this
+	 * by forwarding the same five pointer events to the handlers below.
+	 */
+	protected attachPointer(c: HTMLCanvasElement): () => void {
+		const handlers: [string, (ev: PointerEvent) => void][] = [
+			["pointerdown", this.onDown],
+			["pointerup", this.onUp],
+			["pointercancel", this.onCancel],
+			["pointermove", this.onMove],
+			["pointerleave", this.onLeave],
+		];
+		for (const [type, fn] of handlers) c.addEventListener(type, fn as EventListener);
+		return () => {
+			for (const [type, fn] of handlers) c.removeEventListener(type, fn as EventListener);
+		};
+	}
+
 	private local(ev: PointerEvent): { x: number; y: number } {
 		const r = this.host.canvas.getBoundingClientRect();
 		return { x: ev.clientX - r.left, y: ev.clientY - r.top };
 	}
 
-	private readonly onDown = (ev: PointerEvent): void => {
+	protected readonly onDown = (ev: PointerEvent): void => {
 		if (ev.pointerType === "mouse" && ev.button !== 0) {
 			this.down = null;
 			return;
@@ -342,7 +351,7 @@ abstract class OverlayProbe implements LayoutProbe {
 		this.down = { x: ev.clientX, y: ev.clientY, id: ev.pointerId };
 	};
 
-	private readonly onUp = (ev: PointerEvent): void => {
+	protected readonly onUp = (ev: PointerEvent): void => {
 		const d = this.down;
 		this.down = null;
 		if (!d || d.id !== ev.pointerId) return;
@@ -354,11 +363,11 @@ abstract class OverlayProbe implements LayoutProbe {
 		for (const cb of [...this.pickListeners]) cb(hit);
 	};
 
-	private readonly onCancel = (): void => {
+	protected readonly onCancel = (): void => {
 		this.down = null;
 	};
 
-	private readonly onMove = (ev: PointerEvent): void => {
+	protected readonly onMove = (ev: PointerEvent): void => {
 		if (ev.pointerType !== "mouse" || ev.buttons !== 0) return;
 		if (this.down && Math.hypot(ev.clientX - this.down.x, ev.clientY - this.down.y) > CLICK_SLOP_PX)
 			this.down = null;
@@ -367,7 +376,7 @@ abstract class OverlayProbe implements LayoutProbe {
 		if (!this.hoverRaf) this.hoverRaf = requestAnimationFrame(this.runHover);
 	};
 
-	private readonly onLeave = (): void => {
+	protected readonly onLeave = (): void => {
 		this.hoverPos = null;
 		if (!this.hoverRaf) this.hoverRaf = requestAnimationFrame(this.runHover);
 	};
