@@ -26,6 +26,7 @@ import {
 } from "../layout/AffineTransform";
 import { decodeGDSUnits, toLegacyDocumentUnits } from "../layout/coordinates";
 import { generateUUID } from "../utils/uuid";
+import { isContextCellName } from "./contextCells";
 import { pathToPolygon } from "./pathToPolygon";
 
 /**
@@ -1496,14 +1497,17 @@ export async function buildGDSDocument(
 	const referencedCells = new Set<string>();
 	for (const cell of cells.values()) {
 		// Skip context cells when building referenced cells set
-		const isContextCell = cell.name.includes("CONTEXT_INFO") || cell.name.startsWith("$$$");
-		if (!isContextCell) {
+		if (!isContextCellName(cell.name)) {
 			for (const instance of cell.instances) {
 				referencedCells.add(instance.cellRef);
 			}
 		}
 	}
-	const topCells = Array.from(allCellNames).filter((name) => !referencedCells.has(name));
+	const unreferencedCells = Array.from(allCellNames).filter((name) => !referencedCells.has(name));
+	// Context cells are library metadata, never top cells, unless nothing else is unreferenced
+	// (DevLog-008-01 decision, shared with the geometry store's findTopCells).
+	const designTopCells = unreferencedCells.filter((name) => !isContextCellName(name));
+	const topCells = designTopCells.length > 0 ? designTopCells : unreferencedCells;
 
 	if (DEBUG_PARSER) {
 		console.log(`[GDSParser] Total cells: ${cells.size}, Top cells: ${topCells.length}`);

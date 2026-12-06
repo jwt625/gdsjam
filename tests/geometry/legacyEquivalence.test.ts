@@ -135,8 +135,19 @@ describe("geometry store matches the legacy parser on synthetic element coverage
 		gds.beginCell("C").rect(2, 0, -100, -100, 0, 0).endCell();
 		gds.beginCell("D").sref("C", 0, 0).endCell();
 		gds.beginCell("$$$CONTEXT_INFO$$$").sref("D", 0, 0).sref("C", 0, 0).endCell();
-		const summary = await compareWithLegacy(gds.endLibrary().bytes());
+		const bytes = gds.endLibrary().bytes();
+		const summary = await compareWithLegacy(bytes);
 		expect(summary.cells).toBe(5);
+		// Context cells are never top cells (DevLog-008-01 decision), in both parsers.
+		expect(toLegacyDocument(readGDSGeometry(bytes)).topCells).toEqual(["A", "D"]);
+	});
+
+	it("a library with only a context cell keeps it as the top cell", async () => {
+		const gds = new GDSWriter().beginLibrary("ONLY_CONTEXT");
+		gds.beginCell("$$$CONTEXT_INFO$$$").rect(1, 0, 0, 0, 10, 10).endCell();
+		const bytes = gds.endLibrary().bytes();
+		await compareWithLegacy(bytes);
+		expect(toLegacyDocument(readGDSGeometry(bytes)).topCells).toEqual(["$$$CONTEXT_INFO$$$"]);
 	});
 
 	it("reference cycles: each cell is evaluated as root and stops at a repeated cell", async () => {

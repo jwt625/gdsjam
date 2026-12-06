@@ -4,6 +4,7 @@
  * hierarchical bounding boxes.
  */
 import type { GDSParserDiagnostics } from "../../types/gds";
+import { isContextCellName } from "../gds/contextCells";
 import {
 	composeReferenceAffine,
 	identityAffine,
@@ -20,10 +21,7 @@ import {
 	UNRESOLVED_CELL,
 } from "./types";
 
-/** Same predicate as the legacy parser's context-cell check. */
-export function isContextCellName(name: string): boolean {
-	return name.includes("CONTEXT_INFO") || name.startsWith("$$$");
-}
+export { isContextCellName };
 
 export function addUnresolvedReferenceDiagnostics(
 	cells: readonly CellGeometry[],
@@ -86,7 +84,11 @@ export function addReferenceCycleDiagnostics(
 	for (let id = 0; id < cells.length; id++) visit(id);
 }
 
-/** Cells not referenced by any non-context cell, in cell-id (file) order. */
+/**
+ * Cells not referenced by any non-context cell, in cell-id (file) order. Context cells
+ * (`$$$CONTEXT_INFO$$$`, library metadata) are never top cells, unless the library has no
+ * other unreferenced cell (DevLog-008-01 decision, shared with the legacy parser).
+ */
 export function findTopCells(cells: readonly CellGeometry[]): number[] {
 	const referenced = new Uint8Array(cells.length);
 	for (const cell of cells) {
@@ -99,7 +101,8 @@ export function findTopCells(cells: readonly CellGeometry[]): number[] {
 	}
 	const tops: number[] = [];
 	for (let id = 0; id < cells.length; id++) if (!referenced[id]) tops.push(id);
-	return tops;
+	const designTops = tops.filter((id) => !isContextCellName((cells[id] as CellGeometry).name));
+	return designTops.length > 0 ? designTops : tops;
 }
 
 function hasAbsoluteFlag(refs: ReferenceTable, index: number): boolean {
