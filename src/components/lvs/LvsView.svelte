@@ -3,7 +3,8 @@
  * LVS view: the hierarchy tree (or the correspondence report), the breadcrumb, the schematic and
  * the info card, cross-probed with a layout viewer through a LayoutProbe.
  * - Standalone (harness): left half is the LVS content, right half hosts the layout (`layout` slot).
- * - Docked (app): only the LVS content; the app's viewer sits next to it (LvsDock).
+ * - Docked (app): only the LVS content, in the side panel's LVS tab; the app's viewer sits next
+ *   to it (LvsDock).
  * Keys 1/2/3, Escape, F, O and tree navigation keys are handled here and stopped, so the viewer's
  * window-level shortcuts do not act on them while focus is inside the view.
  */
@@ -27,6 +28,7 @@ import {
 	selKey,
 	subsystemOf,
 } from "../../lib/lvs/selection";
+import type { LvsSource } from "../../lib/lvs/session";
 import {
 	clampSideHeight,
 	clampSideWidth,
@@ -68,8 +70,10 @@ interface Props {
 	initialState?: LvsUrlState;
 	/** Docked next to the app's viewer: no right half, no internal splitter. */
 	docked?: boolean;
-	/** Shows an exit button in the toolbar. */
-	onExit?: (() => void) | null;
+	/** Where the manifest came from (shown in the toolbar's info popover). */
+	source?: LvsSource | null;
+	/** Shows an "apply manifest file" button in the toolbar. */
+	onApplyManifest?: (() => void) | null;
 }
 
 const {
@@ -82,7 +86,8 @@ const {
 	syncUrl = false,
 	initialState,
 	docked = false,
-	onExit = null,
+	source = null,
+	onApplyManifest = null,
 }: Props = $props();
 
 type VB = [number, number, number, number];
@@ -413,25 +418,42 @@ function trackMouse(ev: MouseEvent): void {
 	mouse = [ev.clientX, ev.clientY];
 }
 
+/** A pinned selection at mount (URL or initial state) flies the layout once the probe exists. */
+let initialFly = untrack(() => pin !== null);
+let flyFrame = 0;
+$effect(() => {
+	const p = probe;
+	if (!initialFly || !p) return;
+	initialFly = false;
+	const p0 = untrack(() => pin);
+	if (!p0 || !untrack(() => toggles.fly)) return;
+	// Two frames: opening the LVS tab resizes the viewer (ResizeObserver, then a frame later
+	// `viewer-resize`); the fly-to zoom is computed for the final viewer size.
+	flyFrame = requestAnimationFrame(() => {
+		flyFrame = requestAnimationFrame(() => {
+			const paths = flyToPaths(index, p0);
+			if (paths.length) p.flyTo(paths);
+		});
+	});
+});
+
 onMount(() => {
 	if (layoutHost) onLayoutHost?.(layoutHost);
 	// layout hover tooltips follow the cursor over the viewer too, outside this element
 	window.addEventListener("mousemove", trackMouse, { passive: true });
-	if (pin && toggles.fly) {
+	if (pin && toggles.fly && !init.svb) {
 		const p0 = pin;
-		requestAnimationFrame(() => {
-			const paths = flyToPaths(index, p0);
-			if (paths.length) probe?.flyTo(paths);
-			if (!init.svb)
-				schematic?.zoomTo(
-					p0,
-					members(index, p0).map((c) => c.id),
-				);
-		});
+		requestAnimationFrame(() =>
+			schematic?.zoomTo(
+				p0,
+				members(index, p0).map((c) => c.id),
+			),
+		);
 	}
 });
 onDestroy(() => {
 	clearTimeout(urlTimer);
+	cancelAnimationFrame(flyFrame);
 	if (syncUrl && typeof location !== "undefined") {
 		// LVS URL state belongs to the open view only
 		const q = new URLSearchParams(location.search);
@@ -473,15 +495,16 @@ onDestroy(() => {
 	<LvsToolbar
 		{mode}
 		{toggles}
-		designName={index.manifest.design.name}
-		matched={report.matched.length}
-		total={report.totalComponents}
 		onMode={setMode}
 		{onToggle}
 		onFit={fit}
 		capabilityLabel={probe ? capability.label : null}
 		capabilityTip={capability.tip}
-		{onExit}
+		{report}
+		issueCount={issues.length}
+		manifest={index.manifest}
+		{source}
+		{onApplyManifest}
 		compact={docked}
 	/>
 	<div class="main">
@@ -659,9 +682,8 @@ onDestroy(() => {
 		border-right: 0;
 	}
 	.tabs button.on {
-		background: var(--lvs-panel);
+		background: #24384a;
 		color: #fff;
-		box-shadow: inset 0 -2px 0 #4fc3f7;
 	}
 	.tabbody {
 		flex: 1;

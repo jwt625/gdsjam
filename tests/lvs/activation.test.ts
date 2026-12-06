@@ -8,6 +8,7 @@ import {
 	isLvsFileName,
 	lvsParamFromSearch,
 } from "../../src/lib/lvs/activation";
+import { parseManifestBytes } from "../../src/lib/lvs/loader";
 import { type LayoutStateLike, LvsSession } from "../../src/lib/lvs/session";
 import { miniRaw, miniText } from "./helpers";
 
@@ -140,6 +141,28 @@ describe("LVS session", () => {
 		expect(t.errors).toEqual([]);
 		expect(t.session.openView()).toBe(true);
 		expect(t.session.snapshot().viewOpen).toBe(true);
+	});
+
+	it("uses a preloaded manifest once instead of fetching it", async () => {
+		const t = setup();
+		const loaded = await parseManifestBytes(new TextEncoder().encode(miniText()));
+		t.session.preload("https://hf.example/mini.lvs.json", loaded);
+		t.loadingId.set("infinera-pic");
+		t.layout.set({
+			document: doc(["mini_pic"]),
+			fileName: "Infinera_1.6_Tb-s_PIC_(reconstruction).gds",
+			topCellSelection: { mode: "single", cellName: "mini_pic" },
+		});
+		await vi.waitFor(() => expect(t.session.snapshot().status).toBe("ready"));
+		expect(t.fetchImpl).not.toHaveBeenCalled();
+		expect(t.session.snapshot().manifest).toBe(loaded.manifest);
+		// a second layout fetches again
+		t.layout.set({
+			document: doc(["mini_pic"]),
+			fileName: "Infinera_1.6_Tb-s_PIC_(reconstruction).gds",
+			topCellSelection: { mode: "single", cellName: "mini_pic" },
+		});
+		expect(t.fetchImpl).toHaveBeenCalledTimes(1);
 	});
 
 	it("activates for collaboration and URL loads by file name", async () => {

@@ -2,7 +2,7 @@
 import { onDestroy, onMount } from "svelte";
 import EditorLayout from "./components/code/EditorLayout.svelte";
 import LvsHost from "./components/lvs/LvsHost.svelte";
-import { lvsRenderer } from "./components/lvs/lvsIntegration";
+import { lvsRenderer, markUrlLayoutLoad, openStartupLayout } from "./components/lvs/lvsIntegration";
 import SidePanel from "./components/sidepanel/SidePanel.svelte";
 import ErrorToast from "./components/ui/ErrorToast.svelte";
 import FileUpload from "./components/ui/FileUpload.svelte";
@@ -257,6 +257,8 @@ async function loadFileFromUrl(fileUrl: string): Promise<void> {
 		gdsStore.setLoading(true, message, progress);
 	});
 
+	// The layout source stays in the URL for links (DevLog-008-19)
+	markUrlLayoutLoad(fileUrl, fileName);
 	// Load the file
 	await loadGDSIIFromBuffer(arrayBuffer, fileName);
 
@@ -556,6 +558,10 @@ onMount(async () => {
 				error instanceof Error ? error.message : `Failed to load file: ${String(error)}`,
 			);
 		}
+	} else if (!roomId || embedMode) {
+		// ?example=<id> loads a built-in example as a click would; old LVS links without a
+		// source fall back to the example whose manifest has the linked selection (DevLog-008-19)
+		await openStartupLayout(window.location.search);
 	}
 });
 
@@ -593,7 +599,7 @@ onDestroy(() => {
 	{#if showSidePanel}
 		<SidePanel />
 	{/if}
-	<LvsHost visible={showSidePanel} />
+	<LvsHost />
 
 	<div class="viewer-wrapper" bind:this={viewerWrapper}>
 		<RenderDiagnosticsBanner diagnostics={$gdsStore.renderDiagnostics} />

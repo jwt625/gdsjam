@@ -654,7 +654,6 @@ test.describe("Infinera at 1440 x 900", () => {
 
 		// LVS split view: [LVS pane][viewer][column with the minimap at the bottom].
 		await page.getByTestId("side-panel-tab-lvs").click();
-		await page.getByTestId("lvs-open-view").click();
 		await expect(page.getByTestId("lvs-dock")).toBeVisible();
 		await expect
 			.poll(async () => {

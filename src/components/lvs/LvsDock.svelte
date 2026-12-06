@@ -1,44 +1,65 @@
 <script lang="ts">
 /**
- * Docked LVS pane: a flex sibling left of the viewer area. Holds LvsView in docked mode and a
- * resizable splitter on its right edge. The viewer is never remounted; App's ResizeObserver on the
- * viewer area sends `viewer-resize` to the renderer when the splitter moves.
+ * The LVS view in the side panel's LVS tab (DevLog-008-19): LvsView plus a resizable splitter on
+ * its right edge, the only splitter between the LVS area and the layout. The viewer is never
+ * remounted; App's ResizeObserver on the viewer area sends `viewer-resize` to the renderer when
+ * the width changes. Mounting marks the session's view as open (layout picking precedence).
  */
-import { onDestroy } from "svelte";
+import { onDestroy, onMount } from "svelte";
 import { get } from "svelte/store";
 import type { LvsIndex } from "../../lib/lvs/lvsIndex";
 import { type C3LayoutProbe, createRendererProbe } from "../../lib/lvs/rendererProbe";
+import type { LvsSource } from "../../lib/lvs/session";
 import type { LvsIssue } from "../../lib/lvs/types";
 import { gdsStore } from "../../stores/gdsStore";
 import { measurementStore } from "../../stores/measurementStore";
 import LvsView from "./LvsView.svelte";
-import { lvsRenderer } from "./lvsIntegration";
+import { lvsRenderer, lvsSession, lvsUrlSyncAllowed } from "./lvsIntegration";
 
 interface Props {
 	index: LvsIndex;
 	issues: LvsIssue[];
-	onExit: () => void;
+	source?: LvsSource | null;
+	onApplyManifest?: (() => void) | null;
 }
 
-const { index, issues, onExit }: Props = $props();
+const { index, issues, source = null, onApplyManifest = null }: Props = $props();
 
 const WIDTH_KEY = "gdsjam_lvs_dock_width";
 const MIN_WIDTH = 320;
 const MIN_VIEWER = 240;
 
-function initialWidth(): number {
+const session = lvsSession();
+const urlSync = lvsUrlSyncAllowed();
+/** Read once: the view reads and writes the URL from its mount on. */
+const syncUrl = get(urlSync);
+
+/** Left edge of the LVS area: the right edge of the side-panel rail (before mount). */
+function areaLeft(): number {
+	return (
+		dock?.getBoundingClientRect().left ??
+		document.querySelector("[data-testid='side-panel'] nav")?.getBoundingClientRect().right ??
+		0
+	);
+}
+
+/** Half of the area right of the rail. */
+function defaultWidth(): number {
+	return Math.max(MIN_WIDTH, Math.round((window.innerWidth - areaLeft()) / 2));
+}
+
+function storedWidth(): number | null {
 	try {
 		const stored = Number(localStorage.getItem(WIDTH_KEY));
 		if (Number.isFinite(stored) && stored >= MIN_WIDTH) return stored;
 	} catch {
 		// storage unavailable
 	}
-	const area = document.querySelector(".viewer-wrapper")?.clientWidth ?? window.innerWidth;
-	return Math.max(MIN_WIDTH, Math.round(area / 2));
+	return null;
 }
 
-let width = $state(initialWidth());
 let dock = $state<HTMLDivElement>();
+let width = $state(storedWidth() ?? defaultWidth());
 let probe = $state<C3LayoutProbe | null>(null);
 
 const geometry = $derived($gdsStore.geometry);
@@ -47,9 +68,17 @@ const topCellName = $derived.by(() => {
 	return sel.mode === "single" ? sel.cellName : index.manifest.design.topCell;
 });
 
+/** Space right of the LVS area that is not the viewer (the side panel's border). */
+function trailing(): number {
+	const aside = dock?.closest("[data-testid='side-panel']");
+	if (!dock || !aside) return 0;
+	return Math.max(0, aside.getBoundingClientRect().right - dock.getBoundingClientRect().right);
+}
+
 function clampWidth(px: number): number {
-	const left = dock?.getBoundingClientRect().left ?? 0;
-	const max = Math.max(MIN_WIDTH, window.innerWidth - left - MIN_VIEWER);
+	const max = Math.floor(
+		Math.max(MIN_WIDTH, window.innerWidth - areaLeft() - trailing() - MIN_VIEWER),
+	);
 	return Math.round(Math.min(max, Math.max(MIN_WIDTH, px)));
 }
 
@@ -116,17 +145,33 @@ function persist(): void {
 		// storage unavailable
 	}
 }
+/** Double-click: back to half of the area and forget the stored width. */
+function onReset(): void {
+	try {
+		localStorage.removeItem(WIDTH_KEY);
+	} catch {
+		// storage unavailable
+	}
+	width = clampWidth(defaultWidth());
+}
 
 function onWindowResize(): void {
 	width = clampWidth(width);
 }
-window.addEventListener("resize", onWindowResize);
-onDestroy(() => window.removeEventListener("resize", onWindowResize));
+onMount(() => {
+	session.openView();
+	width = clampWidth(width);
+	window.addEventListener("resize", onWindowResize);
+});
+onDestroy(() => {
+	window.removeEventListener("resize", onWindowResize);
+	session.closeView();
+});
 </script>
 
 <div class="lvs-dock" class:dragging bind:this={dock} style:width="{width}px" data-testid="lvs-dock">
 	<div class="pane">
-		<LvsView {index} {issues} {probe} {pathExists} docked={true} {onExit} syncUrl={true} />
+		<LvsView {index} {issues} {probe} {pathExists} docked={true} {syncUrl} {source} {onApplyManifest} />
 	</div>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a focusable separator is a resize widget) -->
 	<div
@@ -136,13 +181,14 @@ onDestroy(() => window.removeEventListener("resize", onWindowResize));
 		aria-label="Resize the LVS pane"
 		aria-valuenow={width}
 		tabindex="0"
-		title="Drag to resize (arrow keys step)"
+		title="Drag to resize (arrow keys step, double-click resets)"
 		data-testid="lvs-splitter"
 		onpointerdown={onDown}
 		onpointermove={onMove}
 		onpointerup={onUp}
 		onpointercancel={onUp}
 		onkeydown={onKey}
+		ondblclick={onReset}
 	></div>
 </div>
 
@@ -152,8 +198,8 @@ onDestroy(() => window.removeEventListener("resize", onWindowResize));
 		flex: 0 0 auto;
 		display: flex;
 		min-width: 0;
+		height: 100%;
 		min-height: 0;
-		max-width: calc(100% - 240px);
 		background: #0e1013;
 	}
 	.pane {
