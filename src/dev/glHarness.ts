@@ -248,6 +248,42 @@ async function measure(frames: number, step: (index: number) => void): Promise<F
 	return samples;
 }
 
+/**
+ * Exact test (BigInt) whether pixel i's center lies on an edge of any oracle
+ * polygon; uses the reference rasterizer's sample positions.
+ */
+function centerOnEdge(
+	polygons: readonly { points: readonly { x: number; y: number }[] }[],
+	crop: BoundingBox,
+	width: number,
+	height: number,
+	i: number,
+): boolean {
+	const column = i % width;
+	const row = Math.floor(i / width);
+	const xd = BigInt(2 * width);
+	const yd = BigInt(2 * height);
+	const px = BigInt(crop.minX) * xd + BigInt(2 * column + 1) * BigInt(crop.maxX - crop.minX);
+	const py = BigInt(crop.maxY) * yd - BigInt(2 * row + 1) * BigInt(crop.maxY - crop.minY);
+	for (const polygon of polygons) {
+		const n = polygon.points.length;
+		for (let k = 0; k < n; k++) {
+			const a = polygon.points[k] as { x: number; y: number };
+			const b = polygon.points[(k + 1) % n] as { x: number; y: number };
+			const ax = BigInt(a.x) * xd;
+			const ay = BigInt(a.y) * yd;
+			const bx = BigInt(b.x) * xd;
+			const by = BigInt(b.y) * yd;
+			if (px < (ax < bx ? ax : bx) || px > (ax < bx ? bx : ax)) continue;
+			if (py < (ay < by ? ay : by) || py > (ay < by ? by : ay)) continue;
+			// Cross product in scaled coordinates (x scaled by xd, y by yd).
+			const cross = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+			if (cross === 0n) return true;
+		}
+	}
+	return false;
+}
+
 function noGapCheck(crop: BoundingBox, width: number, height: number, samples = 0) {
 	if (!source) throw new Error("no scene");
 	const layers = source.layers;
@@ -267,6 +303,7 @@ function noGapCheck(crop: BoundingBox, width: number, height: number, samples = 
 	let missing = 0;
 	let extra = 0;
 	const missingPixels: number[] = [];
+	let boundaryTies = 0;
 	for (let i = 0; i < width * height; i++) {
 		const r = pixels[4 * i] as number;
 		const g = pixels[4 * i + 1] as number;
@@ -280,8 +317,13 @@ function noGapCheck(crop: BoundingBox, width: number, height: number, samples = 
 		if (covered) glCovered++;
 		if (ref) referenceCovered++;
 		if (ref && !covered) {
-			missing++;
-			if (missingPixels.length < 32) missingPixels.push(i);
+			// A sample exactly on an edge is resolved by GL's tie rule, not a gap.
+			if (centerOnEdge(oracle.polygons, crop, width, height, i)) {
+				boundaryTies++;
+			} else {
+				missing++;
+				if (missingPixels.length < 32) missingPixels.push(i);
+			}
 		}
 		if (covered && !ref) extra++;
 	}
@@ -295,6 +337,7 @@ function noGapCheck(crop: BoundingBox, width: number, height: number, samples = 
 		missing,
 		extra,
 		missingPixels,
+		boundaryTies,
 	};
 }
 
@@ -320,6 +363,7 @@ const api = {
 	},
 	renderNow: () => renderer.renderNow(),
 	whenIdle: () => renderer.whenRenderIdle(),
+	isIdle: () => renderer.isRenderIdle(),
 	metrics: () => renderer.getPerformanceMetrics(),
 	telemetry: () => renderer.getFrameTelemetry(),
 	glInfo: () => renderer.getGLInfo(),
