@@ -38,12 +38,23 @@ export interface LayerStyle {
 	transparent?: boolean;
 	/** Frame line width in CSS px (KLayout `width`; 0 or missing = 1). */
 	frameWidthPx?: number;
+	/**
+	 * Added 2026-12-05 22:20. Pattern rows shift down by this many pixels (KLayout
+	 * "stipple offset", on by default in KLayout). For a .lyp: the entry's
+	 * depth-first node index in the layer list, group nodes included (first
+	 * top-level node = 0). Default: the layer's stacking rank, bottom first.
+	 */
+	stippleOffset?: number;
 }
 
 // Keys are "layer:datatype" (the same keys as layerStore and `layer-visibility-changed`).
 renderer.setLayerStyles(styles: ReadonlyMap<string, LayerStyle> | Readonly<Record<string, LayerStyle>>): void; // replaces all styles; missing keys get defaults
 renderer.getLayerStyles(): Map<string, LayerStyle>;                // what was set
 renderer.getEffectiveLayerStyles(): Map<string, ResolvedLayerStyle>; // per loaded layer, defaults and auto patterns resolved
+// Added 2026-12-05 22:20. Stacking order, keys bottom first: pass the .lyp leaf
+// entries in file order (in KLayout, later entries are drawn on top). Listed
+// layers draw above unlisted ones; null = default (ascending layer:datatype).
+renderer.setLayerOrder(keysBottomFirst: readonly string[] | null): void;
 renderer.setFillMode(mode: FillMode): void;
 renderer.getFillMode(): FillMode;
 renderer.toggleFill(): void;   // cycles solid -> pattern -> outline -> solid
@@ -55,6 +66,7 @@ interface ResolvedLayerStyle {
 	frameColor: string; // "#rrggbb"
 	pattern: string;    // resolved id, always registered
 	frameWidthPx: number;
+	stippleOffset: number;
 	auto: boolean;      // pattern came from autoPatternFor
 }
 ```
@@ -77,6 +89,7 @@ export function listPatterns(): readonly FillPattern[];   // builtins then custo
 export function autoPatternFor(layerIndex: number): string;  // deterministic cycle
 export function autoPatternsForKeys(keys: Iterable<string>): Map<string, string>; // sorts "layer:datatype" numerically, then autoPatternFor(rank)
 export function renderPatternPreview(ctx: CanvasRenderingContext2D, id: string, size: number, options?: { color?: string; background?: string; frameColor?: string }): void;
+export function clearCustomPatterns(): void;                // before loading another .lyp
 export function patternRegistryVersion(): number;          // bumps on every registerCustomPattern
 export function subscribePatterns(listener: () => void): () => void;
 ```
@@ -88,6 +101,11 @@ export function subscribePatterns(listener: () => void): () => void;
 - Built-ins `I0..I46` are KLayout's own bitmaps (see Attribution); ids, names and bitmaps match KLayout exactly, so a `.lyp` `dither-pattern` value renders as in KLayout.
 - Bitmap rows run top to bottom. Verified against KLayout's own rendering: a box drawn by the klayout module with I4, I23 and I19 shows the string rows in the same top-to-bottom order.
 - One pattern texel = one CSS pixel, anchored to the top-left of the view (screen-anchored, as in KLayout). Patterns do not move relative to each other while panning.
+- Set bits are opaque (alpha 1) and `I0` in pattern mode is an opaque solid, as KLayout draws them; solid mode keeps today's 0.7 alpha.
+- KLayout conventions measured with the klayout module (2026-12-05, scripts in the progress log):
+  - Stacking: later layer-list entries are drawn on top (two overlapping solid boxes; the second entry wins in either source order).
+  - Stipple offset (`stipple-offset`, default true): the n-th node of the layer list, depth first and counting group nodes, has its pattern rows shifted down by n pixels. Hidden layers and layers without data still count.
+  - Patterns are screen-anchored: a 1 px pan does not change the pattern at a fixed screen pixel.
 
 ### WebGL2
 
