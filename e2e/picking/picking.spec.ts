@@ -21,6 +21,11 @@ const manifestPath = path.resolve(cacheDir, "infinera_pic.lvs.json");
 const HF = "https://huggingface.co/datasets/jwt625/gdsii/resolve/main";
 const EXAMPLE_GDS_URL = `${HF}/infinera_pic_layout_20261205.gds`;
 const EXAMPLE_LVS_URL = `${HF}/infinera_pic_layout_20261205.lvs.json`;
+const EXAMPLE_LYP_URL = `${HF}/infinera_pic_layout_20261205.lyp`;
+// Committed layer properties fixture for the Infinera example (same file as the published one).
+const lypPath = fileURLToPath(
+	new URL("../../tests/fixtures/devlog-008/infinera_pic.lyp", import.meta.url),
+);
 /** Optional: directory for review screenshots (not written unless set). */
 const screenshotDir = process.env.PICKING_SCREENSHOT_DIR;
 
@@ -353,6 +358,7 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 		const served: Record<string, { body: Buffer; type: string }> = {
 			[EXAMPLE_GDS_URL]: { body: await readFile(infineraPath), type: "application/octet-stream" },
 			[EXAMPLE_LVS_URL]: { body: await readFile(manifestPath), type: "application/json" },
+			[EXAMPLE_LYP_URL]: { body: await readFile(lypPath), type: "application/xml" },
 		};
 		await page.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, async (route) => {
 			const hit = served[route.request().url()];
