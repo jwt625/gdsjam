@@ -265,7 +265,6 @@ async function clickMinimapDock(page: Page) {
 
 async function openLvs(page: Page) {
 	await page.getByTestId("side-panel-tab-lvs").click();
-	await page.getByTestId("lvs-open-view").click();
 	await expect(page.getByTestId("lvs-dock")).toBeVisible();
 }
 
