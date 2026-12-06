@@ -294,6 +294,11 @@ test("Infinera example: LVS tab, split view, tree to layout and layout to tree",
 	await page.getByTestId("lvs-exit").click();
 	await expect(dock).toBeHidden();
 	await expect.poll(() => page.evaluate(() => location.search)).not.toContain("lvssel");
+	// the viewer redraws at its restored width
+	await page.evaluate(() =>
+		(window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 60_000 }),
+	);
+	await page.waitForTimeout(500);
 	await shot(page, testInfo, "05-exit");
 
 	expect(consoleErrors(consoleMessages)).toEqual([]);

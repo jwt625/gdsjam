@@ -582,7 +582,8 @@ onDestroy(() => {
 		background: rgba(14, 16, 19, 0.94);
 		border: 1px solid var(--lvs-line);
 		padding: 3px 7px;
-		z-index: 30;
+		/* above the viewer's floating panels (minimap, layers: z-index 100 and up) */
+		z-index: 1100;
 		max-width: 320px;
 		font-size: 12px;
 	}

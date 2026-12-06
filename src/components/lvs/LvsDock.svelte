@@ -155,7 +155,6 @@ onDestroy(() => window.removeEventListener("resize", onWindowResize));
 		min-height: 0;
 		max-width: calc(100% - 240px);
 		background: #0e1013;
-		z-index: 2;
 	}
 	.pane {
 		flex: 1;
