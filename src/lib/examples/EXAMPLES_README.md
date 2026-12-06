@@ -120,6 +120,7 @@ the Free Software Foundation, either version 3 of the License, or
 #### Files Used:
 - `infinera_pic_layout_20261205.gds` - Reconstructed layout (2.04 MB)
 - `infinera_pic_layout_20261205.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `infinera_pic_layout_20261205.lyp` - KLayout layer properties: display names, colors, fill patterns, default-hidden layers (`lypUrl`)
 
 ---
 
@@ -144,7 +145,7 @@ To add a new example:
 2. Add proper attribution in this file
 3. Upload to the HuggingFace dataset or use the original source URL
 4. Add entry to `examples.ts` with all required metadata
-5. Set `folder` (directory in the side-panel example tree, for example `photonics/gdsfactory`) and, when a layout-vs-schematic manifest exists, `lvsUrl`
+5. Set `folder` (directory in the side-panel example tree, for example `photonics/gdsfactory`) and, when a layout-vs-schematic manifest exists, `lvsUrl`; when a KLayout layer properties file exists, `lypUrl`
 6. Generate the preview with `node scripts/generate-previews.js --only <id>` (see the script header)
 
 ### File Size Guidelines

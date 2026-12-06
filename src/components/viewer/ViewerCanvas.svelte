@@ -819,7 +819,7 @@ function toggleMinimap() {
 <div class="viewer-container" class:comment-mode={commentModeActive} data-testid="viewer">
 	<canvas bind:this={canvas} class="viewer-canvas" data-testid="viewer-canvas"></canvas>
 	<PerformancePanel {renderer} statistics={$gdsStore.statistics} visible={panelsVisible} />
-	<LayerPanel statistics={$gdsStore.statistics} visible={layerPanelVisible} />
+	<LayerPanel statistics={$gdsStore.statistics} visible={layerPanelVisible} {renderer} />
 	<Minimap
 		visible={minimapVisible}
 		document={$gdsStore.renderDocument}

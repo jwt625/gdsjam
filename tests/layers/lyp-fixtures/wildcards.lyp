@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-properties>
+ <properties>
+  <fill-color>#112233</fill-color>
+  <name>Everything</name>
+  <source>*/*@*</source>
+ </properties>
+ <properties>
+  <fill-color>#00ff00</fill-color>
+  <dither-pattern>I4</dither-pattern>
+  <name>Datatype 0</name>
+  <source>*/0</source>
+ </properties>
+ <properties>
+  <fill-color>#0000ff</fill-color>
+  <name>Layer 5 any datatype</name>
+  <source>5/*@1</source>
+ </properties>
+ <properties>
+  <fill-color>#ff0000</fill-color>
+  <name>Exact one</name>
+  <source>1/0</source>
+ </properties>
+ <properties>
+  <fill-color>#ff00ff</fill-color>
+  <name>Exact one again</name>
+  <source>1/0@1</source>
+ </properties>
+ <properties>
+  <name>Named source</name>
+  <source>METAL1 7/2@1</source>
+ </properties>
+ <properties>
+  <name>Missing layer</name>
+  <source>200/0@1</source>
+ </properties>
+ <properties>
+  <name>Range</name>
+  <source>10-12/0</source>
+ </properties>
+ <properties>
+  <name>Second layout</name>
+  <source>1/0@2</source>
+ </properties>
+ <properties>
+  <name>Transformed</name>
+  <source>1/0@1 (r90)</source>
+ </properties>
+</layer-properties>
