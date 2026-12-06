@@ -43,6 +43,8 @@ const { statistics, visible = true, renderer = null }: Props = $props();
 const zIndex = getPanelZIndex("layers");
 const STORAGE_KEY = "layer-panel-state";
 const PANEL_WIDTH = 300;
+/** Stacked-layers stroke icon (24x24, square caps), drawn like the side-panel rail icons. */
+const LAYERS_ICON = "M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5";
 
 // Panel state
 let isCollapsed = $state(false);
@@ -619,6 +621,27 @@ function testIdKey(key: string): string {
 		data-testid="layer-panel"
 		data-docked={docked}
 	>
+		{#if docked && isCollapsed}
+			<!-- Collapsed while docked: a rail like the side panel's, mirrored on the right edge -->
+			<nav class="dock-rail" aria-label="Layers">
+				<button
+					type="button"
+					class="rail-button"
+					title="Layers ({allRows.length})"
+					aria-label="Show layers ({allRows.length})"
+					aria-expanded="false"
+					onclick={() => {
+						isCollapsed = false;
+						saveState();
+					}}
+					data-testid="layer-dock-expand"
+				>
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+						<path d={LAYERS_ICON} stroke-linecap="square" stroke-linejoin="miter" />
+					</svg>
+				</button>
+			</nav>
+		{:else}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
 			class="panel-header"
@@ -658,6 +681,7 @@ function testIdKey(key: string): string {
 				</svg>
 			</div>
 		</div>
+		{/if}
 		{#if snapPreview}
 			<div
 				class="dock-preview"
@@ -884,18 +908,34 @@ function testIdKey(key: string): string {
 		border-left: 1px solid #333;
 		box-shadow: none;
 	}
-	.layer-panel.docked.collapsed { width: 28px; max-height: none; }
 	.layer-panel.docked .panel-header { cursor: pointer; }
-	.layer-panel.docked.collapsed .panel-header {
-		flex-direction: column-reverse;
-		justify-content: flex-end;
-		gap: 10px;
-		padding: 8px 0;
-		border-bottom: none;
-		flex: 1;
+
+	/* Collapsed while docked: the side panel's rail (32 px + 1 px divider), mirrored */
+	.layer-panel.docked.collapsed {
+		width: 33px;
+		flex-shrink: 0;
+		max-height: none;
+		background: #0f0f0f;
+		border-left: 1px solid #2a2a2a;
 	}
-	.layer-panel.docked.collapsed h3 { writing-mode: vertical-rl; white-space: nowrap; }
-	.layer-panel.docked.collapsed .header-controls { flex-direction: column; }
+	.dock-rail { display: flex; flex-direction: column; width: 32px; }
+	.rail-button {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 32px;
+		height: 32px;
+		padding: 0;
+		background: none;
+		border: none;
+		border-right: 2px solid transparent;
+		border-radius: 0;
+		color: #777;
+		cursor: pointer;
+	}
+	.rail-button:hover { color: #ddd; background: rgba(255, 255, 255, 0.05); }
+	.rail-button:focus-visible { outline: 1px solid #4a9eff; outline-offset: -1px; }
+	.rail-button svg { width: 16px; height: 16px; }
 
 	.header-controls { display: flex; align-items: center; gap: 8px; }
 
