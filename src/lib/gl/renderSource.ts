@@ -68,8 +68,10 @@ export interface RenderReferences {
 	affine: Float64Array;
 	/** REF_KIND_SREF or REF_KIND_AREF. */
 	kind: Uint8Array;
-	cols: Uint32Array;
-	rows: Uint32Array;
+	/** 1 for SREF. Uint16 accepted so W1's ReferenceTable maps without a copy. */
+	cols: Uint16Array | Uint32Array;
+	/** 1 for SREF. */
+	rows: Uint16Array | Uint32Array;
 	/** 2 per reference: per-element column step in parent coordinates (vector / cols). */
 	colPitch: Float64Array;
 	/** 2 per reference: per-element row step in parent coordinates (vector / rows). */
@@ -106,7 +108,7 @@ export interface RenderSource {
 	cells: RenderCell[];
 	/** Instance-name string table. */
 	strings: string[];
-	/** Cells not referenced by any other cell. */
+	/** Render-scope candidates: the parser's top cells when given, else cells referenced by no other cell. */
 	topCellIds: number[];
 }
 
