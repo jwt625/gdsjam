@@ -1,8 +1,8 @@
 # DevLog-008-02: WebGL2 Instanced Renderer (W2)
 
 **Date**: 2026-12-05
-**Status**: Wave 0 core complete (2026-12-05); Wave 1 wiring not started
-**Branch / worktree**: `feature/devlog-008-webgl` / `gdsjam-webgl` (trunk `feature/devlog-008-integration@086757d` merged; the trunk has since gained W1 wiring `f0e2b06`, which is not merged yet)
+**Status**: Wave 0 core complete (2026-12-05); Wave 1 wiring, overlays/minimap hookup and performance work complete (2026-12-05)
+**Branch / worktree**: `feature/devlog-008-webgl` / `gdsjam-webgl` (trunk `feature/devlog-008-integration@c56f779` merged: W1 store, W3 overlays and minimap, W4 side panel)
 **Master plan**: [DevLog-008-00](DevLog-008-00-Instanced-Renderer-Hierarchy-and-Interactive-LVS-Plan.md) (contracts C1, C2, C3 are binding; this workstream implements C3)
 **Dev port**: 48121
 
@@ -94,7 +94,15 @@ RenderSource (C2-shaped, typed arrays)        <- W1 store via trivial adapter at
 - [x] Benchmark + `DevLog/benchmarks/devlog-008/webgl-core-2026-12-05.md`
 - [x] Fresh-context audit; findings fixed (see progress 19:30)
 - [x] Wave 1 wiring plan, handoff notes
-- [ ] Wave 1: merge trunk (`f0e2b06`, W1 store), `LayoutGeometry` -> `RenderSource` adapter, `VITE_RENDERER=webgl` wiring (plan below)
+- [x] Wave 1: merge trunk `5d9af1a`, then `c56f779` (W3)
+- [x] Wave 1: zero-copy `fromLayoutGeometry`, W1 `instancePath.ts`, `VITE_RENDERER=webgl|pixi` (default pixi), shared `ViewerRenderer` type, `waitForRenderIdle` awaits `whenRenderIdle`
+- [x] Wave 1: W3 `OverlayLayer` attached in webgl mode, transparent GL clear, `onUnitsChanged`, WebGL2 minimap source in `Minimap.svelte`
+- [x] Wave 1: full Playwright suite green in both modes; gate (vitest, `pnpm check`, biome 76 warnings, build)
+- [x] Perf (a): sg13g2 GPU attribution (fill overdraw; outline skip and per-layer batching do not apply)
+- [x] Perf (b): Infinera long frames root-caused (V8 MajorGC, not uploads); per-frame allocation 5.27 MB -> 0.10 MB
+- [x] Perf (c): spatial chunks with per-chunk origins; 30 mm / 1 nm / 501k-polygon scene exact at 1 DBU/px
+- [x] Perf (d): impostors deferred (see Open issues)
+- [x] App benchmark `DevLog/benchmarks/devlog-008/webgl-app-2026-12-05.md`
 - [ ] Traversal speed on dense fits (deep-8 6.4 ms, tiny-cells 6.4 ms vs 4 ms target)
 
 ## Progress log
@@ -120,6 +128,99 @@ RenderSource (C2-shaped, typed arrays)        <- W1 store via trivial adapter at
   - Risk: stale document scope after `setRenderSource`. Fixed.
   - Nit: `parsePath` trimmed paths. Fixed (spaces are legal in names).
   - Left as is: degenerate collinear AREFs with more than 1e6 elements draw as one whole-array box at every zoom (coarse, never a gap).
+
+- 2026-12-05 (Wave 1, `da5b5c2`, `0efc64e`): merged trunk `5d9af1a`.
+  - `fromLayoutGeometry.ts`: zero copies, WeakMap-cached.
+  - `paths.ts` now delegates naming, escaping and parsing to W1's `instancePath.ts`. A test compares more than 1,000 segments with W1's `formatSegment` and resolves the 60 Infinera golden paths.
+  - `initializeViewerRenderer.ts`: `VITE_RENDERER` selection and the `ViewerRenderer` type; consumers switched to type-only imports.
+  - `e2eTestApi`: `waitForRenderIdle`, `setWorldViewport` and `fitToView` await `whenRenderIdle`; added `getRendererKind()`.
+  - No-gap ties: SwiftShader snaps vertices at 1/16 px (Vulkan minimum), so pixel centers within 1/16 px of an edge are now boundary ties. This replaces the exact BigInt test.
+  - gl specs skip outside the `chromium-gl` project.
+- 2026-12-05 (`469b2f0`, `a21824c`): merged trunk `c56f779` (W3).
+  - The GL canvas clears to (0, 0, 0, 0) (`transparentBackground`; readbacks stay opaque).
+  - `initializeViewerRenderer` attaches `new OverlayLayer(canvas, {fpsUpdateIntervalMs})` in webgl mode.
+  - `OverlayHost.onUnitsChanged` is called on every document or source load and when a host is attached.
+  - `Minimap.svelte` uses `createMinimapSource` plus the render-document bounds in webgl mode, re-armed by a scene version that ViewerCanvas bumps after each completed render.
+  - `viewer-smoke.spec.ts`: the two Pixi-only assertions are gated on `getRendererKind()`. Under webgl, the complete overview is null and `deep_hierarchy.gds` renders `complete` with no warning (C3).
+  - Screenshots checked: Infinera with grid underlay, scale bar, FPS/memory, minimap thumbnail and performance panel.
+- 2026-12-05 (`f4ce9ac`, `52af760`): Infinera long frames. Trace evidence and the allocation profile are in the benchmark file.
+  - Lattice functions got allocation-free `*Into` variants.
+  - Traversal and backend keep scratch arrays.
+- 2026-12-05 (`147638e`): spatial chunks.
+  - `chunking.ts`, draw units in `PreparedScene`, optional `RenderBatch.origin`.
+  - The builder emits exact chunks; prepare-time split for unchunked sources.
+  - `PickHit.batchIndex` added.
+  - New `flat-30mm` scene in unit tests, renderer screenshots and no-gap crops.
+- 2026-12-05 (`f690ff4`): PerformancePanel shows instances/proxies, draw calls, CPU/GPU frame and GPU memory in webgl mode (budget/LOD rows are Pixi-only).
+
+## Wave 1 results
+
+Gate (final state, `f690ff4` plus this DevLog):
+- vitest (whole repo): 47 files, 324 passed, 1 skipped.
+- `pnpm check`: svelte-check 0 errors, 0 warnings; tsc node and e2e clean.
+- biome on `./src`: 76 warnings, 0 errors (trunk `c56f779`: 76).
+- `pnpm build`: OK in both modes. The chunk-size warning is pre-existing (also in the baseline build log).
+
+Playwright, port 48121, logs in `artifacts/devlog-008/w2-wave1-2026-12-05/`:
+- Default (pixi) root config: 35 passed, 55 skipped, 0 failed. The skips are the gl specs (27 x 2 projects, they run in their own config) plus 1 pre-existing skip.
+- `VITE_RENDERER=webgl` root config: 35 passed, 55 skipped, 0 failed. This includes the overlay specs and the minimap spec.
+- gl config (`-c e2e/gl/playwright.config.ts`): 27 passed (24 + flat-30mm renderer screenshots + 3 flat-30mm no-gap crops).
+- History of webgl-mode failures, all fixed in scope:
+  - Before W3 landed: 4 failures, all `viewer-smoke.spec.ts` on desktop and iPad: `:28` `getCompleteOverviewTelemetry()` is null under webgl; `:102` expects `partial-depth`, but C3 renders `deep_hierarchy.gds` completely.
+  - Fixed by gating those assertions on `getRendererKind()` (spec outside the original W2 file list; edited to reach the 100%-green target).
+  - No failure needed overlays or the minimap once W3 landed.
+- One pixi-mode flake earlier in the day: viewer-smoke "Render did not become idle within 15000 ms" on desktop in one of 4 full runs. It passed alone twice and in all later full runs; treated as contention.
+
+## OverlayHost and MinimapSource (exact signatures)
+
+`src/lib/gl/WebGLRenderer.ts` (W3's `src/lib/overlays2d/OverlayHost.ts` is structurally identical; `OverlayLayer` implements both):
+
+```ts
+export interface OverlayHost {
+	onViewportChanged?(state: ViewportState, screen: { width: number; height: number }): void;
+	onCursorMoved?(screenX: number, screenY: number, worldX: number, worldY: number): void;
+	setGridVisible?(visible: boolean): void;
+	updateMeasurementOverlay?(
+		measurements: Map<string, DistanceMeasurement>,
+		activeMeasurement: ActiveMeasurement | null,
+		cursorWorldPos: { worldX: number; worldY: number } | null,
+		visible: boolean,
+		highlightedMeasurementId: string | null,
+		viewport: ViewportState,
+	): void;
+	onFrame?(fps: number): void;
+	/** Document units changed (every document or source load). */
+	onUnitsChanged?(units: { database: number; user: number }): void;
+	destroy?(): void;
+}
+```
+
+`src/lib/gl/minimapSource.ts`:
+
+```ts
+export interface MinimapSource {
+	/**
+	 * Draw the render scope into `ctx`, fitting `worldBBox` (uniform scale,
+	 * centered) into width x height pixels of the context's backing store (not
+	 * CSS px). `ctx` must have the identity transform; `drawInto` does not clear.
+	 */
+	drawInto(
+		ctx: CanvasRenderingContext2D,
+		worldBBox: BoundingBox,
+		width: number,
+		height: number,
+		layerVisibility?: ReadonlyMap<string, boolean> | Readonly<Record<string, boolean>>,
+	): { instances: number; proxies: number; ms: number };
+}
+
+export function createMinimapSource(
+	getScene: () => PreparedScene | null,
+	getRoots: () => readonly number[],
+	options: MinimapSourceOptions = {}, // { proxyPx?: number; maxFrameItems?: number; fillAlpha?: number }
+): MinimapSource;
+```
+
+Viewport states: `WebGLRenderer.getViewportState()` always returns the transform of the frame being drawn. There is no deferred re-render and no provisional transform. `flyTo` animation steps are real displayed states.
 
 ## Evidence
 
@@ -190,6 +291,14 @@ RenderSource (C2-shaped, typed arrays)        <- W1 store via trivial adapter at
 
 ## Cross-workstream requests
 
+Wave 1 (new):
+- W1 / `geometryParse.ts`:
+  - Pass `expandArrays: false` to `toLegacyDocument` when `VITE_RENDERER=webgl`. The WebGL2 path reads the store, and the expanded legacy document dominates the app heap (Infinera 36.4 MB). Any remaining legacy-document consumers (scene index, minimap fallback, statistics) must accept unexpanded `arrayCols`/`arrayRows`.
+  - Optional, for exactness beyond 2^24 DBU: emit per-tile `LayerBatch`es with an exact float64 `origin`, mirroring the optional `RenderBatch.origin`. `fromLayoutGeometry` would pass them through unchanged. Today a W1 cell wider than 2^24 DBU is rounded at the store; the renderer's prepare-time split restores culling but cannot restore exactness.
+- W8 / test owners: `viewer-smoke.spec.ts` now branches on `api.getRendererKind()` for the two Pixi-only assertions. Keep that pattern for new renderer-specific tests.
+
+Wave 0:
+
 - W1:
   - Confirm `colVector` = GDS displacement / count (matches); `polygonTriangleStart` in index entries (matches now).
   - Polylines carry `POLY_FLAG_POLYLINE` with zero triangles; the renderer draws zero-triangle polygons as lines in fill mode (compatible).
@@ -207,15 +316,21 @@ RenderSource (C2-shaped, typed arrays)        <- W1 store via trivial adapter at
    - deep-8: 87,381 items, 6.4 ms
    - tiny-cells: 100,000 proxies, 6.4 ms
    - Proposed fix: per-cell low-resolution occupancy impostors for subtrees under about 16 px, so visits are bounded by screen pixels.
-2. sg13g2 GPU time is 9.4 ms at fit and 14.3 ms p95 in motion, from 593-1,128 draw calls at DPR 2. Proposed fixes: merge small per-(cell, layer) draws into per-layer multi-draw, and skip outlines below 1 px.
-3. Two unexplained long frames on Infinera (30.9 ms during zoom, 27.7 ms at idle settle) in 2 of 3 samples. Suspected causes: a lazy upload burst, or GC.
-4. Big flat cells have no per-tile culling, and positions are exact only below 2^24 DBU of cell extent. Tile at upload, or in W1, if a real layout needs it.
+2. sg13g2 GPU time (9.7 ms at fit in the app, 14 ms p95 in harness motion) is fill overdraw: about 30 translucent fragments per pixel from 75 stacked top cells, x4 MSAA at DPR 2. It is not caused by outlines or draw count. Remaining levers change the image and need a decision: per-layer stencil (blend each pixel once per layer) or MSAA off at DPR >= 2 (11.5 -> 7.1 ms).
+3. Infinera: one V8 MajorGC (8.8-11.5 ms, `finalize incremental marking via task`) about 0.5 s after load can land in a frame (1 of 10 traced runs). Per-frame allocation is now 0.10 MB; the GC comes from load-time allocation outside the renderer.
+4. W1-store cells wider than 2^24 DBU are rounded at the store (see Cross-workstream requests); renderer-side chunks restore culling only.
 5. Degenerate collinear AREFs with more than 1e6 elements draw as one whole-array box at every zoom.
+6. Impostors for deep-8 / tiny-cells (Wave 1 item d): deferred. They need per-cell occupancy rasters, invalidation on layer visibility, and a no-gap rule for impostors. Fit traversal there is 6.4 ms, inside the frame budget.
+7. Layer color edits in the layer panel do not reach the WebGL2 main view or its minimap (colors come from the scene). This matches the main view before Wave 1; not in scope.
+8. PerformancePanel "Total Polygons" counts unique cell-local polygons under WebGL2, while "Visible Polygons" counts drawn occurrences, so visible can exceed total (Infinera 6,015 vs 1,992).
 
 ## Handoff
 
 - Branch `feature/devlog-008-webgl`, pushed. Run:
-  - Harness: `pnpm dev --port 48121`, then open `/gl-harness.html?scene=<name>`. Scenes: aref-1000x100, deep-8, far-2e31, transforms, tiny-cells, skewed-aref. A file input loads .gds/.gz.
+  - App in webgl mode: `VITE_RENDERER=webgl pnpm dev --port 48121` (default remains pixi).
+  - Full suite in webgl mode: `E2E_PORT=48121 VITE_RENDERER=webgl pnpm exec playwright test`.
+  - App benchmark: `node scripts/devlog-008/bench_viewer.mjs --label webgl-app --env VITE_RENDERER=webgl --port 48121`. It expects `artifacts/devlog-008/cache/`; this worktree uses a git-ignored relative symlink to the main worktree's cache.
+  - Harness: `pnpm dev --port 48121`, then open `/gl-harness.html?scene=<name>`. Scenes: aref-1000x100, deep-8, far-2e31, transforms, tiny-cells, skewed-aref, flat-30mm (`&chunk=0` disables chunking). A file input loads .gds/.gz.
   - Unit tests: `pnpm exec vitest run tests/gl`
   - Browser specs: `pnpm exec playwright test -c e2e/gl/playwright.config.ts`
   - Benchmark: `node e2e/gl/bench_gl.mjs --run-id <id> --corpus <cache dir>`
