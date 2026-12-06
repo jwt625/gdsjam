@@ -6,7 +6,8 @@
  * - ViewportManager: Manages viewport culling and visibility
  * - LODManager: Controls Level of Detail rendering optimization
  * - GDSRenderer: Renders GDS documents with polygon batching
- * - UI Overlays: FPS counter, coordinates, grid, and scale bar
+ * - OverlayLayer: Canvas2D grid, scale bar, coordinates, FPS and measurement overlays
+ *   (renderer-independent; this class only feeds it the viewport state)
  *
  * Architecture:
  * - Delegates responsibilities to focused, single-purpose modules
@@ -19,7 +20,7 @@
  * await renderer.renderGDSDocument(document);
  */
 
-import { Application, Container, type Graphics, Text } from "pixi.js";
+import { Application, Container, type Graphics } from "pixi.js";
 import type { BoundingBox, GDSDocument } from "../../types/gds";
 import {
 	FPS_UPDATE_INTERVAL,
@@ -33,15 +34,11 @@ import {
 	failedRenderDiagnostics,
 	renderStatusMessage,
 } from "../diagnostics/renderDiagnostics";
+import { OverlayLayer } from "../overlays2d/OverlayLayer";
 import { type RTreeItem, SpatialIndex } from "../spatial/RTree";
 import { InputController } from "./controls/InputController";
 import { LODManager } from "./lod/LODManager";
 import { ZoomLimits } from "./lod/ZoomLimits";
-import { CoordinatesDisplay } from "./overlays/CoordinatesDisplay";
-import { FPSCounter } from "./overlays/FPSCounter";
-import { GridOverlay } from "./overlays/GridOverlay";
-import { MeasurementOverlay } from "./overlays/MeasurementOverlay";
-import { ScaleBarOverlay } from "./overlays/ScaleBarOverlay";
 import {
 	type CompleteOverviewTelemetry,
 	generateCompleteOverview,
@@ -64,13 +61,7 @@ export interface DocumentRenderScope {
 export class PixiRenderer {
 	private app: Application;
 	private mainContainer: Container;
-	private gridContainer: Container;
-	private measurementContainer: Container;
 	private spatialIndex: SpatialIndex;
-	private fpsText: Text;
-	private memoryText: Text;
-	private scaleBarContainer: Container;
-	private coordsText: Text;
 	private allGraphicsItems: RTreeItem[] = [];
 	private isInitialized = false;
 	private maxPolygonsPerRender = MAX_POLYGONS_PER_RENDER;
@@ -78,8 +69,6 @@ export class PixiRenderer {
 	private fillPolygons = POLYGON_FILL_MODE;
 	private documentUnits = { database: 1e-9, user: 1e-6 };
 	private viewportUpdateTimeout: number | null = null;
-	private gridUpdateTimeout: number | null = null;
-	private scaleBarUpdateTimeout: number | null = null;
 	private currentDocument: GDSDocument | null = null;
 	private currentRenderScope: DocumentRenderScope | null = null;
 	private overviewContainer: Container | null = null;
@@ -104,12 +93,8 @@ export class PixiRenderer {
 	// GDS Renderer
 	private gdsRenderer!: GDSRenderer;
 
-	// UI Overlays
-	private fpsCounter!: FPSCounter;
-	private coordinatesDisplay!: CoordinatesDisplay;
-	private gridOverlay!: GridOverlay;
-	private scaleBarOverlay!: ScaleBarOverlay;
-	private measurementOverlay!: MeasurementOverlay;
+	// UI overlays (Canvas2D layer around the Pixi canvas)
+	private overlayLayer: OverlayLayer | null = null;
 
 	// Input Controllers
 	private inputController!: InputController;
@@ -127,41 +112,7 @@ export class PixiRenderer {
 	constructor() {
 		this.app = new Application();
 		this.mainContainer = new Container();
-		this.gridContainer = new Container();
-		this.measurementContainer = new Container();
-		this.scaleBarContainer = new Container();
 		this.spatialIndex = new SpatialIndex();
-
-		this.fpsText = new Text({
-			text: "FPS: 0",
-			style: {
-				fontFamily: "monospace",
-				fontSize: 14,
-				fill: 0x00ff00,
-			},
-		});
-		// Right-align the text so it doesn't overflow on the right
-		this.fpsText.anchor.set(1, 0);
-
-		this.memoryText = new Text({
-			text: "Mem: 0 MB",
-			style: {
-				fontFamily: "monospace",
-				fontSize: 14,
-				fill: 0x00ff00,
-			},
-		});
-		// Right-align the text so it doesn't overflow on the right
-		this.memoryText.anchor.set(1, 0);
-
-		this.coordsText = new Text({
-			text: "X: 0.00 µm, Y: 0.00 µm",
-			style: {
-				fontFamily: "monospace",
-				fontSize: 12,
-				fill: 0xcccccc,
-			},
-		});
 
 		// Use a stable function reference so add/removeEventListener pair correctly.
 		this.layerVisibilityChangeHandler = this.handleLayerVisibilityChange.bind(this);
@@ -175,7 +126,8 @@ export class PixiRenderer {
 		// biome-ignore lint/suspicious/noExplicitAny: Pixi.js Application init options are complex
 		const initOptions: any = {
 			canvas,
-			background: 0x1a1a1a,
+			// Transparent: the OverlayLayer underlay paints the background and grid below this canvas.
+			backgroundAlpha: 0,
 			antialias: true,
 			autoDensity: true,
 			resolution: window.devicePixelRatio || 1,
@@ -187,38 +139,16 @@ export class PixiRenderer {
 
 		await this.app.init(initOptions);
 
-		// Add containers in order: grid, main content, measurement overlay, UI overlays
-		this.app.stage.addChild(this.gridContainer);
+		// The stage holds only the layout; overlays live in the Canvas2D OverlayLayer.
 		this.app.stage.addChild(this.mainContainer);
-		this.app.stage.addChild(this.measurementContainer);
 
 		// Flip Y-axis to match GDSII coordinate system
 		this.mainContainer.scale.y = -1;
-		this.gridContainer.scale.y = -1;
-		// Note: measurementContainer does NOT flip Y-axis (renders in screen space)
 
-		// Add UI overlays
-		// Both texts are right-aligned (anchor at 1, 0), so x position is the right edge
-		this.fpsText.x = this.app.screen.width - 10;
-		this.fpsText.y = 10;
-		this.app.stage.addChild(this.fpsText);
-
-		this.memoryText.x = this.app.screen.width - 10;
-		this.memoryText.y = 28; // Position below FPS text
-		this.app.stage.addChild(this.memoryText);
-
-		this.app.stage.addChild(this.scaleBarContainer);
-
-		this.coordsText.x = this.app.screen.width - 200;
-		this.coordsText.y = this.app.screen.height - 30;
-		this.app.stage.addChild(this.coordsText);
-
-		// Initialize overlay modules
-		this.fpsCounter = new FPSCounter(this.fpsText, this.memoryText, FPS_UPDATE_INTERVAL);
-		this.coordinatesDisplay = new CoordinatesDisplay(this.coordsText);
-		this.gridOverlay = new GridOverlay(this.gridContainer, this.app);
-		this.scaleBarOverlay = new ScaleBarOverlay(this.scaleBarContainer, this.app);
-		this.measurementOverlay = new MeasurementOverlay(this.measurementContainer);
+		this.overlayLayer = new OverlayLayer(this.app.canvas, {
+			fpsUpdateIntervalMs: FPS_UPDATE_INTERVAL,
+		});
+		this.overlayLayer.setUnits(this.documentUnits);
 
 		this.app.ticker.add(this.onTick.bind(this));
 		this.mainContainer.eventMode = "static";
@@ -265,8 +195,7 @@ export class PixiRenderer {
 			}),
 		});
 
-		this.performGridUpdate();
-		this.performScaleBarUpdate();
+		this.syncOverlays();
 
 		// Listen for layer visibility changes
 		window.addEventListener("layer-visibility-changed", this.layerVisibilityChangeHandler);
@@ -276,12 +205,8 @@ export class PixiRenderer {
 	 * Render loop tick
 	 */
 	private onTick(): void {
-		// Update FPS counter
-		this.fpsCounter.onTick();
-
-		// Update overlay positions if window resized
-		this.fpsCounter.updatePosition(this.app.screen.width);
-		this.coordinatesDisplay.updatePosition(this.app.screen.width, this.app.screen.height);
+		// One rendered frame: feeds the FPS/memory readout
+		this.overlayLayer?.tick();
 	}
 
 	/**
@@ -326,8 +251,7 @@ export class PixiRenderer {
 		this.mainContainer.y = centerY - worldPos.y * this.mainContainer.scale.y;
 
 		this.updateViewport();
-		this.updateGrid();
-		this.updateScaleBar();
+		this.syncOverlays();
 		this.notifyViewportChanged();
 
 		return true;
@@ -347,8 +271,7 @@ export class PixiRenderer {
 		this.mainContainer.y += dy;
 
 		this.updateViewport();
-		this.updateGrid();
-		this.updateScaleBar();
+		this.syncOverlays();
 		this.notifyViewportChanged();
 
 		return true;
@@ -373,14 +296,8 @@ export class PixiRenderer {
 	 * Handle coordinates update from input controllers
 	 */
 	private handleCoordinatesUpdate(mouseX: number, mouseY: number): void {
-		this.coordinatesDisplay.update(
-			mouseX,
-			mouseY,
-			this.mainContainer.x,
-			this.mainContainer.y,
-			this.mainContainer.scale.x,
-			this.documentUnits,
-		);
+		this.syncOverlays();
+		this.overlayLayer?.setCursor(mouseX, mouseY);
 	}
 
 	/**
@@ -568,10 +485,9 @@ export class PixiRenderer {
 		// Update zoom thresholds based on current zoom
 		this.lodManager.updateZoomThresholds(Math.abs(this.mainContainer.scale.x));
 
-		// Swap containers: remove old, add new at correct z-index
-		// Z-order: gridContainer (0), mainContainer (1), UI overlays (2+)
+		// Swap containers: the stage holds only the main container (overlays are Canvas2D)
 		this.app.stage.removeChild(oldMainContainer);
-		this.app.stage.addChildAt(this.mainContainer, 1);
+		this.app.stage.addChildAt(this.mainContainer, 0);
 
 		// Destroy old graphics
 		for (const item of oldGraphicsItems) {
@@ -585,6 +501,7 @@ export class PixiRenderer {
 
 		// Clear flag
 		this.isRerendering = false;
+		this.syncOverlays();
 
 		// Now notify viewport change with correct bounds (was skipped during re-render)
 		this.notifyViewportChanged();
@@ -605,69 +522,24 @@ export class PixiRenderer {
 	}
 
 	/**
-	 * Update grid overlay (debounced)
+	 * Push the current viewport to the Canvas2D overlays (grid, scale bar, measurements).
+	 * The overlay layer coalesces redraws into one animation frame. Skipped while a re-render
+	 * temporarily swaps in a container with a provisional transform.
 	 */
-	private updateGrid(): void {
-		// Clear any pending grid update
-		if (this.gridUpdateTimeout !== null) {
-			clearTimeout(this.gridUpdateTimeout);
-		}
-
-		// Debounce grid updates - only update after 50ms of no movement
-		this.gridUpdateTimeout = window.setTimeout(() => {
-			this.performGridUpdate();
-			this.gridUpdateTimeout = null;
-		}, 50);
-	}
-
-	/**
-	 * Perform the actual grid update
-	 */
-	private performGridUpdate(): void {
-		const bounds = this.getViewportBounds();
-		const scale = this.mainContainer.scale.x;
-
-		this.gridOverlay.update(bounds, scale, this.gridOverlay.isVisible());
-		this.gridOverlay.updateTransform(
-			this.mainContainer.x,
-			this.mainContainer.y,
-			this.mainContainer.scale.x,
-			this.mainContainer.scale.y,
-		);
-	}
-
-	/**
-	 * Update scale bar (debounced)
-	 */
-	private updateScaleBar(): void {
-		// Clear any pending scale bar update
-		if (this.scaleBarUpdateTimeout !== null) {
-			clearTimeout(this.scaleBarUpdateTimeout);
-		}
-
-		// Debounce scale bar updates - only update after 50ms of no movement
-		this.scaleBarUpdateTimeout = window.setTimeout(() => {
-			this.performScaleBarUpdate();
-			this.scaleBarUpdateTimeout = null;
-		}, 50);
-	}
-
-	/**
-	 * Perform the actual scale bar update
-	 */
-	private performScaleBarUpdate(): void {
-		const bounds = this.getViewportBounds();
-		const scale = this.mainContainer.scale.x;
-
-		this.scaleBarOverlay.update(bounds, scale, this.documentUnits);
+	private syncOverlays(): void {
+		if (!this.overlayLayer || this.isRerendering) return;
+		this.overlayLayer.setViewport({
+			x: this.mainContainer.x,
+			y: this.mainContainer.y,
+			scale: this.mainContainer.scale.x,
+		});
 	}
 
 	/**
 	 * Toggle grid visibility
 	 */
 	toggleGrid(): void {
-		this.gridOverlay.toggleVisibility();
-		this.performGridUpdate();
+		this.overlayLayer?.toggleGrid();
 	}
 
 	/**
@@ -702,6 +574,7 @@ export class PixiRenderer {
 			? { topCellNames: [...renderScope.topCellNames], bounds: { ...renderScope.bounds } }
 			: { topCellNames: [...document.topCells], bounds: { ...document.boundingBox } };
 		this.documentUnits = document.units;
+		this.overlayLayer?.setUnits(document.units);
 
 		progressCallback?.(0, "Preparing to render...");
 		await new Promise((resolve) => setTimeout(resolve, 0));
@@ -881,8 +754,7 @@ export class PixiRenderer {
 		this.mainContainer.y = (this.app.screen.height + bounds.height * scale) / 2 + bounds.y * scale;
 
 		this.performViewportUpdate();
-		this.performGridUpdate();
-		this.performScaleBarUpdate();
+		this.syncOverlays();
 		this.notifyViewportChanged();
 
 		return true;
@@ -948,8 +820,7 @@ export class PixiRenderer {
 		this.mainContainer.y = state.y;
 		this.mainContainer.scale.set(state.scale, -state.scale);
 		this.updateViewport();
-		this.updateGrid();
-		this.updateScaleBar();
+		this.syncOverlays();
 		this.notifyViewportChanged();
 	}
 
@@ -1073,8 +944,7 @@ export class PixiRenderer {
 
 		// Trigger viewport update
 		this.updateViewport();
-		this.updateGrid();
-		this.updateScaleBar();
+		this.syncOverlays();
 
 		// Notify callback
 		this.notifyViewportChanged();
@@ -1102,8 +972,7 @@ export class PixiRenderer {
 
 		// Trigger viewport update
 		this.updateViewport();
-		this.updateGrid();
-		this.updateScaleBar();
+		this.syncOverlays();
 
 		// Notify callback
 		this.notifyViewportChanged();
@@ -1120,22 +989,20 @@ export class PixiRenderer {
 		visible: boolean,
 		highlightedMeasurementId: string | null,
 	): void {
-		if (!this.measurementOverlay) {
+		if (!this.overlayLayer) {
 			if (DEBUG_MEASUREMENT) {
-				console.warn("[PixiRenderer] measurementOverlay not initialized yet");
+				console.warn("[PixiRenderer] overlay layer not initialized yet");
 			}
 			return;
 		}
-		this.measurementOverlay.update(
+		this.syncOverlays();
+		this.overlayLayer.setMeasurements({
 			measurements,
 			activeMeasurement,
 			cursorWorldPos,
 			visible,
-			this.mainContainer.x,
-			this.mainContainer.y,
-			this.mainContainer.scale.x,
 			highlightedMeasurementId,
-		);
+		});
 	}
 
 	/**
@@ -1149,7 +1016,7 @@ export class PixiRenderer {
 		const zoomThresholds = this.lodManager.getZoomThresholds();
 
 		return {
-			fps: this.fpsCounter.getCurrentFPS(),
+			fps: this.overlayLayer?.getCurrentFPS() ?? 0,
 			visiblePolygons: this.visiblePolygonCount,
 			totalPolygons: this.totalRenderedPolygons,
 			polygonBudget: scaledBudget,
@@ -1180,6 +1047,8 @@ export class PixiRenderer {
 
 		// Remove event listener
 		window.removeEventListener("layer-visibility-changed", this.layerVisibilityChangeHandler);
+		this.overlayLayer?.destroy();
+		this.overlayLayer = null;
 		this.app.destroy(true, { children: true, texture: true });
 	}
 
@@ -1188,7 +1057,8 @@ export class PixiRenderer {
 	 */
 	resize(width: number, height: number): void {
 		this.app.renderer.resize(width, height);
-		this.fpsText.x = width - 80;
+		this.overlayLayer?.resize();
+		this.syncOverlays();
 	}
 
 	/**
@@ -1203,8 +1073,8 @@ export class PixiRenderer {
 			const width = parent.clientWidth;
 			const height = parent.clientHeight;
 			this.app.renderer.resize(width, height);
-			this.fpsCounter.updatePosition(width);
-			this.coordinatesDisplay.updatePosition(width, height);
+			this.overlayLayer?.resize();
+			this.syncOverlays();
 		}
 	}
 }
