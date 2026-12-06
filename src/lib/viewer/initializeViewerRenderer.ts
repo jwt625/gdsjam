@@ -9,11 +9,11 @@ import type { RenderSource } from "../gl/renderSource";
 import type { WebGLRenderer } from "../gl/WebGLRenderer";
 import type { DocumentRenderScope, PixiRenderer, ViewportState } from "../renderer/PixiRenderer";
 
-/** Renderer implementation selected at build time: `VITE_RENDERER=webgl|pixi` (default pixi). */
+/** Renderer implementation selected at build time: `VITE_RENDERER=webgl|pixi` (default webgl; pixi is a temporary fallback). */
 export type RendererKind = "pixi" | "webgl";
 
 export function selectedRendererKind(): RendererKind {
-	return import.meta.env.VITE_RENDERER === "webgl" ? "webgl" : "pixi";
+	return import.meta.env.VITE_RENDERER === "pixi" ? "pixi" : "webgl";
 }
 
 /** Methods every viewer consumer may call; both renderers implement them (DevLog-008 C3). */
