@@ -140,5 +140,6 @@ describe("LvsTree virtual window", () => {
 				expect(ids).toEqual(allRows.slice(first, last).map((r) => `lvs-row-${r.node.key}`));
 			}
 		}
-	});
+		// about 2 s locally; slower CI runners exceed the 5 s default (a regression hangs instead)
+	}, 30_000);
 });
