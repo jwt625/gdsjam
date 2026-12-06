@@ -44,7 +44,7 @@ Exact scope: no visual redesign. Same grid spacing rule, scale-bar steps and uni
 - `drawInto(ctx, worldBBox, widthPx, heightPx, layerVisibility)`: draw the layout so that `worldBBox` maps onto `[0, widthPx] x [0, heightPx]` device pixels (Y-up flip).
 - `GDSDocumentMinimapSource` implements it from the legacy `GDSDocument`:
   - traversal from `document.topCells` with `composeGDSHierarchyTransform` (absolute STRANS honored), no depth cutoff, no `skipInMinimap` holes, cycle guard by active path;
-  - an occurrence whose projected bbox is below `PROXY_PX` (2 device px... see constants) is drawn as a filled bbox in the dominant visible layer color and not descended;
+  - an occurrence whose projected bbox is below `proxyPx` (default 3 target pixels; the minimap target is device pixels) is drawn as a filled bbox in the dominant visible layer color and not descended;
   - AREF records that still carry `arrayCols/arrayRows` (future W1 compatibility adapter does not expand them) are treated as lattices: one proxy for the whole lattice when the projected pitch is below the threshold, otherwise per-element traversal; parser-expanded SREFs (today) work unchanged;
   - polygons are filled per polygon with alpha 0.8 in the layer color (same as the Pixi minimap), 2-point polylines stroked 1 px;
   - `$$$CONTEXT_INFO$$$` cells are not descended (same as today).

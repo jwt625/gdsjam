@@ -13,6 +13,7 @@
  */
 
 import type { BoundingBox } from "../../types/gds";
+import { formatDistance } from "../measurements/utils";
 import {
 	drawCoordinates,
 	drawFpsAndMemory,
@@ -59,6 +60,8 @@ export interface OverlayLayerSnapshot {
 	fpsText: string;
 	memoryText: string | null;
 	measurementCount: number;
+	/** Labels of the completed measurements, in drawing order. */
+	measurementLabels: string[];
 }
 
 const EMPTY_MEASUREMENTS: MeasurementOverlayState = {
@@ -249,6 +252,11 @@ export class OverlayLayer {
 			fpsText: this.fpsText,
 			memoryText: this.memorySupported ? this.memoryText : null,
 			measurementCount: this.measurementState.visible ? this.measurementState.measurements.size : 0,
+			measurementLabels: this.measurementState.visible
+				? [...this.measurementState.measurements.values()].map((measurement) =>
+						formatDistance(measurement.distanceMicrometers),
+					)
+				: [],
 		};
 	}
 
@@ -332,5 +340,8 @@ export class OverlayLayer {
 		data.coordinates = snapshot.coordinatesText;
 		data.fps = snapshot.fpsText;
 		data.measurementCount = String(snapshot.measurementCount);
+		data.measurementLabels = snapshot.measurementLabels.join("|");
+		data.width = String(snapshot.widthPx);
+		data.height = String(snapshot.heightPx);
 	}
 }

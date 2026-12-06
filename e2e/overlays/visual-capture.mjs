@@ -93,7 +93,7 @@ async function captureLayout(browser, file) {
 	const box = await page.getByTestId("viewer-canvas").boundingBox();
 	const shot = async (name, clip) => {
 		const path = join(outDir, `${id}-${name}-${label}.png`);
-		await page.screenshot({ path, clip });
+		await page.screenshot({ path, clip, timeout: 180_000 });
 		return path;
 	};
 	await shot("fit");
@@ -107,7 +107,7 @@ async function captureLayout(browser, file) {
 	await page.waitForTimeout(500);
 	const minimap = page.locator(".minimap-panel");
 	if (await minimap.isVisible()) {
-		await minimap.screenshot({ path: join(outDir, `${id}-minimap-${label}.png`) });
+		await minimap.screenshot({ path: join(outDir, `${id}-minimap-${label}.png`), timeout: 180_000 });
 	}
 	await page.keyboard.press("m");
 	await page.waitForTimeout(700);
