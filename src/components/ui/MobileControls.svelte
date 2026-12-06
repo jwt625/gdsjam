@@ -62,7 +62,7 @@ const {
 	commentPanelVisible = false,
 	editorModeActive = false,
 	measurementModeActive = false,
-	avoidRects = [],
+	avoidRects,
 }: Props = $props();
 
 let menuOpen = $state(false);
@@ -92,7 +92,7 @@ let suppressClick = false;
 
 const fabRect = $derived(
 	viewerRect
-		? resolveFabRect(liveOffset ?? savedOffset, viewerRect, windowSize.height, avoidRects)
+		? resolveFabRect(liveOffset ?? savedOffset, viewerRect, windowSize.height, avoidRects ?? [])
 		: null,
 );
 const placement = $derived<MenuPlacement | null>(
@@ -171,8 +171,17 @@ function handleFabPointerDown(event: PointerEvent) {
 	suppressClick = false;
 	if (event.button !== 0) return;
 	measure();
-	if (!fabRect) return;
-	press = { id: event.pointerId, x: event.clientX, y: event.clientY, rect: fabRect };
+	if (!viewerRect) return;
+	// Resolved here rather than read from the `fabRect` derived: reading a derived that `measure()`
+	// just invalidated from an event handler recomputes it outside the reactive graph, after which
+	// it stopped following `avoidRects` (DevLog-008-18).
+	const rect = resolveFabRect(
+		liveOffset ?? savedOffset,
+		viewerRect,
+		windowSize.height,
+		avoidRects ?? [],
+	);
+	press = { id: event.pointerId, x: event.clientX, y: event.clientY, rect };
 	(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
 }
 
@@ -194,7 +203,7 @@ function handleFabPointerMove(event: PointerEvent) {
 		rectToOffset(translateRect(press.rect, dx, dy), viewerRect),
 		viewerRect,
 		windowSize.height,
-		avoidRects,
+		avoidRects ?? [],
 	);
 	liveOffset = rectToOffset(rect, viewerRect);
 }

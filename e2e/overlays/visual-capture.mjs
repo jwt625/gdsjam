@@ -78,7 +78,7 @@ async function captureLayout(browser, file) {
 			);
 			api.selectRenderScope(real.length === 1 ? real[0] : null);
 		}
-		await api.waitForRenderIdle({ timeoutMs: 120_000 });
+		await api.waitForRenderIdle({ timeoutMs: 60_000 });
 	}, basename(file));
 	await page.waitForTimeout(3000);
 	await page
@@ -93,7 +93,7 @@ async function captureLayout(browser, file) {
 	const box = await page.getByTestId("viewer-canvas").boundingBox();
 	const shot = async (name, clip) => {
 		const path = join(outDir, `${id}-${name}-${label}.png`);
-		await page.screenshot({ path, clip, timeout: 180_000 });
+		await page.screenshot({ path, clip, timeout: 30_000 });
 		return path;
 	};
 	await shot("fit");
@@ -109,7 +109,7 @@ async function captureLayout(browser, file) {
 	if (await minimap.isVisible()) {
 		await minimap.screenshot({
 			path: join(outDir, `${id}-minimap-${label}.png`),
-			timeout: 180_000,
+			timeout: 30_000,
 		});
 	}
 	await page.keyboard.press("m");

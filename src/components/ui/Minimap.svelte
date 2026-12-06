@@ -18,7 +18,9 @@ import {
 	minimapPlacement,
 	parseMinimapState,
 	setDockedMinimapRect,
+	setMinimapRect,
 } from "../../lib/viewer/minimapDock";
+import { defaultMinimapPosition, viewerAreaNow } from "../../lib/viewer/panelLayout";
 import { layerStore } from "../../stores/layerStore";
 import { getPanelZIndex, panelZIndexStore } from "../../stores/panelZIndexStore";
 import type { BoundingBox, GDSDocument } from "../../types/gds";
@@ -92,11 +94,14 @@ let resizeSign = 1;
 // Load saved state from localStorage
 function loadState() {
 	try {
-		const state = parseMinimapState(localStorage.getItem(STORAGE_KEY));
+		const raw = localStorage.getItem(STORAGE_KEY);
+		const state = parseMinimapState(raw);
 		panelPosition = state.position;
 		if (state.size) panelSize = state.size;
 		isCollapsed = state.collapsed;
-		isDocked = state.docked;
+		// No saved state: docked (bottom of the layer column, else the viewer's corner) where
+		// docking is offered (DevLog-008-18).
+		isDocked = raw === null ? true : state.docked;
 	} catch (e) {
 		// Silently fail - state loading is not critical
 	}
@@ -132,11 +137,23 @@ function initDefaultPosition() {
 			height: Math.min(Math.max(defaultSize * 0.75, MIN_SIZE), MAX_SIZE),
 		};
 
-		// Position at bottom-right with 10px margin
-		panelPosition = {
-			x: viewportWidth - panelSize.width - 10,
-			y: viewportHeight - panelSize.height - 60, // Account for header
+		// Bottom-right, 10 px from the window's right edge, bottom above the coordinate readout row
+		// and the menu button (DevLog-008-18). Header strip and borders: measured, else 33 px.
+		const area = viewerAreaNow();
+		const chrome =
+			(headerElement?.offsetHeight ?? 0) > 0 ? (headerElement?.offsetHeight ?? 0) + 6 : 33;
+		const viewer = area?.rect ?? {
+			left: 0,
+			top: 0,
+			right: viewportWidth,
+			bottom: viewportHeight,
 		};
+		panelPosition = defaultMinimapPosition(
+			{ width: panelSize.width, height: panelSize.height + chrome },
+			viewer,
+			viewportWidth,
+			viewportHeight,
+		);
 	}
 }
 
@@ -246,18 +263,23 @@ function dockInto(node: HTMLElement, inColumn: boolean) {
 	return { update: apply };
 }
 
-/** Publish the corner-docked rectangle for the menu button and floating panels. */
+/**
+ * Publish the corner-docked rectangle (menu button, floating panels) and the in-viewer rectangle
+ * in any placement but the column (floating panels keep above it, DevLog-008-18).
+ */
 function publishReservedRect() {
-	if (placement !== "corner" || !visible || !panelElement) {
+	if (placement === "column" || !visible || !panelElement) {
 		setDockedMinimapRect(null);
+		setMinimapRect(null);
 		return;
 	}
 	const r = panelElement.getBoundingClientRect();
-	setDockedMinimapRect(
+	const rect =
 		r.width > 0 && r.height > 0
 			? { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
-			: null,
-	);
+			: null;
+	setDockedMinimapRect(placement === "corner" ? rect : null);
+	setMinimapRect(rect);
 }
 
 // Re-publish on placement and visibility changes (both read in publishReservedRect); the
@@ -265,8 +287,12 @@ function publishReservedRect() {
 // (side panel, LVS split, layer column).
 $effect(() => {
 	const panel = panelElement;
+	// Floating moves and resizes change the rect without a size change of the observed boxes.
+	void panelPosition;
+	void panelSize;
+	void isCollapsed;
 	publishReservedRect();
-	if (!panel || placement !== "corner" || typeof ResizeObserver === "undefined") return;
+	if (!panel || placement === "column" || typeof ResizeObserver === "undefined") return;
 	const observer = new ResizeObserver(() => publishReservedRect());
 	observer.observe(panel);
 	if (panel.parentElement) observer.observe(panel.parentElement);
@@ -537,6 +563,7 @@ onDestroy(() => {
 	window.removeEventListener("touchend", handlePointerUp);
 	stopFollowDock?.();
 	setDockedMinimapRect(null);
+	setMinimapRect(null);
 	minimapRenderer?.destroy();
 	minimapRenderer = null;
 });

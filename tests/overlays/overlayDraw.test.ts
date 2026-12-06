@@ -55,7 +55,7 @@ describe("overlay drawing", () => {
 		expect(text?.font).toBe("12px monospace");
 	});
 
-	it("right-aligns FPS and memory and places the coordinate readout", () => {
+	it("right-aligns FPS and memory and places the coordinate readout above the scale bar", () => {
 		const ctx = createRecordingContext();
 		drawFpsAndMemory(asOverlay(ctx), 800, "FPS: 60", "Mem: 25 MB");
 		drawCoordinates(asOverlay(ctx), 800, 600, "X: 1.000 µm, Y: 2.000 µm");
@@ -63,7 +63,8 @@ describe("overlay drawing", () => {
 		expect(texts[0]?.args).toEqual(["FPS: 60", 800 - 10 - 7 * 7, 19]);
 		expect(texts[1]?.args).toEqual(["Mem: 25 MB", 800 - 10 - 10 * 7, 37]);
 		expect(texts[0]?.fillStyle).toBe("rgb(0, 255, 0)");
-		expect(texts[2]?.args).toEqual(["X: 1.000 µm, Y: 2.000 µm", 600, 579]);
+		// Bottom left, box top at 600 - 64 = 536 (8 px above the scale bar ticks); baseline + 9.
+		expect(texts[2]?.args).toEqual(["X: 1.000 µm, Y: 2.000 µm", 20, 545]);
 	});
 
 	it("centers outlined labels with anchor 0.5", () => {

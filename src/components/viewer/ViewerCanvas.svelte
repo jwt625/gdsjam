@@ -10,6 +10,7 @@ import { DEBUG_MEASUREMENT } from "../../lib/debug";
 import { KeyboardShortcutManager } from "../../lib/keyboard/KeyboardShortcutManager";
 import type { ViewerRenderer } from "../../lib/viewer/initializeViewerRenderer";
 import { initializeViewerRenderer } from "../../lib/viewer/initializeViewerRenderer";
+import { dockedMinimapRect } from "../../lib/viewer/minimapDock";
 import { setupViewerCollabSync } from "../../lib/viewer/setupViewerCollabSync";
 import { ViewerCommentController } from "../../lib/viewer/ViewerCommentController";
 import { ViewerKeyModeController } from "../../lib/viewer/ViewerKeyModeController";
@@ -817,6 +818,9 @@ function handleMinimapNavigate(worldX: number, worldY: number, scale?: number) {
 	}
 }
 
+/** The menu button keeps clear of the minimap docked in the viewer's corner (DevLog-008-18). */
+const menuButtonAvoid = $derived($dockedMinimapRect ? [$dockedMinimapRect] : []);
+
 // Toggle minimap visibility
 function toggleMinimap() {
 	minimapVisible = !minimapVisible;
@@ -858,6 +862,7 @@ function toggleMinimap() {
 		{commentPanelVisible}
 		{editorModeActive}
 		{measurementModeActive}
+		avoidRects={menuButtonAvoid}
 	/>
 
 	<!-- Comment input modal -->

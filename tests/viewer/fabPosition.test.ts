@@ -181,3 +181,25 @@ describe("menuPlacement", () => {
 		expect(p.maxHeight).toBe(900 - 8 - (356 + 14));
 	});
 });
+
+describe("corner-docked minimap (DevLog-008-18)", () => {
+	it("the default spot moves left of the minimap, staying in the bottom row", () => {
+		// Minimap flush in the viewer corner, 271 x 236 (moving up or left costs about the same).
+		const minimap: Rect = { left: 1169, top: 625, right: 1440, bottom: 861 };
+		const def = resolveFabRect(null, viewer, WIN_H);
+		const r = resolveFabRect(null, viewer, WIN_H, [minimap]);
+		expect(r.bottom).toBe(def.bottom);
+		expect(r.right).toBe(minimap.left - FAB_MARGIN_PX);
+	});
+
+	it("a button dragged just into the minimap's top edge moves up, not across", () => {
+		const minimap: Rect = { left: 1169, top: 625, right: 1440, bottom: 861 };
+		const saved = rectToOffset(
+			{ left: 1300, top: 580, right: 1300 + FAB_SIZE_PX, bottom: 580 + FAB_SIZE_PX },
+			viewer,
+		);
+		const r = resolveFabRect(saved, viewer, WIN_H, [minimap]);
+		expect(r.left).toBe(1300);
+		expect(r.bottom).toBe(minimap.top - FAB_MARGIN_PX);
+	});
+});

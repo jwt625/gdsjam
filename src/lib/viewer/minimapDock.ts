@@ -66,6 +66,35 @@ export function setDockedMinimapRect(rect: Rect | null): void {
 	reserved.set(reservedValue);
 }
 
+const anyPlacement = writable<Rect | null>(null);
+let anyPlacementValue: Rect | null = null;
+
+/**
+ * Window rect of the minimap while it is visible inside the viewer (floating or corner-docked), or
+ * null (hidden, or in the dock column). Floating panels keep their bottom above it when they share
+ * columns (DevLog-008-18).
+ */
+export const minimapRect: Readable<Rect | null> = { subscribe: anyPlacement.subscribe };
+
+/** Minimap only: publish the in-viewer rectangle (null to clear). Unchanged values are not sent. */
+export function setMinimapRect(rect: Rect | null): void {
+	const old = anyPlacementValue;
+	if (
+		old === rect ||
+		(old &&
+			rect &&
+			old.left === rect.left &&
+			old.top === rect.top &&
+			old.right === rect.right &&
+			old.bottom === rect.bottom)
+	)
+		return;
+	anyPlacementValue = rect
+		? { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }
+		: null;
+	anyPlacement.set(anyPlacementValue);
+}
+
 export interface MinimapState {
 	position: { x: number; y: number };
 	size: { width: number; height: number } | null;

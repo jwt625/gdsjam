@@ -132,14 +132,12 @@ test("help modal opens with H and lists the current features", async ({
 	await expect(modal).toBeVisible();
 	await expect(modal).toContainText("Cycle fill: solid, pattern, outline");
 	await expect(modal).toContainText("folds it to a slim bar");
+	await expect(modal).toContainText("Reset Position in its menu puts it back");
 
 	const sections: Array<[string, string]> = [
 		["side-panel", "double-click the edge to reset the width"],
 		["selection", "goes up one level"],
-		[
-			"layers",
-			"Dock the layer panel to the right edge with its dock button; undock to float it again.",
-		],
+		["layers", "it folds to a rail when there is no room"],
 		[
 			"lvs",
 			"In the LVS view, drag the divider between the Hierarchy/Report column and the schematic to resize it.",

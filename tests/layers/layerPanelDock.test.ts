@@ -1,9 +1,13 @@
 import { get } from "svelte/store";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+	autoCollapse,
 	DOCK_GLUE_PX,
 	DOCK_SNAP_PX,
+	DOCK_VIEWER_MIN,
+	DOCK_WIDTH_MIN,
 	dockAllowed,
+	dockColumnSpace,
 	followRightEdge,
 	followViewerRightInset,
 	isSnapToDock,
@@ -119,5 +123,50 @@ describe("followViewerRightInset", () => {
 		viewerRightInset.set(300);
 		expect(x).toBe(width - 330);
 		expect(get(viewerRightInset)).toBe(300);
+	});
+
+	it("with glueOnlyAfterShift, a panel beside the column edge that was not moved stays", () => {
+		const width = window.innerWidth;
+		// Right edge 10 px left of where the column edge will be (placed beside the floating
+		// layer panel): docking does not move it, so undocking must not either.
+		let x = width - 300 - 10 - 316;
+		const start = x;
+		const stop = followViewerRightInset(
+			() => ({ x, width: 316 }),
+			(next) => {
+				x = next;
+			},
+			{ glueOnlyAfterShift: true },
+		);
+		viewerRightInset.set(300);
+		expect(x).toBe(start);
+		viewerRightInset.set(0);
+		expect(x).toBe(start);
+		// A panel the column pushed left comes back.
+		x = width - 330;
+		viewerRightInset.set(300);
+		expect(x).toBe(width - 630);
+		viewerRightInset.set(0);
+		expect(x).toBe(width - 330);
+		stop();
+	});
+});
+
+describe("auto-collapse of the docked column", () => {
+	it("space beside the viewer: window right minus viewer left minus 240", () => {
+		expect(dockColumnSpace(1440, 313)).toBe(1440 - 313 - DOCK_VIEWER_MIN);
+	});
+
+	it("folds below the minimum, unfolds only an automatic fold", () => {
+		const open = { collapsed: false, auto: false };
+		expect(autoCollapse(open, 300)).toBe(open);
+		expect(autoCollapse(open, DOCK_WIDTH_MIN)).toBe(open);
+		const folded = autoCollapse(open, DOCK_WIDTH_MIN - 1);
+		expect(folded).toEqual({ collapsed: true, auto: true });
+		expect(autoCollapse(folded, 100)).toBe(folded);
+		expect(autoCollapse(folded, DOCK_WIDTH_MIN)).toEqual({ collapsed: false, auto: false });
+		const user = { collapsed: true, auto: false };
+		expect(autoCollapse(user, 1000)).toBe(user);
+		expect(autoCollapse(user, 10)).toBe(user);
 	});
 });

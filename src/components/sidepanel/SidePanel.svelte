@@ -161,7 +161,6 @@ function handleHandleKeydown(event: KeyboardEvent) {
 		width: 32px;
 		height: 32px;
 		color: #777;
-		border-left: 2px solid transparent;
 		cursor: pointer;
 	}
 
@@ -170,10 +169,10 @@ function handleHandleKeydown(event: KeyboardEvent) {
 		background: rgba(255, 255, 255, 0.05);
 	}
 
+	/* Active: background and white icon only, no edge bar (stronger than the hover tint) */
 	.rail-button.active {
 		color: #fff;
-		border-left-color: #4a9eff;
-		background: rgba(74, 158, 255, 0.08);
+		background: rgba(74, 158, 255, 0.22);
 	}
 
 	.rail-button:focus-visible {

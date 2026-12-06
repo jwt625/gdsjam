@@ -6,6 +6,16 @@ import type {
 } from "../../lib/diagnostics/renderDiagnostics";
 import { followViewerRightInset } from "../../lib/layers/layerPanelDock";
 import type { ViewerRenderer } from "../../lib/viewer/initializeViewerRenderer";
+import { minimapRect } from "../../lib/viewer/minimapDock";
+import {
+	capPanelHeight,
+	defaultPanelX,
+	floatingBottomLimit,
+	floatingTop,
+	occupiedRects,
+	viewerArea,
+	viewerAreaNow,
+} from "../../lib/viewer/panelLayout";
 import { gdsStore } from "../../stores/gdsStore";
 import { getPanelZIndex, panelZIndexStore } from "../../stores/panelZIndexStore";
 import type { FileStatistics } from "../../types/gds";
@@ -56,19 +66,66 @@ function saveState() {
 	}
 }
 
+/** Panel box width (CSS `width`, border-box). */
+const DEFAULT_WIDTH = 316;
+let panelElement: HTMLDivElement | null = $state(null);
+
+/**
+ * No saved position: placed when first shown, below the FPS readout in the rightmost free slot
+ * along the viewer top (left of the floating layer panel by default), DevLog-008-18. Not saved
+ * until the user drags it.
+ */
 function initDefaultPosition() {
-	if (panelPosition.x === -1 || panelPosition.y === -1) {
-		panelPosition = { x: window.innerWidth - 300, y: 150 };
-	}
+	if (panelPosition.x !== -1 && panelPosition.y !== -1) return;
+	const area = viewerAreaNow();
+	if (!area) return;
+	const y = Math.round(floatingTop(area.rect));
+	const width = Math.max(panelElement?.offsetWidth ?? 0, DEFAULT_WIDTH);
+	const x = defaultPanelX(width, y, area.rect, occupiedRects(panelElement));
+	panelPosition = { x, y };
+	anchorRight = x + width;
 }
+
+/**
+ * While at its default spot the panel keeps its right edge where it was placed: its width follows
+ * the metrics text, which arrives after the first frame. A drag ends this.
+ */
+let anchorRight: number | null = null;
+function keepAnchor() {
+	if (anchorRight === null || !panelElement) return;
+	const x = Math.round(anchorRight - panelElement.offsetWidth);
+	if (x !== panelPosition.x) panelPosition = { ...panelPosition, x };
+}
+
+$effect(() => {
+	if (!visible) return;
+	initDefaultPosition();
+	const el = panelElement;
+	if (!el || typeof ResizeObserver === "undefined") return;
+	keepAnchor();
+	const observer = new ResizeObserver(keepAnchor);
+	observer.observe(el);
+	return () => observer.disconnect();
+});
+
+/** Expanded: bottom above the readout row, the menu button and the minimap below it. */
+const maxHeight = $derived(
+	isCollapsed || !$viewerArea || panelPosition.x === -1
+		? null
+		: capPanelHeight(
+				{ x: panelPosition.x, y: panelPosition.y, width: DEFAULT_WIDTH },
+				floatingBottomLimit($viewerArea.rect, $viewerArea.windowHeight),
+				[$minimapRect],
+			),
+);
 
 // Constrain panel position to be within viewport bounds
 function constrainPosition() {
+	if (panelPosition.x === -1 || panelPosition.y === -1) return;
 	const viewportWidth = window.innerWidth;
 	const viewportHeight = window.innerHeight;
 
-	// Panel min-width is 280px (from CSS)
-	const panelWidth = 280;
+	const panelWidth = DEFAULT_WIDTH;
 
 	// Constrain position
 	let newX = panelPosition.x;
@@ -112,7 +169,10 @@ function handlePointerMove(clientX: number, clientY: number) {
 	const dx = Math.abs(clientX - mouseDownPos.x);
 	const dy = Math.abs(clientY - mouseDownPos.y);
 	if (!isDragging && (dx > DRAG_THRESHOLD_PX || dy > DRAG_THRESHOLD_PX)) isDragging = true;
-	if (isDragging) panelPosition = { x: clientX - dragStart.x, y: clientY - dragStart.y };
+	if (isDragging) {
+		anchorRight = null;
+		panelPosition = { x: clientX - dragStart.x, y: clientY - dragStart.y };
+	}
 }
 
 function handlePointerEnd(clientX: number, clientY: number) {
@@ -200,14 +260,25 @@ let stopFollowDock: (() => void) | null = null;
 
 onMount(() => {
 	loadState();
-	initDefaultPosition();
 	window.addEventListener("resize", handleWindowResize);
 	stopFollowDock = followViewerRightInset(
-		() => ({ x: panelPosition.x, width: 280 }),
+		() =>
+			panelPosition.x === -1
+				? null
+				: { x: panelPosition.x, width: panelElement?.offsetWidth || DEFAULT_WIDTH },
 		(x) => {
+			if (anchorRight !== null) {
+				// Still the default spot: move the anchor, keep it unsaved.
+				anchorRight += x - panelPosition.x;
+				panelPosition = { ...panelPosition, x };
+				return;
+			}
 			panelPosition = { ...panelPosition, x };
 			saveState();
 		},
+		// Only a panel moved out of the column's way moves back with its edge (not one placed
+		// beside the floating layer panel, which returns there on undock).
+		{ glueOnlyAfterShift: true },
 	);
 	updateInterval = window.setInterval(() => {
 		if (renderer && visible) {
@@ -319,7 +390,8 @@ function formatDimension(um: number): string {
 		class="performance-panel"
 		class:collapsed={isCollapsed}
 		class:dragging={isDragging}
-		style="left: {panelPosition.x}px; top: {panelPosition.y}px; z-index: {$zIndex};"
+		bind:this={panelElement}
+		style="left: {panelPosition.x}px; top: {panelPosition.y}px; z-index: {$zIndex};{maxHeight === null ? '' : ` max-height: ${maxHeight}px;`}"
 		onmousedown={() => panelZIndexStore.bringToFront("performance")}
 	>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -500,7 +572,10 @@ function formatDimension(um: number): string {
 		font-family: monospace;
 		font-size: 11px;
 		color: #fff;
-		min-width: 280px;
+		/* Fixed width: the default slot (DevLog-008-18) must not depend on when the metrics text
+		   arrives, and the panel does not jitter as values change. */
+		width: 316px;
+		box-sizing: border-box;
 		max-height: calc(100vh - 50px);
 		overflow-y: auto;
 		-webkit-overflow-scrolling: touch;
@@ -560,15 +635,19 @@ function formatDimension(um: number): string {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
+		gap: 8px;
 	}
 
 	.label {
 		color: #aaa;
+		flex-shrink: 0;
 	}
 
 	.value {
 		color: #fff;
 		font-weight: bold;
+		text-align: right;
+		min-width: 0;
 	}
 
 	.value.good {

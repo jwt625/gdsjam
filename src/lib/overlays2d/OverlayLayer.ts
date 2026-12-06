@@ -18,6 +18,7 @@ import type { ActiveMeasurement, DistanceMeasurement } from "../measurements/typ
 import { formatDistance } from "../measurements/utils";
 import type { OverlayHost, OverlayHostViewportState } from "./OverlayHost";
 import {
+	type DrawnRect,
 	drawCoordinates,
 	drawFpsAndMemory,
 	drawMeasurements,
@@ -118,6 +119,11 @@ export class OverlayLayer implements OverlayHost {
 	private fpsText = "FPS: 0";
 	private memoryText = "Mem: 0 MB";
 
+	private drawnRects: {
+		coordinates: DrawnRect | null;
+		scaleBar: DrawnRect | null;
+		fps: DrawnRect | null;
+	} = { coordinates: null, scaleBar: null, fps: null };
 	private underlayDirty = true;
 	private overlayDirty = true;
 	private frameHandle: number | null = null;
@@ -386,14 +392,19 @@ export class OverlayLayer implements OverlayHost {
 			ctx.clearRect(0, 0, this.widthPx, this.heightPx);
 			drawMeasurements(ctx, this.viewport, this.measurementState);
 			const scaleBar = this.currentScaleBar();
-			if (scaleBar) drawScaleBar(ctx, this.heightPx, scaleBar);
-			drawFpsAndMemory(
+			this.drawnRects.scaleBar = scaleBar ? drawScaleBar(ctx, this.heightPx, scaleBar) : null;
+			this.drawnRects.fps = drawFpsAndMemory(
 				ctx,
 				this.widthPx,
 				this.fpsText,
 				this.memorySupported ? this.memoryText : null,
 			);
-			drawCoordinates(ctx, this.widthPx, this.heightPx, this.coordinatesText);
+			this.drawnRects.coordinates = drawCoordinates(
+				ctx,
+				this.widthPx,
+				this.heightPx,
+				this.coordinatesText,
+			);
 		}
 		this.underlayDirty = false;
 		this.overlayDirty = false;
@@ -412,5 +423,11 @@ export class OverlayLayer implements OverlayHost {
 		data.measurementLabels = snapshot.measurementLabels.join("|");
 		data.width = String(snapshot.widthPx);
 		data.height = String(snapshot.heightPx);
+		// Drawn text boxes in canvas CSS px, "left,top,right,bottom" (DevLog-008-18 overlap checks).
+		const box = (r: DrawnRect | null) =>
+			r ? [r.left, r.top, r.right, r.bottom].map((v) => Math.round(v)).join(",") : "";
+		data.coordinatesRect = box(this.drawnRects.coordinates);
+		data.scaleBarRect = box(this.drawnRects.scaleBar);
+		data.fpsRect = box(this.drawnRects.fps);
 	}
 }

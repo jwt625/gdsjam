@@ -50,7 +50,7 @@ function consoleErrors(messages: string[]): string[] {
 	);
 }
 
-async function renderIdle(page: Page, timeoutMs = 200_000) {
+async function renderIdle(page: Page, timeoutMs = 45_000) {
 	await page.evaluate(
 		(t) => (window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: t }),
 		timeoutMs,
@@ -63,7 +63,7 @@ async function loadSmallFixture(page: Page) {
 		const api = window.__GDSJAM_TEST__ as GDSJamTestApi;
 		const buffer = await (await fetch("/__e2e_fixture__/small.gds")).arrayBuffer();
 		await api.loadFixture(buffer, "non_default_dbu.gds");
-		await api.waitForRenderIdle({ timeoutMs: 60_000 });
+		await api.waitForRenderIdle({ timeoutMs: 20_000 });
 	});
 }
 
@@ -243,8 +243,8 @@ test("corner dock with the layer panel floating: size, navigation, panels, reloa
 	await page.addInitScript(() => {
 		if (!sessionStorage.getItem("minimap-dock-started")) {
 			sessionStorage.setItem("minimap-dock-started", "1");
-			localStorage.removeItem("layer-panel-state");
-			localStorage.removeItem("minimap-state");
+			localStorage.setItem("layer-panel-state", '{"docked":false}');
+			localStorage.setItem("minimap-state", '{"docked":false}');
 		}
 	});
 	await loadSmall(page);
@@ -422,8 +422,8 @@ test("column dock below the docked layer panel: no overlap, navigation, rail and
 	await page.addInitScript(() => {
 		if (!sessionStorage.getItem("minimap-column-started")) {
 			sessionStorage.setItem("minimap-column-started", "1");
-			localStorage.removeItem("layer-panel-state");
-			localStorage.removeItem("minimap-state");
+			localStorage.setItem("layer-panel-state", '{"docked":false}');
+			localStorage.setItem("minimap-state", '{"docked":false}');
 		}
 	});
 	await loadSmall(page);
@@ -587,7 +587,7 @@ test.describe("Infinera at 1440 x 900", () => {
 	}, testInfo) => {
 		test.skip(testInfo.project.name.includes("ipad"), "docking is offered from 1024 px up");
 		test.skip(!existsSync(infineraGdsPath), `Infinera GDS not cached in ${cacheDir}`);
-		test.setTimeout(420_000);
+		test.setTimeout(90_000);
 		const served: Record<string, { body: Buffer; type: string }> = {
 			[GDS_URL]: { body: await readFile(infineraGdsPath), type: "application/octet-stream" },
 			[LVS_URL]: { body: await readFile(infineraLvsPath), type: "application/json" },
@@ -604,8 +604,8 @@ test.describe("Infinera at 1440 x 900", () => {
 			});
 		});
 		await page.addInitScript(() => {
-			localStorage.removeItem("layer-panel-state");
-			localStorage.removeItem("minimap-state");
+			localStorage.setItem("layer-panel-state", '{"docked":false}');
+			localStorage.setItem("minimap-state", '{"docked":false}');
 			localStorage.removeItem("gdsjam_lvs_dock_width");
 			localStorage.setItem(
 				"gdsjam_side_panel",
@@ -703,30 +703,31 @@ test.describe("Infinera at 1440 x 900", () => {
 		await page.getByTestId("layer-dock-splitter").dblclick();
 		await expect.poll(async () => (await geometry(page)).slot.width).toBeCloseTo(COLUMN_WIDTH, 0);
 
-		// LVS splitter moved right until the viewer is at its 240 px minimum and the column gives
-		// way to about 150 px: the minimap redraws at the narrower width. (All the way right the
-		// column gives way entirely, as before this change.)
+		// LVS splitter moved right until the column would get about 150 px next to the viewer's
+		// 240 px: the column folds to its rail (DevLog-008-18) instead of being squeezed, and the
+		// minimap moves to the viewer's corner; dragged back, the column and minimap return.
 		const sp = await page.getByTestId("lvs-splitter").boundingBox();
 		if (!sp) throw new Error("no splitter");
 		await page.mouse.move(sp.x + 2, sp.y + sp.height / 2);
 		await page.mouse.down();
 		await page.mouse.move(lvs.innerWidth - 240 - 150, sp.y + sp.height / 2, { steps: 8 });
 		await page.mouse.up();
-		await expect.poll(async () => (await geometry(page)).slot.width).toBeLessThan(200);
-		await expect
-			.poll(async () => (await geometry(page)).viewerCanvas.width)
-			.toBeGreaterThanOrEqual(239);
-		const narrow = await geometry(page);
-		if (!narrow.minimap || !narrow.layerPanel) throw new Error("column parts missing");
-		expect(Math.abs(narrow.minimap.width - narrow.slot.width)).toBeLessThanOrEqual(1);
-		// (sub-pixel rounding of the flexed slot width)
-		expect(narrow.layerPanel.width).toBeLessThanOrEqual(narrow.slot.width + 1);
-		await expect
-			.poll(async () => {
-				const g = await geometry(page);
-				return g.map ? g.map.backingW - Math.round(g.map.width * g.dpr) : 999;
-			})
-			.toBe(0);
+		await expect(page.getByTestId("layer-dock-expand")).toBeVisible();
+		await expect(panel).toHaveAttribute("data-placement", "corner");
+		const folded = await geometry(page);
+		if (!folded.layerPanel || !folded.minimap) throw new Error("rail or minimap missing");
+		expect(Math.round(folded.layerPanel.width)).toBe(33);
+		expect(Math.abs(folded.layerPanel.right - folded.innerWidth)).toBeLessThanOrEqual(1);
+		expect(Math.abs(folded.minimap.right - folded.wrapper.right)).toBeLessThanOrEqual(1);
+		await expectCrisp(page);
+		const back = await page.getByTestId("lvs-splitter").boundingBox();
+		if (!back) throw new Error("no splitter");
+		await page.mouse.move(back.x + 2, back.y + back.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(back.x - 300, back.y + back.height / 2, { steps: 8 });
+		await page.mouse.up();
+		await expect(panel).toHaveAttribute("data-placement", "column");
+		await expect.poll(async () => (await geometry(page)).slot.width).toBeCloseTo(COLUMN_WIDTH, 0);
 		await expectMinimapNavigation(page);
 		expect(consoleErrors(consoleMessages)).toEqual([]);
 	});
@@ -740,8 +741,8 @@ test("docked layer column: splitter drag, bounds, keys, double-click reset, relo
 	await page.addInitScript(() => {
 		if (!sessionStorage.getItem("dock-width-started")) {
 			sessionStorage.setItem("dock-width-started", "1");
-			localStorage.removeItem("layer-panel-state");
-			localStorage.removeItem("minimap-state");
+			localStorage.setItem("layer-panel-state", '{"docked":false}');
+			localStorage.setItem("minimap-state", '{"docked":false}');
 		}
 	});
 	await loadSmall(page);
