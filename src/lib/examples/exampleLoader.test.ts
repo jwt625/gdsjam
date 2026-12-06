@@ -2,6 +2,7 @@
  * Tests for the example loader module
  */
 
+import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	DecompressionError,
@@ -10,6 +11,7 @@ import {
 	loadExample,
 	ValidationError,
 } from "./exampleLoader";
+import { gunzip, isGzipData } from "./gunzip";
 import type { Example } from "./types";
 
 // Mock the gdsLoader module
@@ -32,14 +34,29 @@ const mockExample: Example = {
 	isCompressed: false,
 };
 
-// Reserved for future compressed file tests
-// const _mockCompressedExample: Example = {
-// 	...mockExample,
-// 	id: "test-compressed",
-// 	name: "Test Compressed",
-// 	url: "https://example.com/test.gds.gz",
-// 	isCompressed: true,
-// };
+const mockCompressedExample: Example = {
+	...mockExample,
+	id: "test-compressed",
+	name: "Test Compressed",
+	url: "https://example.com/test.gds.gz",
+	isCompressed: true,
+};
+
+function binaryResponse(bytes: Uint8Array) {
+	return {
+		ok: true,
+		headers: new Headers({
+			"content-type": "application/gzip",
+			"content-length": String(bytes.length),
+		}),
+		body: new ReadableStream({
+			start(controller) {
+				controller.enqueue(bytes);
+				controller.close();
+			},
+		}),
+	};
+}
 
 describe("loadExample", () => {
 	beforeEach(() => {
@@ -226,6 +243,47 @@ describe("loadExample", () => {
 
 		const result = await loadExample(exampleWithSpaces);
 		expect(result.fileName).toBe("My_Test_File.gds");
+	});
+});
+
+describe("file names", () => {
+	it("replaces characters that are not valid in file names", async () => {
+		global.fetch = vi.fn().mockResolvedValue(binaryResponse(new Uint8Array([1, 2, 3])));
+		const result = await loadExample({ ...mockExample, name: "PIC 1.6 Tb/s (demo)" });
+		expect(result.fileName).toBe("PIC_1.6_Tb-s_(demo).gds");
+	});
+});
+
+describe("gzip examples", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("decompresses a gzip example with the native DecompressionStream", async () => {
+		const plain = new Uint8Array(4096).map((_, index) => (index * 7) % 251);
+		global.fetch = vi.fn().mockResolvedValue(binaryResponse(gzipSync(plain)));
+
+		const result = await loadExample(mockCompressedExample);
+
+		expect(result.fileName).toBe("Test_Compressed.gds");
+		expect(new Uint8Array(result.arrayBuffer)).toEqual(plain);
+	});
+
+	it("throws DecompressionError for corrupt gzip data", async () => {
+		const corrupt = gzipSync(new Uint8Array(1024).fill(3)).subarray(0, 20);
+		global.fetch = vi.fn().mockResolvedValue(binaryResponse(corrupt));
+
+		await expect(loadExample(mockCompressedExample)).rejects.toThrow(DecompressionError);
+	});
+});
+
+describe("gunzip", () => {
+	it("round-trips bytes and detects the gzip magic number", async () => {
+		const plain = new TextEncoder().encode("HEADER BGNLIB ".repeat(100));
+		const compressed = gzipSync(plain);
+		expect(isGzipData(compressed)).toBe(true);
+		expect(isGzipData(plain)).toBe(false);
+		expect(Array.from(new Uint8Array(await gunzip(compressed)))).toEqual(Array.from(plain));
 	});
 });
 

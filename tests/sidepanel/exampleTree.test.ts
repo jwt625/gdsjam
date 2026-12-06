@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+import {
+	buildExampleTree,
+	type ExampleFolderNode,
+	exampleMatches,
+	flattenExampleTree,
+	formatExampleSize,
+} from "../../src/components/sidepanel/examples/exampleTree";
+import { EXAMPLES } from "../../src/lib/examples/examples";
+import type { Example } from "../../src/lib/examples/types";
+
+function example(id: string, folder?: string, extra: Partial<Example> = {}): Example {
+	return {
+		id,
+		name: id,
+		description: "",
+		category: "demo",
+		source: "other",
+		attribution: "",
+		sourceUrl: "https://example.com",
+		license: "MIT",
+		url: `https://example.com/${id}.gds`,
+		fileSizeMB: 0.1,
+		isCompressed: false,
+		folder,
+		...extra,
+	};
+}
+
+describe("buildExampleTree", () => {
+	const list = [
+		example("a", "photonics/gdsfactory"),
+		example("b", "digital/tinytapeout"),
+		example("c", "photonics/reconstructions", { name: "Infinera PIC" }),
+		example("d", "photonics"),
+		example("e"),
+	];
+
+	it("nests folders in first-appearance order, folders before examples, with counts", () => {
+		const root = buildExampleTree(list);
+		const names = root.children.map((n) => (n.kind === "folder" ? `${n.name}/` : n.example.id));
+		expect(names).toEqual(["photonics/", "digital/", "e"]);
+		const photonics = root.children[0] as ExampleFolderNode;
+		expect(photonics.count).toBe(3);
+		expect(
+			photonics.children.map((n) => (n.kind === "folder" ? `${n.name}/` : n.example.id)),
+		).toEqual(["gdsfactory/", "reconstructions/", "d"]);
+		expect(root.count).toBe(5);
+	});
+
+	it("filters by query and drops empty folders", () => {
+		const root = buildExampleTree(list, "infinera");
+		expect(root.count).toBe(1);
+		const rows = flattenExampleTree(root, new Set());
+		expect(rows.map((r) => (r.node.kind === "folder" ? r.node.path : r.node.example.id))).toEqual([
+			"photonics",
+			"photonics/reconstructions",
+			"c",
+		]);
+		expect(rows.map((r) => r.depth)).toEqual([0, 1, 2]);
+	});
+
+	it("hides children of collapsed folders", () => {
+		const rows = flattenExampleTree(buildExampleTree(list), new Set(["photonics"]));
+		expect(rows.map((r) => (r.node.kind === "folder" ? r.node.path : r.node.example.id))).toEqual([
+			"photonics",
+			"digital",
+			"digital/tinytapeout",
+			"b",
+			"e",
+		]);
+	});
+
+	it("matches every term across name, description, attribution, folder and license", () => {
+		const ex = example("x", "digital/ihp", { attribution: "Symbiotic EDA", license: "GPL-3.0" });
+		expect(exampleMatches(ex, "ihp symbiotic")).toBe(true);
+		expect(exampleMatches(ex, "gpl")).toBe(true);
+		expect(exampleMatches(ex, "ihp photonics")).toBe(false);
+		expect(exampleMatches(ex, "   ")).toBe(true);
+	});
+
+	it("formats sizes", () => {
+		expect(formatExampleSize(0.115)).toBe("115 KB");
+		expect(formatExampleSize(2.04)).toBe("2.04 MB");
+	});
+});
+
+describe("example metadata", () => {
+	it("gives every example a unique id and a folder", () => {
+		expect(new Set(EXAMPLES.map((e) => e.id)).size).toBe(EXAMPLES.length);
+		for (const e of EXAMPLES) {
+			expect(e.folder, e.id).toMatch(/^[a-z0-9-]+(\/[a-z0-9-]+)*$/);
+		}
+	});
+
+	it("uses https URLs, and lvsUrl only where a manifest exists", () => {
+		for (const e of EXAMPLES) {
+			expect(e.url.startsWith("https://"), e.id).toBe(true);
+			if (e.lvsUrl) expect(e.lvsUrl, e.id).toMatch(/^https:\/\/.+\.lvs\.json$/);
+		}
+		expect(EXAMPLES.filter((e) => e.lvsUrl).map((e) => e.id)).toEqual(["infinera-pic"]);
+	});
+
+	it("describes the Infinera reconstruction", () => {
+		const infinera = EXAMPLES.find((e) => e.id === "infinera-pic");
+		expect(infinera).toMatchObject({
+			category: "photonics",
+			folder: "photonics/reconstructions",
+			source: "other",
+			license: "derived reconstruction, educational use",
+			url: "https://huggingface.co/datasets/jwt625/gdsii/resolve/main/infinera_pic_layout_20261205.gds",
+			lvsUrl:
+				"https://huggingface.co/datasets/jwt625/gdsii/resolve/main/infinera_pic_layout_20261205.lvs.json",
+			fileSizeMB: 2.04,
+			isCompressed: false,
+		});
+		expect(infinera?.attribution).toContain("evilmonkeyz");
+		expect(infinera?.attribution).toContain("outside5sigma.com");
+	});
+});
