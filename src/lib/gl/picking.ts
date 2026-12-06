@@ -417,8 +417,24 @@ export function pickAll(context: PickContext, options: PickOptions = {}): PickHi
 			const [j0, j1] = axisRange(region, "v", rows);
 			if (j0 > j1) continue;
 			if (elemPx < context.proxyPx && (colPx < context.proxyPx || rowPx < context.proxyPx)) {
-				// Collapsed lattice region: the hit is the whole array occurrence.
+				// Collapsed lattice region: the hit is the whole array occurrence, but
+				// only when an element box actually meets the tolerance box (same
+				// per-row intervals as the frame traversal).
 				if (!includeProxies) continue;
+				let nearest: { minX: number; minY: number; maxX: number; maxY: number } | null = null;
+				for (let j = j0; j <= Math.min(j1, j0 + 256) && !nearest; j++) {
+					const [i0, i1] = intervalAt(region, "v", j, cols);
+					if (i0 > i1) continue;
+					const ox = i0 * cpx + j * rpx;
+					const oy = i0 * cpy + j * rpy;
+					nearest = {
+						minX: (wb[0] as number) + ox,
+						minY: (wb[1] as number) + oy,
+						maxX: (wb[2] as number) + ox,
+						maxY: (wb[3] as number) + oy,
+					};
+				}
+				if (!nearest) continue;
 				const e = new Float64Array(FRAME_STRIDE);
 				composeChildFrame(frame, 0, refs, r, 0, 0, e, 0);
 				const whole = arrayWorldBox(wb, cpx, cpy, rpx, rpy, cols, rows);
@@ -435,7 +451,7 @@ export function pickAll(context: PickContext, options: PickOptions = {}): PickHi
 						segments[r] as string,
 					),
 					inside: false,
-					distance: distanceToBox(context.worldX, context.worldY, whole),
+					distance: distanceToBox(context.worldX, context.worldY, nearest),
 					area: (whole.maxX - whole.minX) * (whole.maxY - whole.minY),
 					rank: -1,
 				});

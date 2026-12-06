@@ -355,6 +355,15 @@ export class WebGLRenderer {
 		options: { fit?: boolean } = {},
 	): void {
 		const sourceChanged = this.source !== source;
+		if (
+			sourceChanged &&
+			this.currentDocument &&
+			this.sourceCache.get(this.currentDocument) !== source
+		) {
+			// A direct source replaces the document-backed one: drop the stale document scope.
+			this.currentDocument = null;
+			this.currentRenderScope = null;
+		}
 		if (sourceChanged) {
 			let scene = this.sceneCache.get(source);
 			if (!scene) {

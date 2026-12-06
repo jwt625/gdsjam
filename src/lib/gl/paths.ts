@@ -106,7 +106,8 @@ export interface ParsedSegment {
 const SUFFIX = /^(.*)\[(\d+),(\d+)\]$/;
 
 export function parsePath(path: string): ParsedSegment[] {
-	const trimmed = path.trim();
+	// No trimming: spaces are legal in instance names (same as W1's parser).
+	const trimmed = path;
 	if (trimmed === "" || trimmed === "/") return [];
 	const body = trimmed.startsWith("/") ? trimmed.slice(1) : trimmed;
 	return body.split("/").map((segment) => {

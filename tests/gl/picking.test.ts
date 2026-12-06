@@ -162,4 +162,17 @@ describe("picking", () => {
 			expect(hits[0]?.[0]?.path).toBe(path);
 		}
 	});
+
+	it("does not pick a collapsed array from empty space beyond its last element", () => {
+		const b = new RenderSourceBuilder("row");
+		const layer = b.layer(1, 0);
+		const dot = b.cell("dot");
+		b.rect(dot, layer, 0, 0, 10, 10);
+		const top = b.cell("top");
+		b.aref(top, dot, { name: "row", cols: 1000, rows: 1, colPitch: [20, 0], rowPitch: [0, 0] });
+		const source = b.build();
+		// 0.1 px/DBU: pitch 2 px, element 1 px -> collapsed. Last element ends at x = 19990.
+		expect(pickAll(context(source, 25_000, 5, 0.1))).toEqual([]);
+		expect(pick(context(source, 10_000, 5, 0.1))?.[0]?.path).toBe("/row");
+	});
 });

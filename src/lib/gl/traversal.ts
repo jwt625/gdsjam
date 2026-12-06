@@ -32,6 +32,9 @@ export const DEFAULT_MAX_FRAME_ITEMS = 400_000;
  */
 export const INSTANCE_STRIDE = 8;
 
+/** Absolute bound on AREF elements enumerated in one frame once the cap is no longer enforced. */
+export const HARD_ELEMENT_LIMIT = 1_000_000;
+
 /** Packed proxy stride in float32: 4 corners (x, y) of a convex quad, ring order. */
 export const PROXY_STRIDE = 8;
 
@@ -90,6 +93,8 @@ export interface FrameTelemetry {
 	effectiveProxyPx: number;
 	/** True when a cap hit switched proxies to screen-bin coalescing. */
 	proxiesCoalesced: boolean;
+	/** Frame stopped at HARD_ELEMENT_LIMIT enumerated AREF elements (incomplete; should not happen in practice). */
+	truncated: boolean;
 }
 
 function grow<T extends Float64Array | Float32Array | Int32Array | Uint32Array>(
@@ -182,6 +187,8 @@ export class FrameBuilder {
 	private instCount = 0;
 	private proxyCount = 0;
 	private aborted = false;
+	private truncated = false;
+	private enumerated = 0;
 	// Per-cell bucket counts (reset via touched list).
 	private cellCounts = new Uint32Array(0);
 	private cellOffsets = new Uint32Array(0);
@@ -234,6 +241,7 @@ export class FrameBuilder {
 			capHits: 0,
 			effectiveProxyPx: options.proxyPx,
 			proxiesCoalesced: false,
+			truncated: false,
 		};
 		if (this.cellCounts.length < scene.cellCount) {
 			this.cellCounts = new Uint32Array(scene.cellCount);
@@ -263,7 +271,7 @@ export class FrameBuilder {
 				enforceCap ? options.maxFrameItems : Infinity,
 				telemetry,
 			);
-			if (!this.aborted) break;
+			if (!this.aborted || this.truncated) break;
 			telemetry.capHits++;
 			// Coarsen: larger proxy threshold, and proxies coalesced into screen bins.
 			proxyPx = Math.max(proxyPx * 2, 1);
@@ -272,6 +280,7 @@ export class FrameBuilder {
 		telemetry.effectiveProxyPx = proxyPx;
 		if (this.coalesce) this.flushBins();
 		telemetry.proxiesCoalesced = this.coalesce;
+		telemetry.truncated = this.truncated;
 		this.pack(scene, camera, telemetry);
 		telemetry.traversalMs = performance.now() - start;
 		return telemetry;
@@ -287,6 +296,27 @@ export class FrameBuilder {
 		const base = sp * FRAME_STRIDE;
 		for (let k = 0; k < FRAME_STRIDE; k++) this.stackFrame[base + k] = frame[fo + k] as number;
 		this.sp = sp + 1;
+	}
+
+	/**
+	 * Push one enumerated AREF element. Enumerations count toward the frame cap
+	 * (C3: never unbounded), so a huge lattice of cells that cannot be proxied
+	 * (absolute-STRANS subtrees, overlapping elements) aborts and coarsens
+	 * instead of growing the stack. Past HARD_ELEMENT_LIMIT with the cap no
+	 * longer enforced, the frame is truncated and reported.
+	 */
+	private pushElement(cellId: number, frame: Float64Array, cap: number): void {
+		this.enumerated++;
+		if (this.enumerated > cap) {
+			this.aborted = true;
+			return;
+		}
+		if (this.enumerated > HARD_ELEMENT_LIMIT) {
+			this.aborted = true;
+			this.truncated = true;
+			return;
+		}
+		this.push(cellId, frame, 0);
 	}
 
 	private emitInstance(cellId: number, frame: Float64Array, fo: number, cap: number): void {
@@ -535,6 +565,8 @@ export class FrameBuilder {
 		this.instCount = 0;
 		this.proxyCount = 0;
 		this.aborted = false;
+		this.truncated = false;
+		this.enumerated = 0;
 		this.sp = 0;
 		telemetry.visitedNodes = 0;
 		telemetry.culledNodes = 0;
@@ -692,7 +724,7 @@ export class FrameBuilder {
 			for (let j = 0; j < rows && !this.aborted; j++) {
 				for (let i = 0; i < cols && !this.aborted; i++) {
 					composeChildFrame(frame, 0, refs, r, i * pcx + j * prx, i * pcy + j * pry, tmp, 0);
-					this.push(child, tmp, 0);
+					this.pushElement(child, tmp, cap);
 				}
 			}
 			return;
@@ -755,7 +787,7 @@ export class FrameBuilder {
 			for (let j = 0; j < rows && !this.aborted; j++) {
 				for (let i = 0; i < cols && !this.aborted; i++) {
 					composeChildFrame(frame, 0, refs, r, i * pcx + j * prx, i * pcy + j * pry, tmp, 0);
-					this.push(child, tmp, 0);
+					this.pushElement(child, tmp, cap);
 				}
 			}
 			return;
@@ -783,7 +815,7 @@ export class FrameBuilder {
 						this.emitInstance(child, tmp, 0, cap);
 					} else {
 						composeChildFrame(frame, 0, refs, r, ox, oy, tmp, 0);
-						this.push(child, tmp, 0);
+						this.pushElement(child, tmp, cap);
 					}
 				}
 			}

@@ -455,4 +455,41 @@ describe("canonical GDS hierarchy composition", () => {
 			expect(report.spurious, `zoom ${zoom}`).toBe(0);
 		}
 	});
+
+	it("bounds AREF enumeration of absolute-STRANS cells (never unbounded stack)", () => {
+		const b = new RenderSourceBuilder("tainted-array");
+		const layer = b.layer(1, 0);
+		const leaf = b.cell("leaf");
+		b.rect(leaf, layer, 0, 0, 10, 10);
+		const via = b.cell("via");
+		b.sref(via, leaf, { name: "abs", rotation: 90, absoluteRotation: true });
+		const top = b.cell("top");
+		b.aref(top, via, {
+			name: "vias",
+			cols: 3000,
+			rows: 3000,
+			colPitch: [20, 0],
+			rowPitch: [0, 20],
+		});
+		const source = b.build();
+		const scene = prepareScene(source);
+		const frame = new FrameBuilder();
+		const camera: Camera = {
+			centerX: 30_000,
+			centerY: 30_000,
+			scale: 0.02,
+			widthCss: 1440,
+			heightCss: 900,
+		};
+		const t0 = performance.now();
+		const telemetry = frame.traverse(scene, [{ cellId: top }], camera, {
+			proxyPx: 3,
+			maxFrameItems: 10_000,
+			maxCapRetries: 2,
+			visible: visibilityMask(scene, () => true),
+		});
+		expect(telemetry.capHits).toBe(2);
+		expect(telemetry.truncated).toBe(true);
+		expect(performance.now() - t0).toBeLessThan(20_000);
+	}, 60_000);
 });
