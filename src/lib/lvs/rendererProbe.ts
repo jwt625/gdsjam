@@ -326,6 +326,15 @@ abstract class OverlayProbe implements LayoutProbe {
 		return b;
 	}
 
+	/** What a click at a client position would pick (null outside the layout canvas or on nothing). */
+	pickClient(clientX: number, clientY: number): LayoutPickHit | null {
+		const r = this.host.canvas.getBoundingClientRect();
+		const x = clientX - r.left;
+		const y = clientY - r.top;
+		if (x < 0 || y < 0 || x > r.width || y > r.height) return null;
+		return this.pickAt(x, y);
+	}
+
 	// ---------- pointer ----------
 	private local(ev: PointerEvent): { x: number; y: number } {
 		const r = this.host.canvas.getBoundingClientRect();

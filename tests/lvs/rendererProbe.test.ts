@@ -164,6 +164,16 @@ describe("GeometryLayoutProbe (renderers without pick/highlight)", () => {
 		off();
 		p.destroy();
 	});
+	it("answers what a click at a client position would pick", () => {
+		const host = makeHost(renderer, { geometry, topCellName: "TOP" });
+		host.canvas.getBoundingClientRect = () =>
+			({ left: 10, top: 20, width: 1000, height: 1000, x: 10, y: 20 }) as DOMRect;
+		const p = createRendererProbe(host);
+		expect(p.pickClient(512.5, 517.5)).toEqual({ path: "/tx1/mmi", level: 2 });
+		expect(p.pickClient(5, 517.5)).toBeNull();
+		p.destroy();
+	});
+
 	it("keeps highlight sets and removes its overlay on destroy", () => {
 		const host = makeHost(renderer, { geometry, topCellName: "TOP" });
 		const p = createRendererProbe(host);

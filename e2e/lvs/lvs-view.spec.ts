@@ -49,6 +49,7 @@ interface LvsE2EHandle {
 		getClientRect(path: string): { x: number; y: number; width: number; height: number } | null;
 		activeHighlight: readonly { paths: string[]; color: string }[];
 		capabilities: { highlight: string; pick: string };
+		pickClient(x: number, y: number): { path: string; level: number } | null;
 	};
 }
 
@@ -131,16 +132,19 @@ test("Infinera example: LVS tab, split view, tree to layout and layout to tree",
 	await expect(page.getByTestId("lvs-capability")).toHaveText(
 		rendererKind === "webgl" ? "exact highlight" : "box highlight",
 	);
-	// the viewer starts at the dock's right edge (the dock includes its splitter)
+	// the viewer starts at the dock's right edge (the dock includes its splitter); Pixi re-renders
+	// the whole layout after the resize, which can block the page for several seconds
 	await expect
-		.poll(() =>
-			page.evaluate(() => {
-				const d = document.querySelector("[data-testid='lvs-dock']")?.getBoundingClientRect();
-				const c = document
-					.querySelector("canvas[data-testid='viewer-canvas']")
-					?.getBoundingClientRect();
-				return d && c && c.width > 100 ? Math.abs(c.x - (d.x + d.width)) : 999;
-			}),
+		.poll(
+			() =>
+				page.evaluate(() => {
+					const d = document.querySelector("[data-testid='lvs-dock']")?.getBoundingClientRect();
+					const c = document
+						.querySelector("canvas[data-testid='viewer-canvas']")
+						?.getBoundingClientRect();
+					return d && c && c.width > 100 ? Math.abs(c.x - (d.x + d.width)) : 999;
+				}),
+			{ timeout: 30_000 },
 		)
 		.toBeLessThanOrEqual(1);
 	await page.waitForFunction(
@@ -160,9 +164,6 @@ test("Infinera example: LVS tab, split view, tree to layout and layout to tree",
 	// 4. Select TX TE1 in the tree: the layout highlights it and flies to it.
 	const te1 = manifest.hierarchy.find((h) => h.id === "tx1_te");
 	expect(te1?.layout?.paths?.[0]).toBeTruthy();
-	const before = await page.evaluate(() =>
-		(window.__GDSJAM_TEST__ as GDSJamTestApi).getWorldViewport(),
-	);
 	await page.getByTestId("lvs-tree").getByRole("searchbox").fill("TE1");
 	const row = page
 		.getByTestId("lvs-tree")
@@ -181,24 +182,24 @@ test("Infinera example: LVS tab, split view, tree to layout and layout to tree",
 			{ timeout: 10_000 },
 		)
 		.toBe(true);
-	// fly-to: the view zooms in and centers on the block
+	// fly-to: the view centers on the block and the block fills most of the view in one axis
 	await expect
 		.poll(
 			async () =>
-				page.evaluate(
-					({ p, w0 }) => {
-						const h = (window as unknown as { __GDSJAM_LVS__: LvsE2EHandle }).__GDSJAM_LVS__;
-						const b = h.probe.bbox(p);
-						const v = (window.__GDSJAM_TEST__ as GDSJamTestApi).getWorldViewport();
-						if (!b) return "no bbox";
-						const cx = (b.minX + b.maxX) / 2;
-						const cy = (b.minY + b.maxY) / 2;
-						const inside = cx > v.minX && cx < v.maxX && cy > v.minY && cy < v.maxY;
-						const zoomed = v.maxX - v.minX < 0.8 * w0;
-						return inside && zoomed ? "ok" : `center inside ${inside}, zoomed ${zoomed}`;
-					},
-					{ p: blockPath, w0: before.maxX - before.minX },
-				),
+				page.evaluate((p) => {
+					const h = (window as unknown as { __GDSJAM_LVS__: LvsE2EHandle }).__GDSJAM_LVS__;
+					const b = h.probe.bbox(p);
+					const v = (window.__GDSJAM_TEST__ as GDSJamTestApi).getWorldViewport();
+					if (!b) return "no bbox";
+					const cx = (b.minX + b.maxX) / 2;
+					const cy = (b.minY + b.maxY) / 2;
+					const inside = cx > v.minX && cx < v.maxX && cy > v.minY && cy < v.maxY;
+					const fill = Math.max(
+						(b.maxX - b.minX) / (v.maxX - v.minX),
+						(b.maxY - b.minY) / (v.maxY - v.minY),
+					);
+					return inside && fill > 0.5 && fill <= 1 ? "ok" : `center inside ${inside}, fill ${fill}`;
+				}, blockPath),
 			{ timeout: 10_000 },
 		)
 		.toBe("ok");
@@ -220,19 +221,30 @@ test("Infinera example: LVS tab, split view, tree to layout and layout to tree",
 				}[];
 			};
 		};
-		// the largest TE1 component whose center is visible on the layout canvas (not under a panel)
+		// the largest TE1 component with a visible point on the layout canvas (not under a panel)
+		// that the active probe picks inside that component (exact pick needs a point on geometry)
+		const within = (hit: string, p: string) => hit === p || hit.startsWith(`${p}/`);
 		let best: { id: string; path: string; x: number; y: number; area: number } | null = null;
 		for (const c of idx.manifest.components) {
 			if (c.subsystem !== "tx1_te" || c.layout.match === "none" || !c.layout.paths[0]) continue;
 			const r = h.probe.getClientRect(c.layout.paths[0]);
 			if (!r || r.width < 10 || r.height < 10) continue;
-			const x = r.x + r.width / 2;
-			const y = r.y + r.height / 2;
-			if (x < view.left + 4 || x > view.right - 4 || y < view.top + 4 || y > view.bottom - 4)
-				continue;
-			if (document.elementFromPoint(x, y) !== canvas) continue;
 			const area = r.width * r.height;
-			if (!best || area > best.area) best = { id: c.id, path: c.layout.paths[0], x, y, area };
+			if (best && area <= best.area) continue;
+			const path = c.layout.paths[0];
+			search: for (let j = 1; j < 8; j++) {
+				for (let i = 1; i < 8; i++) {
+					const x = r.x + (r.width * i) / 8;
+					const y = r.y + (r.height * j) / 8;
+					if (x < view.left + 4 || x > view.right - 4 || y < view.top + 4 || y > view.bottom - 4)
+						continue;
+					if (document.elementFromPoint(x, y) !== canvas) continue;
+					const hit = h.probe.pickClient(x, y);
+					if (!hit || !within(hit.path, path)) continue;
+					best = { id: c.id, path, x, y, area };
+					break search;
+				}
+			}
 		}
 		return best;
 	});
