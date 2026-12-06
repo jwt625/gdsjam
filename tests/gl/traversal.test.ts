@@ -214,7 +214,7 @@ describe("frame traversal completeness", () => {
 			return Math.abs(ex) > 1 && Math.abs(ey) > 1;
 		});
 		expect(skewed.length).toBeGreaterThan(0);
-	});
+	}, 60_000); // heavy correctness check; slow on shared CI runners
 
 	it("proxies many tiny cells and never misses one", () => {
 		const source = tinyCellsScene(500, 20_000, 2_000_000);

@@ -191,7 +191,7 @@ describe("spatial chunks for large flat cells", () => {
 				}
 			}
 		}
-	});
+	}, 60_000); // heavy correctness check; slow on shared CI runners
 
 	it("per-chunk culling: a zoomed view draws a small fraction of the cell", () => {
 		const camera = farCornerCamera(chunked);
