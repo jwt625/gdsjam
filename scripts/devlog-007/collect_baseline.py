@@ -132,8 +132,12 @@ def command_output(command: list[str]) -> str:
 
 
 def renderer_contract_facts() -> dict[str, Any]:
+    renderer_path = ROOT / "src/lib/renderer/rendering/GDSRenderer.ts"
+    if not renderer_path.exists():
+        # The legacy renderer and its polygon budget were removed on 2026-12-05 (DevLog-008-07).
+        return {"legacy_renderer_present": False}
     config = (ROOT / "src/lib/config.ts").read_text(encoding="utf-8")
-    renderer = (ROOT / "src/lib/renderer/rendering/GDSRenderer.ts").read_text(encoding="utf-8")
+    renderer = renderer_path.read_text(encoding="utf-8")
     default_budget_match = re.search(
         r"VITE_MAX_POLYGONS_PER_RENDER\s*\|\|\s*([\d_]+)", config
     )
