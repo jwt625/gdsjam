@@ -335,3 +335,7 @@ Wave 0:
   - Browser specs: `pnpm exec playwright test -c e2e/gl/playwright.config.ts`
   - Benchmark: `node e2e/gl/bench_gl.mjs --run-id <id> --corpus <cache dir>`
 - `window.__GL_HARNESS__` exposes load, viewport, pick, highlight, `noGapCheck`, `measure` and `loseContext` for agents.
+
+## 2026-12-05 Orchestrator note: default switched to WebGL2
+
+At the user's request, the trunk `feature/devlog-008-integration` now defaults to the WebGL2 renderer. `VITE_RENDERER=pixi` selects the legacy Pixi renderer as a temporary fallback until W8 removes it. Commands above that pass `VITE_RENDERER=webgl` still work; the default run is now the webgl run.
