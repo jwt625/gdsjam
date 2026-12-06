@@ -7,6 +7,8 @@ import { readGDSGeometry } from "../../src/lib/geometry/binaryReader";
 import {
 	arrayElementPaths,
 	childrenOf,
+	decodeInstanceName,
+	encodeInstanceName,
 	occurrenceBBox,
 	parseInstancePath,
 	resolveInstancePath,
@@ -63,7 +65,7 @@ describe("C1 instance paths", () => {
 			"/tx1/arm@1",
 			"/tx1/arm@2",
 			"/tx1/@3",
-			"/tx1/@4",
+			"/tx1/bad%2Fname",
 			"/tx1/dots",
 			"/tx1/ghost",
 		]);
@@ -82,6 +84,57 @@ describe("C1 instance paths", () => {
 		// Context-cell META properties are not instance names.
 		const context = geometry.idByName.get("$$$CONTEXT_INFO$$$") as number;
 		expect([...childrenOf(geometry, context)][0]?.segment).toBe("@0");
+	});
+
+	it("percent-encodes hostile instance names and round-trips them (C1 amendment)", () => {
+		const names = [
+			"a@b",
+			"x[1,2]",
+			"100%",
+			"p/q",
+			"%2F",
+			"%40@%",
+			"with space",
+			"名前",
+			"]]@@//%%[[",
+		];
+		const gds = new GDSWriter().beginLibrary();
+		gds.beginCell("LEAF").rect(1, 0, 0, 0, 10, 10).endCell();
+		gds.beginCell("TOP");
+		names.forEach((name, i) => {
+			gds.sref("LEAF", 100 * i, 0, { name });
+		});
+		gds
+			.sref("LEAF", 0, 500, { name: "dup/x" })
+			.sref("LEAF", 0, 600, { name: "dup/x" })
+			.sref("LEAF", 0, 700, { name: "" });
+		gds.endCell();
+		const geometry = readGDSGeometry(gds.endLibrary().bytes());
+		const top = geometry.idByName.get("TOP") as number;
+		const paths = [...childrenOf(geometry, top)].map((child) => child.path);
+		expect(paths).toEqual([
+			"/a%40b",
+			"/x%5B1,2%5D",
+			"/100%25",
+			"/p%2Fq",
+			"/%252F",
+			"/%2540%40%25",
+			"/with space",
+			"/名前",
+			"/%5D%5D%40%40%2F%2F%25%25%5B%5B",
+			"/dup%2Fx@9",
+			"/dup%2Fx@10",
+			"/@11",
+		]);
+		paths.forEach((path, i) => {
+			const parsed = parseInstancePath(path);
+			if (i < names.length) expect(parsed?.[0]?.name).toBe(names[i]);
+			const resolved = resolveInstancePath(geometry, top, path);
+			expect(resolved.ok && resolved.value.path).toBe(path);
+			expect(resolved.ok && resolved.value.steps[0]?.refIndex).toBe(i);
+		});
+		expect(encodeInstanceName("a%b/c[d]e@f")).toBe("a%25b%2Fc%5Bd%5De%40f");
+		expect(decodeInstanceName("a%25b%2fc%5Bd%5De%40f%20")).toBe("a%b/c[d]e@f%20");
 	});
 
 	it("enumerates children lazily", () => {

@@ -136,8 +136,9 @@ export interface CellGeometry {
 	hierarchicalBBox: Float64Array;
 	/** Batches sorted by ascending layerId. */
 	batches: LayerBatch[];
+	/** Read-only; cells without references share one empty table. */
 	references: ReferenceTable;
-	/** Child names of unresolved references, keyed by reference index. */
+	/** Child names of unresolved references, keyed by reference index. Read-only; may be shared between cells. */
 	unresolvedNames: Map<number, string>;
 	texts: GeometryText[];
 	polygonCount: number;

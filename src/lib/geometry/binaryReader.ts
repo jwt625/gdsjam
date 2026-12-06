@@ -1182,6 +1182,23 @@ export function readGDSGeometry(
 	for (let i = 0; i < refChild.length; i++)
 		refChild[i] = childIds[refChildName[i] as number] as number;
 	const cellBBoxes = new Float64Array(pendingCells.length * 10);
+	// Cells without references share one empty table and one empty map (fewer JS objects per cell).
+	const emptyReferences: ReferenceTable = {
+		count: 0,
+		child: refChild.subarray(0, 0),
+		affine: refAffine.subarray(0, 0),
+		kind: refKind.subarray(0, 0),
+		cols: refCols.subarray(0, 0),
+		rows: refRows.subarray(0, 0),
+		colVector: refColVector.subarray(0, 0),
+		rowVector: refRowVector.subarray(0, 0),
+		nameIndex: refNameIndex.subarray(0, 0),
+		ordinal: refOrdinal.subarray(0, 0),
+		flags: refFlags.subarray(0, 0),
+		rotation: refRotation.subarray(0, 0),
+		magnification: refMagnification.subarray(0, 0),
+	};
+	const noUnresolvedNames = new Map<number, string>();
 
 	const cells: CellGeometry[] = pendingCells.map((pending, id) => {
 		const bboxBase = 10 * id;
@@ -1209,24 +1226,28 @@ export function readGDSGeometry(
 		}));
 		const r0 = pending.refStart;
 		const r1 = pending.refStart + pending.refCount;
-		const references: ReferenceTable = {
-			count: pending.refCount,
-			child: refChild.subarray(r0, r1),
-			affine: refAffine.subarray(6 * r0, 6 * r1),
-			kind: refKind.subarray(r0, r1),
-			cols: refCols.subarray(r0, r1),
-			rows: refRows.subarray(r0, r1),
-			colVector: refColVector.subarray(2 * r0, 2 * r1),
-			rowVector: refRowVector.subarray(2 * r0, 2 * r1),
-			nameIndex: refNameIndex.subarray(r0, r1),
-			ordinal: refOrdinal.subarray(r0, r1),
-			flags: refFlags.subarray(r0, r1),
-			rotation: refRotation.subarray(r0, r1),
-			magnification: refMagnification.subarray(r0, r1),
-		};
-		const unresolvedNames = new Map<number, string>();
+		const references: ReferenceTable =
+			pending.refCount === 0
+				? emptyReferences
+				: {
+						count: pending.refCount,
+						child: refChild.subarray(r0, r1),
+						affine: refAffine.subarray(6 * r0, 6 * r1),
+						kind: refKind.subarray(r0, r1),
+						cols: refCols.subarray(r0, r1),
+						rows: refRows.subarray(r0, r1),
+						colVector: refColVector.subarray(2 * r0, 2 * r1),
+						rowVector: refRowVector.subarray(2 * r0, 2 * r1),
+						nameIndex: refNameIndex.subarray(r0, r1),
+						ordinal: refOrdinal.subarray(r0, r1),
+						flags: refFlags.subarray(r0, r1),
+						rotation: refRotation.subarray(r0, r1),
+						magnification: refMagnification.subarray(r0, r1),
+					};
+		let unresolvedNames = noUnresolvedNames;
 		for (let i = 0; i < pending.refCount; i++) {
 			if (references.child[i] === UNRESOLVED_CELL) {
+				if (unresolvedNames === noUnresolvedNames) unresolvedNames = new Map();
 				unresolvedNames.set(i, childNames[refChildName[r0 + i] as number] as string);
 			}
 		}

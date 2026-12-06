@@ -172,6 +172,8 @@ await withModules(
 				segment:
 					"unique instance name | name@ordinal (duplicated name) | @ordinal (unnamed); ordinal = 0-based SREF/AREF record index in the parent cell",
 				instanceName: "PROPVALUE of PROPATTR 0 on SREF/AREF (kfactory PROPID.NAME)",
+				encoding:
+					"instance names are percent-encoded in segments: % / [ ] @ as %25 %2F %5B %5D %40; nothing else is escaped",
 				arrayElement:
 					"[col,row], 0-based; an AREF segment without suffix addresses the whole array",
 				level0: "/",

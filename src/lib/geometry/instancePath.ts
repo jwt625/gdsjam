@@ -8,8 +8,9 @@
  * it addresses the whole array. Level = number of segments; the top cell
  * itself is `/` (level 0).
  *
- * Names containing `/`, `@`, `[` or `]` cannot be written unambiguously and
- * are treated as unnamed.
+ * Instance names are percent-encoded in segments: `%` `/` `[` `]` `@` become
+ * `%25` `%2F` `%5B` `%5D` `%40`; no other character is escaped. Parsing
+ * decodes exactly these five. An empty name counts as unnamed.
  */
 import { composeReferenceAffine, identityAffine } from "./affine";
 import { subtreeBBoxInContext, unionLatticeBBox } from "./hierarchy";
@@ -58,7 +59,35 @@ export interface ParsedSegment {
 }
 
 const SEGMENT_PATTERN = /^([^/@[\]]*)(?:@(\d+))?(?:\[(\d+),(\d+)\])?$/;
-const VALID_NAME = /^[^/@[\]]+$/;
+const ENCODE_PATTERN = /[%/[\]@]/g;
+const DECODE_PATTERN = /%(25|2F|5B|5D|40)/gi;
+const ENCODE_TABLE: Record<string, string> = {
+	"%": "%25",
+	"/": "%2F",
+	"[": "%5B",
+	"]": "%5D",
+	"@": "%40",
+};
+const DECODE_TABLE: Record<string, string> = {
+	"25": "%",
+	"2F": "/",
+	"5B": "[",
+	"5D": "]",
+	"40": "@",
+};
+
+/** Percent-encode the five C1 reserved characters of an instance name. */
+export function encodeInstanceName(name: string): string {
+	return name.replace(ENCODE_PATTERN, (character) => ENCODE_TABLE[character] as string);
+}
+
+/** Inverse of encodeInstanceName; other `%` sequences are left as written. */
+export function decodeInstanceName(text: string): string {
+	return text.replace(
+		DECODE_PATTERN,
+		(_match, hex: string) => DECODE_TABLE[hex.toUpperCase()] as string,
+	);
+}
 
 const nameCounts = new WeakMap<ReferenceTable, Map<number, number>>();
 
@@ -84,7 +113,7 @@ export function referenceName(
 	const index = cell.references.nameIndex[refIndex] as number;
 	if (index < 0) return undefined;
 	const name = geometry.strings[index] as string;
-	return VALID_NAME.test(name) ? name : undefined;
+	return name === "" ? undefined : name;
 }
 
 /** Segment for reference `refIndex` of `cell`, without an array suffix. */
@@ -98,7 +127,8 @@ export function formatSegment(
 	const name = referenceName(geometry, cell, refIndex);
 	if (name === undefined) return `@${ordinal}`;
 	const count = siblingNameCounts(refs).get(refs.nameIndex[refIndex] as number) ?? 0;
-	return count === 1 ? name : `${name}@${ordinal}`;
+	const encoded = encodeInstanceName(name);
+	return count === 1 ? encoded : `${encoded}@${ordinal}`;
 }
 
 export function formatInstancePath(geometry: LayoutGeometry, steps: readonly PathStep[]): string {
@@ -113,7 +143,8 @@ export function formatInstancePath(geometry: LayoutGeometry, steps: readonly Pat
 }
 
 export function parseInstancePath(path: string): ParsedSegment[] | null {
-	const trimmed = path.trim();
+	// No trimming: spaces are legal, unescaped name characters.
+	const trimmed = path;
 	if (trimmed === "" || trimmed === "/") return [];
 	if (!trimmed.startsWith("/")) return null;
 	const segments: ParsedSegment[] = [];
@@ -122,7 +153,7 @@ export function parseInstancePath(path: string): ParsedSegment[] | null {
 		if (!match || text === "") return null;
 		const [, name, ordinal, col, row] = match;
 		const segment: ParsedSegment = {};
-		if (name) segment.name = name;
+		if (name) segment.name = decodeInstanceName(name);
 		if (ordinal !== undefined) segment.ordinal = Number(ordinal);
 		if (col !== undefined && row !== undefined) {
 			segment.col = Number(col);
