@@ -6,6 +6,7 @@ import { lvsRenderer } from "./components/lvs/lvsIntegration";
 import SidePanel from "./components/sidepanel/SidePanel.svelte";
 import ErrorToast from "./components/ui/ErrorToast.svelte";
 import FileUpload from "./components/ui/FileUpload.svelte";
+import FooterInfo from "./components/ui/FooterInfo.svelte";
 import HeaderBar from "./components/ui/HeaderBar.svelte";
 import HelpModal from "./components/ui/HelpModal.svelte";
 import LoadingOverlay from "./components/ui/LoadingOverlay.svelte";
@@ -659,17 +660,14 @@ onDestroy(() => {
 	{#if !fullscreenMode}
 		{#if !embedMode}
 			<div class="controls-info">
-				<p class="footer-text keyboard-shortcuts">
-					Controls: Ctrl/Cmd+O to open file | Mouse wheel to zoom | Middle mouse or Space+Drag to pan | Arrow keys to move | Enter to zoom in | Shift+Enter to zoom out | F to fit view (hold for fullscreen) | Esc to exit fullscreen | G to toggle grid | O to toggle fill/outline | P to toggle info panel | L to toggle layer panel | M to toggle minimap | C to add comment (double-tap for comment panel, hold to toggle visibility) | H for help | Touch: One finger to pan, two fingers to zoom
-				</p>
-				<p class="footer-text footer-note">
-					When not using sessions, this webapp is client-side only - your GDS file is not uploaded anywhere. Created by <a href="https://outside5sigma.com/" target="_blank" rel="noopener noreferrer" class="creator-link">Wentao Jiang</a>. Read or Contribute to source code on <a href="https://github.com/jwt625/gdsjam" target="_blank" rel="noopener noreferrer" class="creator-link">GitHub</a>.
+				<div class="footer-text footer-note">
+					<FooterInfo />Created by <a href="https://outside5sigma.com/" target="_blank" rel="noopener noreferrer" class="creator-link">Wentao Jiang</a>. Read or Contribute to source code on <a href="https://github.com/jwt625/gdsjam" target="_blank" rel="noopener noreferrer" class="creator-link">GitHub</a>.
 					{#if BUILD_INFO.releaseUrl}
 						<a href={BUILD_INFO.releaseUrl} target="_blank" rel="noopener noreferrer" class="creator-link">GDSJam {BUILD_INFO.version}</a>
 					{:else}
 						<span>GDSJam {BUILD_INFO.version}</span>
 					{/if}{#if BUILD_INFO.shortCommit} · {BUILD_INFO.shortCommit}{/if}
-				</p>
+				</div>
 			</div>
 		{/if}
 	{/if}
@@ -735,10 +733,6 @@ onDestroy(() => {
 		border-top: 1px solid #333;
 	}
 
-	.footer-note {
-		margin-top: 0.25rem;
-	}
-
 	.creator-link {
 		color: #4a9eff;
 		text-decoration: none;
@@ -748,12 +742,5 @@ onDestroy(() => {
 	.creator-link:hover {
 		color: #6bb3ff;
 		text-decoration: underline;
-	}
-
-	/* Hide keyboard shortcuts on mobile (use FAB instead), but keep footer note */
-	@media (max-width: 1023px) {
-		.keyboard-shortcuts {
-			display: none;
-		}
 	}
 </style>
