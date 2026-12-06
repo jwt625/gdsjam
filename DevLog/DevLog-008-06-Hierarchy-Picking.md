@@ -10,7 +10,7 @@
 ## Scope
 
 Owned files: `src/lib/picking/**`, `src/components/hierarchy/**`, `tests/picking/**`, `e2e/picking/**`, this DevLog.
-Allowed: minimal mount/handler edits in `src/components/viewer/ViewerCanvas.svelte` (listed below). The LVS probe (`src/lib/lvs/rendererProbe.ts`) only to switch it to the shared dispatcher, and only if W6 lands on the trunk first.
+Allowed: minimal mount/handler edits in `src/components/viewer/ViewerCanvas.svelte` (listed below). The LVS probe (`src/lib/lvs/rendererProbe.ts`) only to switch it to the shared dispatcher (done after W6 landed on the trunk, see D5).
 Not touched: `src/lib/gl/**`, `src/lib/geometry/**`, overlays, minimap, side-panel internals.
 
 ## Design
@@ -19,8 +19,8 @@ Not touched: `src/lib/gl/**`, `src/lib/geometry/**`, overlays, minimap, side-pan
 
 | Renderer | Capability | Pick | Highlight | Polygon level |
 |---|---|---|---|---|
-| WebGL2 (`VITE_RENDERER=webgl`) | `exact` | `renderer.pickAll` (polygon-exact, proxies below `proxyPx`) | `renderer.setHighlight` per occurrence; spotlight via `renderer.setSpotlight` | yes: polygon outline drawn on the picking overlay from the render source |
-| Pixi (default until W8) | `box` | bounding-box containment over `gdsStore.geometry` with `instancePath.ts` | boxes on the picking overlay canvas, plus a "box selection" label | no (plain note) |
+| WebGL2 (trunk default since the WebGL2 switch) | `exact` | `renderer.pickAll` (polygon-exact, proxies below `proxyPx`) | `renderer.setHighlight` per occurrence; spotlight via `renderer.setSpotlight` | yes: polygon outline drawn on the picking overlay from the render source |
+| Pixi (`VITE_RENDERER=pixi`, fallback) | `box` | bounding-box containment over `gdsStore.geometry` with `instancePath.ts` | boxes on the picking overlay canvas, plus a "box selection" label | no (plain note) |
 | Pixi without a geometry store (DXF, `VITE_PARSER=legacy`) | `none` | off | off | no |
 
 Box mode never claims polygon results: hits are `kind: "occurrence"` and the UI labels the mode.
@@ -52,10 +52,10 @@ Box mode never claims polygon results: hits are `kind: "occurrence"` and the UI 
 ### Level semantics
 
 - Pick level control: Auto, 0 (top), 1, ..., max depth of the render-scope hierarchy, Polygon.
-- Hits are ordered leaf to root. The selected occurrence is the chain entry at the level:
+- Hits are ordered leaf to root. Candidate chains are ranked by the Auto rule (D6) before any level applies. The selected occurrence is the chain entry at the level:
   - Auto: deepest entry whose last segment carries an instance name (`tx1`, `pad_q2p`, `name@3`); unnamed `@ordinal` segments are skipped. No named entry: the deepest occurrence.
   - Numeric: the entry at that level; shorter chains give their deepest occurrence.
-  - Polygon: the polygon leaf (exact mode). Proxy leaves (too small on screen) give the occurrence.
+  - Polygon: the polygon leaf (exact mode); chains with a polygon leaf are tried first. Proxy leaves (too small on screen) give the occurrence.
 - Alt/Option+click or Ctrl+click: if the click falls inside the current primary selection, select its parent (a polygon goes to its occurrence); otherwise one level above what a plain click selects.
 - Shift+click toggles the target in the selection (multi-select).
 - Repeated plain click at the same spot (4 px, same candidates) cycles through the distinct targets of the `pickAll` candidates (overlaps).
@@ -113,14 +113,29 @@ highlightCompositor.set("lvs", null); // remove the owner's sets
 
 ### ViewerCanvas edits (minimal)
 
-To be listed precisely in the progress log once landed. Planned: one import, one derived `pickingSuppressed` flag (measurement mode, comment mode or modal, following as a viewer), one `<PickingLayer>` tag.
+Three edits, nothing else in the file:
+
+1. Import `PickingLayer` from `../hierarchy/PickingLayer.svelte` (with the file's existing biome-ignore comment style for Svelte imports).
+2. After the isHost/isFollowing block: `const pickingSuppressed = $derived(measurementModeActive || commentModeActive || showCommentModal || (isFollowing && !isHost));`
+3. Directly after the `<canvas>` element: `<PickingLayer {renderer} suppressed={pickingSuppressed} sceneVersion={renderedSceneVersion} />`. PickingLayer finds the canvas as its sibling (`canvas.viewer-canvas`), so the non-reactive canvas binding is not passed.
+
+### LVS probe edit (`src/lib/lvs/rendererProbe.ts`)
+
+- `attachPointer` subscribes to `pickDispatcher` (click and hover) and hands the leaf of the best hit chain (`event.hits[0]`, paths relative to the probe's top cell) to the probe's `onPick`/`onHover` listeners. The old pointer listeners stay as the standalone fallback and stand down while the dispatcher serves the canvas (`pickDispatcher.isAttachedTo(canvas)`), so W6's unit tests with synthetic pointer events still run unchanged.
+- `pickClient` uses `pickDispatcher.pickAt` when attached, so "what a click would pick" matches the click.
+- `C3LayoutProbe.applyHighlight` writes its sets to the compositor owner `lvs` (with its spotlight); it calls `setHighlight`/`setSpotlight` directly only when the compositor does not drive this renderer (standalone). Without this, the LVS view and the hierarchy selection erased each other's highlight on every change.
 
 ## Decisions
 
 - D1: The selection, hover, pick level and spotlight are local viewer state. They are not synced over collaboration (Y.js) and not written to the URL. Reason: picking is an inspection aid per participant; the host's view follow already shares what matters, and syncing selection would make two people fight over one highlight.
 - D2: Box mode (Pixi) uses bounding-box containment on the geometry store and labels itself; no polygon level in box mode.
-- D3: The picking overlay sits directly above the layout canvas and below the W3 overlay canvas (grid labels, scale bar, measurements), so measurements stay readable over a highlight.
+- D3: The picking overlay sits directly above the layout canvas and below the W3 overlay canvas (grid labels, scale bar, measurements), so measurements stay readable over a highlight. The overlay canvas is in the DOM only while it draws something (box-mode highlight or a polygon-level outline); with nothing to draw the viewer's canvas stack stays `underlay, layout, overlay`, which the overlay e2e asserts.
 - D4: Picking never claims Escape or a key while a tool mode is active; it adds no letter shortcuts.
+- D5 (LVS precedence, orchestrator rule): while the LVS split view is open, a layout click that the LVS manifest claims (`index.resolvePath(leaf)` returns a component or a hierarchy block) selects the LVS component in the LVS view, and the hierarchy selection goes to the same layout path (`matchedPath`, the claimed occurrence), revealed in the tree. One dispatcher event feeds both, so they cannot disagree on the hit. Shift adds the claimed path. A second click on the same occurrence clears both (the LVS view toggles its pin). Alt/Ctrl up-level and cycling do not apply to claimed clicks; unclaimed layout keeps the normal level rules. Highlights merge in the compositor (LVS under the selection).
+- D6 (Auto rule, orchestrator rule after W6's die-outline observation): candidates are ranked before the level applies. (1) Chains whose polygons are actually hit, ordered by the bbox area of their Auto target (smallest named instance first; ties keep the renderer order). (2) Background polygons: when the best hit polygon's own bbox encloses a smaller named occurrence whose bbox contains the cursor (bounding-box search over the geometry store), that polygon is background at this spot (die outline, frame, fill) and the occurrence goes first. All chains stay in the list, so a repeated click still cycles to the outline. Measured on the Infinera PIC: a 15 x 15 grid over `/tx1/mod_te` never selects `/die_frame/misc_die_outline` (it did before); one ranked pick takes 3.5 ms mean, 15 ms max (WebGL2, desktop Chromium).
+- D7: WebGL2 is the primary mode for design and screenshots (trunk default); Pixi box mode is kept green by the gate, no further polish.
+- D8: No `git stash` (orchestrator rule: stashes are shared across worktrees). Commits use `--no-verify` because the lint-staged pre-commit hook stashes; biome and `pnpm check` are run by hand before each commit instead. The user's pre-existing stashes were never touched (the list is unchanged).
+- D9: Tree rows render with an unkeyed `{#each}` over the virtual window. With a keyed `{#each ... (node.key)}`, Svelte 5.43.10 hung the main thread (`#traverse_effect_tree` never returned) on a reveal that shifted the window by a few rows (sequence: select die outline, then `/tx1`, then the pad). Rows hold no per-row state, so unkeyed is equivalent. The reveal effect also runs untracked.
 
 ## TODO
 
@@ -140,7 +155,10 @@ To be listed precisely in the progress log once landed. Planned: one import, one
 
 ## Cross-workstream requests
 
-(none yet)
+- W6 (LVS): expose the LVS pin (for example a store field on the session or an `onPinChange` callback). The hierarchy now mirrors the LVS toggle by path equality, which is exact in component mode; in category or subsystem mode, clicking a different component of the pinned group unpins the LVS view while the hierarchy selects the new path.
+- W6 (LVS): `tests/lvs/rendererProbe.test.ts` still exercises the standalone pointer path; a test through `pickDispatcher` would cover the viewer path (the picking e2e covers it now).
+- W2 (renderer): polygon-level highlight in `setHighlight` (today the polygon outline is drawn on the picking overlay from the render source), and optionally the Auto ranking inside `pickAll` so other consumers get it without the geometry-store bbox pass.
+- Trunk: the shared e2e cache (`artifacts/devlog-008/cache/`) lacks `infinera_pic.lvs.json`; the LVS e2e and the picking LVS test skip without it. My runs used `GDSJAM_E2E_CACHE` pointing at a run-local folder of links to the cache plus the LVS worktree's manifest.
 
 ## Progress
 

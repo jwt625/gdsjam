@@ -5,7 +5,11 @@ import { fileURLToPath } from "node:url";
 import type { Page, TestInfo } from "@playwright/test";
 import type { PickingTestApi } from "../../src/lib/picking/e2eHook";
 import type { GDSJamTestApi } from "../../src/lib/testing/e2eTestApi";
-import { expect, test } from "../fixtures";
+import { expect as baseExpect, test } from "../fixtures";
+
+// The Pixi fallback can block the page for several seconds while it re-renders after a viewport
+// or viewer-size change; give assertions room (WebGL2 settles immediately).
+const expect = baseExpect.configure({ timeout: 60_000 });
 
 // Git-ignored DevLog-008 cache (or GDSJAM_E2E_CACHE). Skipped when the Infinera GDS is absent.
 const cacheDir =
@@ -65,6 +69,13 @@ const selectedPaths = async (page: Page) => (await state(page)).selected.map((e)
 const rendererKind = (page: Page) =>
 	page.evaluate(() => (window.__GDSJAM_TEST__ as GDSJamTestApi).getRendererKind());
 
+/** Wait for the renderer to settle (Pixi shows a loading message over the canvas while re-rendering). */
+async function renderIdle(page: Page) {
+	await page.evaluate(() =>
+		(window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 200_000 }),
+	);
+}
+
 async function bboxOf(page: Page, occurrence: string): Promise<Box> {
 	const box = await page.evaluate(
 		(p) => (window.__GDSJAM_PICKING__ as PickingTestApi).occurrenceBBox(p),
@@ -84,6 +95,7 @@ async function zoomTo(page: Page, occurrence: string) {
 		},
 		{ minX: b.minX - pad, minY: b.minY - pad, maxX: b.maxX + pad, maxY: b.maxY + pad },
 	);
+	await renderIdle(page);
 }
 
 async function clientOf(page: Page, x: number, y: number) {
@@ -120,11 +132,13 @@ async function openHierarchyTab(page: Page) {
 	const body = page.getByTestId("side-panel-body-hierarchy");
 	if (!(await body.isVisible())) await page.getByTestId("side-panel-tab-hierarchy").click();
 	await expect(body).toBeVisible();
+	// Opening the panel can resize the viewer, which re-renders the layout.
+	await renderIdle(page);
 }
 
 test.describe("hierarchy picking on the Infinera PIC", () => {
 	// Pixi needs 20-70 s to reach render idle on this layout under the dev server.
-	test.describe.configure({ timeout: 240_000 });
+	test.describe.configure({ timeout: 420_000 });
 
 	test("canvas picks: auto level, cycling, Alt up, level 1, Shift add, Escape, reveal", async ({
 		page,
@@ -284,7 +298,7 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 			'[data-testid="hierarchy-pick-level"] option[value="polygon"]',
 		);
 		if (kind !== "webgl") {
-			await expect(polygonOption).toBeDisabled();
+			await expect(polygonOption).toHaveJSProperty("disabled", true);
 			return;
 		}
 		await page.getByTestId("hierarchy-pick-level").selectOption("polygon");
@@ -332,10 +346,10 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 				subsystem: string | null;
 				layout: { paths: string[]; match: string };
 			}[];
-			hierarchy: { id: string; layout?: { paths: string[] } }[];
+			hierarchy: { id: string; name: string }[];
 		};
-		const te1Block = manifest.hierarchy.find((h) => h.id === "tx1_te")?.layout?.paths[0];
-		expect(te1Block).toBeTruthy();
+		const te1 = manifest.hierarchy.find((h) => h.id === "tx1_te");
+		expect(te1).toBeTruthy();
 		const served: Record<string, { body: Buffer; type: string }> = {
 			[EXAMPLE_GDS_URL]: { body: await readFile(infineraPath), type: "application/octet-stream" },
 			[EXAMPLE_LVS_URL]: { body: await readFile(manifestPath), type: "application/json" },
@@ -379,11 +393,16 @@ test.describe("hierarchy picking on the Infinera PIC", () => {
 			await page.keyboard.press("l");
 			await expect(page.getByText("Layers (")).toBeHidden();
 		}
-		// Zoom to the TE1 block (without selecting it), so its components are large on screen.
-		await zoomTo(page, te1Block as string);
-		await page.evaluate(() =>
-			(window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 60_000 }),
-		);
+		// Select the TE1 block in the LVS tree: the layout flies to it, so its components are large.
+		await page.getByTestId("lvs-tree").getByRole("searchbox").fill("TE1");
+		await page
+			.getByTestId("lvs-tree")
+			.getByRole("treeitem", { name: te1?.name ?? "", exact: false })
+			.first()
+			.click();
+		await expect(page.getByTestId("lvs-view")).toHaveAttribute("data-pin", "hier:tx1_te");
+		await page.waitForTimeout(600);
+		await renderIdle(page);
 
 		// A TE1 component on screen whose layout a click at (x, y) picks.
 		const target = await page.evaluate(() => {

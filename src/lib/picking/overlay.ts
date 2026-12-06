@@ -8,7 +8,9 @@
  * - Both modes: polygon-level selections as exact polygon outlines (the
  *   renderer highlights whole occurrences only).
  *
- * Redraws only while it has content, polling the viewport once per frame.
+ * Redraws only while it has content, polling the viewport once per frame. The
+ * canvas element is in the DOM only while it has content, so the viewer's
+ * canvas stack is unchanged when nothing is drawn.
  */
 
 import type { PickEngine } from "./engine";
@@ -66,7 +68,6 @@ export class PickOverlay {
 			top: "0px",
 			pointerEvents: "none",
 		});
-		layoutCanvas.parentElement?.insertBefore(el, layoutCanvas.nextSibling);
 		this.element = el;
 		this.ctx = el.getContext("2d");
 		this.unsubscribe = compositor.subscribe(() => this.invalidate());
@@ -118,7 +119,10 @@ export class PickOverlay {
 			this.lastKey = key;
 			this.dirty = true;
 		}
+		if (content && !this.element.isConnected)
+			l.parentElement?.insertBefore(this.element, l.nextSibling);
 		if (this.dirty && (content || this.hadContent)) this.draw();
+		if (!content && this.element.isConnected) this.element.remove();
 		this.dirty = false;
 		this.hadContent = content;
 		// Keep polling the viewport only while something is drawn.
