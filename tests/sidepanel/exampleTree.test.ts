@@ -111,7 +111,7 @@ describe("example metadata", () => {
 			url: "https://huggingface.co/datasets/jwt625/gdsii/resolve/main/infinera_pic_layout_20261205.gds",
 			lvsUrl:
 				"https://huggingface.co/datasets/jwt625/gdsii/resolve/main/infinera_pic_layout_20261205.lvs.json",
-			fileSizeMB: 2.04,
+			fileSizeMB: 2.15,
 			isCompressed: false,
 		});
 		expect(infinera?.attribution).toContain("evilmonkeyz");

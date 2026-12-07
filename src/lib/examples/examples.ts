@@ -101,7 +101,7 @@ export const EXAMPLES: Example[] = [
 		url: `${EXAMPLES_BASE_URL}/infinera_pic_layout_20261205.gds`,
 		lvsUrl: `${EXAMPLES_BASE_URL}/infinera_pic_layout_20261205.lvs.json`,
 		lypUrl: `${EXAMPLES_BASE_URL}/infinera_pic_layout_20261205.lyp`,
-		fileSizeMB: 2.04,
+		fileSizeMB: 2.15,
 		isCompressed: false,
 		folder: "photonics/reconstructions",
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/infinera-pic.png`,

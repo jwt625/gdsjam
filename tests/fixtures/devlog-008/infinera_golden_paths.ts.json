@@ -1,11 +1,11 @@
 {
 	"schema": "gdsjam.golden-paths/1",
 	"generator": "gdsjam scripts/devlog-008/geometry-golden-paths.mjs (TypeScript geometry store)",
-	"generatedAt": "2026-12-05",
+	"generatedAt": "2026-12-06",
 	"source": {
 		"file": "outputs/layout.gds",
-		"bytes": 2136354,
-		"sha256": "3a6f54f5170fae569e4b2d7113c157d9528477e1241601f14581815fb963b670"
+		"bytes": 2153242,
+		"sha256": "9c64c75ca85ae40b0e26996542d86ffe757ce7c01bf031da78eb79a45ba6eab0"
 	},
 	"topCell": "infinera_pic",
 	"metersPerDBU": 9.999999999999957e-10,
@@ -18,11 +18,11 @@
 		"worldBBox": "occurrence subtree bbox in top-cell DBU: shapes and TEXT origins, child bboxes transformed by the composed world transform; [minX, minY, maxX, maxY]"
 	},
 	"occurrenceCounts": {
-		"total": 9406,
+		"total": 9378,
 		"byLevel": {
 			"1": 26,
-			"2": 340,
-			"3": 7945,
+			"2": 350,
+			"3": 7907,
 			"4": 774,
 			"5": 320,
 			"6": 1
@@ -94,7 +94,7 @@
 			"wholeArray": false,
 			"worldBBoxDBU": [
 				3358635,
-				948042,
+				948381,
 				4128730,
 				5161420
 			]
@@ -130,14 +130,14 @@
 		{
 			"path": "/route_rx_te2",
 			"level": 1,
-			"cellName": "optical_route_PU3796p242_506p05_3796p4248_507p5233_3796_ac448a5c",
+			"cellName": "optical_route_PU3796p242_506p05_3796p4248_507p5233_3796_47b544d2",
 			"category": "level-1-named",
 			"mirrored": false,
 			"wholeArray": false,
 			"worldBBoxDBU": [
 				3780122,
 				504076,
-				4390658,
+				4391615,
 				3828000
 			]
 		},
@@ -240,17 +240,17 @@
 			]
 		},
 		{
-			"path": "/die_frame/trench_tx2_relay_frame",
+			"path": "/die_frame/trench_tx1_relay_frame",
 			"level": 2,
-			"cellName": "relay_frame_PP5996_14317_6343_14317_6343_15152_6182_151_2f19bcf7",
+			"cellName": "relay_frame_PP1272_15775_1616_15775_1616_16656_1272_166_e1fa945f",
 			"category": "distinct-cell",
 			"mirrored": false,
 			"wholeArray": false,
 			"worldBBoxDBU": [
-				1682290,
-				1135060,
-				1849330,
-				1657930
+				360470,
+				961350,
+				477050,
+				1233660
 			]
 		},
 		{
@@ -268,59 +268,45 @@
 			]
 		},
 		{
-			"path": "/lo2/split_top",
+			"path": "/lo2/feed_top",
 			"level": 2,
-			"cellName": "y_junction_Vmerge_ASPNone_LPNone_ARP470_AAD8_TRPNone_TA_632e3729",
+			"cellName": "rxlo_route_PUm3p48_1380p98_m3p48_1546p28_439p785_1546p2_024046c8",
 			"category": "distinct-cell",
 			"mirrored": false,
 			"wholeArray": false,
 			"worldBBoxDBU": [
-				5106300,
-				3815754,
-				5146070,
-				3869325
+				4666680,
+				3853085,
+				5142425,
+				5161415
 			]
 		},
 		{
-			"path": "/rxsig_te1/stripes_o1",
+			"path": "/rxsig_te1/feedtrench_o1",
 			"level": 2,
-			"cellName": "feed_stripes_PUm194p01_814p03_m194p01_1023p7_OU7p105_WU2p03",
+			"cellName": "feed_trench_PUm194p01_814p03_m194p01_1023p7_WU32p48",
 			"category": "level-2",
 			"mirrored": false,
 			"wholeArray": false,
 			"worldBBoxDBU": [
-				3479130,
+				3471010,
 				4704380,
-				3495370,
+				3503490,
 				4914050
 			]
 		},
 		{
-			"path": "/rxsig_te2/stripes_o2",
+			"path": "/rxsig_tm2/cap_v1",
 			"level": 2,
-			"cellName": "feed_stripes_PUm178p06_814p03_m178p06_816p1699_m178p055_8b84a2f1",
-			"category": "mirrored",
-			"mirrored": true,
-			"wholeArray": false,
-			"worldBBoxDBU": [
-				4525740,
-				4704380,
-				4569530,
-				4914050
-			]
-		},
-		{
-			"path": "/rxsig_tm2/stripes_v1",
-			"level": 2,
-			"cellName": "feed_stripes_PUm19p1906_814p03_m19p2152_814p6439_m19p24_d10ccb32",
+			"cellName": "pd_input_cap_LPNone_CRPNone_TWP112",
 			"category": "level-2",
 			"mirrored": true,
 			"wholeArray": false,
 			"worldBBoxDBU": [
-				4830297,
-				4704055,
-				4846625,
-				4914050
+				4822265,
+				4914050,
+				4854745,
+				4925650
 			]
 		},
 		{
@@ -366,115 +352,115 @@
 			]
 		},
 		{
-			"path": "/fill/fill_dots/@1561",
+			"path": "/fill/fill_dots/@1537",
 			"level": 3,
 			"cellName": "fill_dot",
-			"category": "unnamed",
+			"category": "aref-whole",
 			"mirrored": false,
-			"wholeArray": false,
+			"wholeArray": true,
 			"worldBBoxDBU": [
-				2460120,
-				4056665,
-				2468240,
-				4064785
+				2458835,
+				4376560,
+				2479996,
+				4385782
 			]
 		},
 		{
-			"path": "/fill/fill_dots/@1566",
+			"path": "/fill/fill_dots/@1549",
 			"level": 3,
 			"cellName": "fill_dot",
 			"category": "level-3",
 			"mirrored": false,
 			"wholeArray": true,
 			"worldBBoxDBU": [
-				2416693,
-				4001217,
-				2476977,
-				4013745
+				2541387,
+				4435314,
+				2575589,
+				4445638
 			]
 		},
 		{
-			"path": "/fill/fill_dots/@1587",
-			"level": 3,
-			"cellName": "fill_dot",
-			"category": "aref-whole",
-			"mirrored": false,
-			"wholeArray": true,
-			"worldBBoxDBU": [
-				2739909,
-				4036063,
-				2774111,
-				4046387
-			]
-		},
-		{
-			"path": "/fill/fill_dots/@2809",
+			"path": "/fill/fill_dots/@1638",
 			"level": 3,
 			"cellName": "fill_dot",
 			"category": "unnamed",
 			"mirrored": false,
 			"wholeArray": false,
 			"worldBBoxDBU": [
-				1819570,
-				2245816,
-				1827690,
-				2253936
+				2464704,
+				4310533,
+				2472824,
+				4318653
 			]
 		},
 		{
-			"path": "/fill/fill_dots/@3517",
+			"path": "/fill/fill_dots/@2838",
+			"level": 3,
+			"cellName": "fill_dot",
+			"category": "unnamed",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				2096534,
+				2463388,
+				2104654,
+				2471508
+			]
+		},
+		{
+			"path": "/fill/fill_dots/@3489",
 			"level": 3,
 			"cellName": "fill_dot",
 			"category": "aref-whole",
 			"mirrored": false,
 			"wholeArray": true,
 			"worldBBoxDBU": [
-				429031,
-				1362344,
-				450192,
-				1371566
+				725576,
+				1208987,
+				785860,
+				1221515
 			]
 		},
 		{
-			"path": "/fill/fill_dots/@4214",
+			"path": "/fill/fill_dots/@4185",
 			"level": 3,
 			"cellName": "fill_dot",
 			"category": "level-3",
 			"mirrored": false,
 			"wholeArray": true,
 			"worldBBoxDBU": [
-				1656511,
-				993382,
-				1782000,
-				1011420
+				1822381,
+				1267999,
+				1869624,
+				1279425
 			]
 		},
 		{
-			"path": "/fill/fill_dots/@4326",
+			"path": "/fill/fill_dots/@4361",
 			"level": 3,
 			"cellName": "fill_dot",
 			"category": "unnamed",
 			"mirrored": false,
 			"wholeArray": false,
 			"worldBBoxDBU": [
-				1739713,
-				485128,
-				1747833,
-				493248
+				1734203,
+				575275,
+				1742323,
+				583395
 			]
 		},
 		{
-			"path": "/fill/fill_dots/@5217",
+			"path": "/fill/fill_dots/@5189",
 			"level": 3,
 			"cellName": "fill_dot",
 			"category": "aref-whole",
 			"mirrored": false,
 			"wholeArray": true,
 			"worldBBoxDBU": [
-				4419050,
-				1582847,
-				4492375,
-				1596477
+				4023348,
+				1805765,
+				4083632,
+				1818293
 			]
 		},
 		{
@@ -492,59 +478,87 @@
 			]
 		},
 		{
-			"path": "/tx1/laser/phase",
+			"path": "/rxsig_te1/pads/@7",
 			"level": 3,
-			"cellName": "heater_contact_array_Vlaser_phase_NR11_PPNone_ESNone_ESNone",
+			"cellName": "pad_rect_SP98_99_FIP18_CRPNone_RPNone_PONone_PO180_90_0_1b725919",
 			"category": "distinct-cell",
 			"mirrored": false,
 			"wholeArray": false,
 			"worldBBoxDBU": [
-				977880,
-				2068425,
-				1020220,
-				2293755
+				3419100,
+				4855180,
+				3457960,
+				4894330
 			]
 		},
 		{
-			"path": "/tx1/mod_te/pad_i1a",
+			"path": "/rxsig_te2/cap_v1/core",
 			"level": 3,
-			"cellName": "pad_rect_SP170_400_FIP27_CRPNone_RPNone_PONone_PO180_90_df866d87",
+			"cellName": "straight_gdsfactorypcomponentspwaveguidespstraight_L11p_6666b822",
+			"category": "mirrored",
+			"mirrored": true,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				4402385,
+				4914050,
+				4402885,
+				4925650
+			]
+		},
+		{
+			"path": "/tx1/mod_te/lead_mpd_qm",
+			"level": 3,
+			"cellName": "metal_lead_Pm256p07_m2140p49_m250p27_m2140p49_m236p64_m_54f64bf0",
 			"category": "distinct-cell",
 			"mirrored": false,
 			"wholeArray": false,
 			"worldBBoxDBU": [
-				506630,
-				4534730,
-				571590,
-				4666390
+				742690,
+				2906380,
+				767920,
+				3043550
 			]
 		},
 		{
-			"path": "/tx1/mod_tm/c_soa",
+			"path": "/tx1/mod_tm/pad_i1p",
 			"level": 3,
-			"cellName": "wg_route_Pm383p09_m2095p54_m383p09_m2314p49_R_TTrue",
+			"cellName": "pad_rect_SP215_425_FIPNone_CRPNone_RPNone_PONone_PO180__9070b24e",
 			"category": "mirrored",
 			"mirrored": true,
 			"wholeArray": false,
 			"worldBBoxDBU": [
-				1365610,
-				2863750,
-				1398090,
-				3082700
+				1446085,
+				3258295,
+				1518295,
+				3391405
 			]
 		},
 		{
-			"path": "/tx2/mod_tm/tq_pd",
+			"path": "/tx1/mod_tm/pad_q1p",
 			"level": 3,
-			"cellName": "wg_route_Pm278p6686_m1732p7789_m278p69_m1888p19_R_TTrue",
+			"cellName": "pad_rect_SP200_600_FIPNone_CRPNone_RPNone_PONone_PO180__d95699ea",
 			"category": "mirrored",
 			"mirrored": true,
 			"wholeArray": false,
 			"worldBBoxDBU": [
-				2558069,
-				3290048,
-				2590570,
-				3445463
+				1088950,
+				4099150,
+				1156810,
+				4283010
+			]
+		},
+		{
+			"path": "/tx2/mod_tm/c_pd",
+			"level": 3,
+			"cellName": "wg_route_Pm394p283_m2141p619_m416p3645_m2202p2875_m539p_f83980b1",
+			"category": "mirrored",
+			"mirrored": true,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				2674662,
+				2699900,
+				2851860,
+				3042175
 			]
 		},
 		{
@@ -576,7 +590,7 @@
 			]
 		},
 		{
-			"path": "/lo1/laser/gain/taper_m1_11",
+			"path": "/lo1/laser/gain/taper_m1_12",
 			"level": 4,
 			"cellName": "taper_gdsfactorypcomponentsptapersptaper_L18p85_W2p9_W1_40458736",
 			"category": "mirrored",
@@ -584,9 +598,9 @@
 			"wholeArray": false,
 			"worldBBoxDBU": [
 				3776960,
-				3236110,
+				3203427,
 				3795810,
-				3250030
+				3217347
 			]
 		},
 		{
@@ -604,23 +618,9 @@
 			]
 		},
 		{
-			"path": "/rxsig_te1/pads/@2/@0",
+			"path": "/rxsig_tm2/bpd_v/top_contact_b/@4",
 			"level": 4,
-			"cellName": "pad_gdsfactorypcomponentsppadsppad_S59p160000000000004__297e38ed",
-			"category": "distinct-cell",
-			"mirrored": false,
-			"wholeArray": false,
-			"worldBBoxDBU": [
-				3724905,
-				4914920,
-				3784065,
-				5034110
-			]
-		},
-		{
-			"path": "/rxsig_tm2/bpd_v/top_contact_b/@3",
-			"level": 4,
-			"cellName": "via_gdsfactorypcomponentspviaspvia_S0p7_0p7_E1_LVIA1_BL_0068d91e",
+			"cellName": "via_gdsfactorypcomponentspviaspvia_S0p7_0p7_E1_LVIA2_BL_c51b5ebb",
 			"category": "mirrored",
 			"mirrored": true,
 			"wholeArray": true,
@@ -632,31 +632,45 @@
 			]
 		},
 		{
-			"path": "/tx1/mod_te/hook_im/spiral",
+			"path": "/tx1/laser/phase/@0",
 			"level": 4,
-			"cellName": "spiral_taper_RU11p02_4p64_2p61_AD110_150_120_T1_WU0p5_TU0p1",
+			"cellName": "straight_gdsfactorypcomponentspwaveguidespstraight_L221_b6076b27",
 			"category": "distinct-cell",
 			"mirrored": false,
 			"wholeArray": false,
 			"worldBBoxDBU": [
-				448380,
-				3076739,
-				466584,
-				3087920
+				998800,
+				2070455,
+				999300,
+				2291725
 			]
 		},
 		{
-			"path": "/tx1/mod_te/mmi/out_taper_p",
+			"path": "/tx1/mod_te/mmi/dummy_curl",
 			"level": 4,
-			"cellName": "taper_gdsfactorypcomponentsptapersptaper_L17p4_W4p64_W0_85470929",
+			"cellName": "curl_terminator_Vlong_curl_SLP615_RPNone_ADNone_Tm1_WTU_04b4ed3d",
 			"category": "distinct-cell",
 			"mirrored": false,
 			"wholeArray": false,
 			"worldBBoxDBU": [
-				937860,
-				4657400,
-				942500,
-				4674800
+				918036,
+				4351303,
+				965410,
+				4573340
+			]
+		},
+		{
+			"path": "/tx1/mod_te/pad_i1a/@0",
+			"level": 4,
+			"cellName": "pad_gdsfactorypcomponentsppadsppad_S64p96000000000001_1_8d4f0497",
+			"category": "distinct-cell",
+			"mirrored": false,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				506630,
+				4534730,
+				571590,
+				4666390
 			]
 		},
 		{
@@ -674,20 +688,6 @@
 			]
 		},
 		{
-			"path": "/tx2/mod_tm/mmi/dummy_curl",
-			"level": 4,
-			"cellName": "curl_terminator_Vlong_curl_SLP590_RPNone_ADNone_Tm1_WTU_45b54d29",
-			"category": "mirrored",
-			"mirrored": true,
-			"wholeArray": false,
-			"worldBBoxDBU": [
-				2328740,
-				4358303,
-				2376614,
-				4573590
-			]
-		},
-		{
 			"path": "/die_frame/misc_pad_jump_array/@0/@0[0,0]/@0",
 			"level": 5,
 			"cellName": "pad_gdsfactorypcomponentsppadsppad_S178p06_70p76_L49_0__4c8260e2",
@@ -702,7 +702,7 @@
 			]
 		},
 		{
-			"path": "/lo2/laser/dbr_s/@2/@1",
+			"path": "/lo2/laser/dbr_s/@1/@1",
 			"level": 5,
 			"cellName": "compass_gdsfactorypcomponentspshapespcompass_S4p06_4p06_2d9e741e",
 			"category": "unnamed",
@@ -710,9 +710,9 @@
 			"wholeArray": false,
 			"worldBBoxDBU": [
 				4684370,
-				2491448,
+				1587692,
 				4688430,
-				2495508
+				1591752
 			]
 		},
 		{
@@ -800,20 +800,6 @@
 			]
 		},
 		{
-			"path": "/tx1/mod_tm/mmi/dummy_curl/lead",
-			"level": 5,
-			"cellName": "straight_gdsfactorypcomponentspwaveguidespstraight_L171_bfa67955",
-			"category": "mirrored",
-			"mirrored": true,
-			"wholeArray": false,
-			"worldBBoxDBU": [
-				1048100,
-				4386250,
-				1048600,
-				4557350
-			]
-		},
-		{
 			"path": "/tx1/mod_tm/ph_Q1/@1/@1",
 			"level": 5,
 			"cellName": "compass_gdsfactorypcomponentspshapespcompass_S4p06_4p06_2d9e741e",
@@ -828,17 +814,31 @@
 			]
 		},
 		{
-			"path": "/tx2/mod_te/ph_I1/@2/@0",
+			"path": "/tx2/mod_te/ph_I1/@1/@2",
 			"level": 5,
-			"cellName": "compass_gdsfactorypcomponentspshapespcompass_S4p06_4p06_23d5ac27",
+			"cellName": "via_gdsfactorypcomponentspviaspvia_S0p7_0p7_E1_LVIA1_BL_0068d91e",
 			"category": "unnamed",
 			"mirrored": false,
 			"wholeArray": false,
 			"worldBBoxDBU": [
-				1784805,
-				4460577,
-				1788865,
-				4464637
+				1786485,
+				4032013,
+				1787185,
+				4032713
+			]
+		},
+		{
+			"path": "/tx2/mod_tm/mmi/dummy_curl/lead",
+			"level": 5,
+			"cellName": "straight_gdsfactorypcomponentspwaveguidespstraight_L178_1d69e4e7",
+			"category": "mirrored",
+			"mirrored": true,
+			"wholeArray": false,
+			"worldBBoxDBU": [
+				2344980,
+				4379000,
+				2345480,
+				4557350
 			]
 		},
 		{
