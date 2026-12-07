@@ -118,7 +118,7 @@ the Free Software Foundation, either version 3 of the License, or
 **Description**: Reconstructed photonic integrated circuit layout that keeps its full cell hierarchy, with a layout-vs-schematic manifest for cross-probing.
 
 #### Files Used:
-- `infinera_pic_layout_20261205.gds` - Reconstructed layout (2.04 MB)
+- `infinera_pic_layout_20261205.gds` - Reconstructed layout (2.15 MB)
 - `infinera_pic_layout_20261205.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
 - `infinera_pic_layout_20261205.lyp` - KLayout layer properties: display names, colors, fill patterns, default-hidden layers (`lypUrl`)
 
