@@ -3,6 +3,7 @@
  * once as the view's initial state and writes nothing back; `lvsSelect` requests reach the open
  * view or wait for the next one; user selections reach the listeners as `lvssel` values.
  */
+import { get } from "svelte/store";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { viewStateFromSearch } from "../../src/lib/lvs/urlState";
 
@@ -44,7 +45,9 @@ const {
 	registerViewApplier,
 	requestViewState,
 	takePendingViewState,
+	lvsSession,
 } = await import("../../src/components/lvs/lvsIntegration");
+const { sidePanel } = await import("../../src/components/sidepanel");
 
 const fakeGds = gdsStore as unknown as import("svelte/store").Writable<FakeGds>;
 
@@ -138,5 +141,51 @@ describe("user selections", () => {
 			{ sel: "subcat:tx1_te|combiner", mode: "subsystem" },
 			{ sel: null, mode: "component" },
 		]);
+	});
+});
+
+describe("LVS tab by default in embeds", () => {
+	let panel: HTMLElement | null = null;
+	afterEach(() => {
+		panel?.remove();
+		panel = null;
+	});
+
+	function showSidePanelOn(tabId: string): void {
+		panel = document.createElement("aside");
+		panel.dataset.testid = "side-panel";
+		document.body.appendChild(panel);
+		sidePanel.open(tabId);
+	}
+
+	function loadLayout(withManifest: boolean): void {
+		if (withManifest) lvsSession().useForNextLayout("https://files.example.test/chip.lvs.json");
+		fakeGds.update((s) => ({ ...s, document: { cells: new Map() }, fileName: "chip.gds" }));
+	}
+
+	it("opens the LVS tab when a manifest loads for the layout", () => {
+		setUrl("?embed=true&sidepanel=1");
+		uninstall = installLvsIntegration();
+		showSidePanelOn("examples");
+		loadLayout(true);
+		expect(get(lvsSession()).status).toBe("loading");
+		expect(get(sidePanel).activeTabId).toBe("lvs");
+	});
+
+	it("keeps the current tab without a manifest", () => {
+		setUrl("?embed=true&sidepanel=1");
+		uninstall = installLvsIntegration();
+		showSidePanelOn("examples");
+		loadLayout(false);
+		expect(get(sidePanel).activeTabId).toBe("examples");
+	});
+
+	it("keeps the current tab on a top-level page", () => {
+		setUrl("?url=chip.gds");
+		uninstall = installLvsIntegration();
+		showSidePanelOn("examples");
+		loadLayout(true);
+		expect(get(lvsSession()).status).toBe("loading");
+		expect(get(sidePanel).activeTabId).toBe("examples");
 	});
 });

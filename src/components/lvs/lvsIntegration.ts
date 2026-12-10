@@ -8,6 +8,7 @@
  */
 
 import { derived, get, type Readable, writable } from "svelte/store";
+import { isEmbeddedPage } from "../../lib/embed/embedMode";
 import { EXAMPLES, getExampleById } from "../../lib/examples/examples";
 import { exampleLoadingId, openExampleInViewer } from "../../lib/examples/openInViewer";
 import { lypParamFromSearch } from "../../lib/layers/lyp";
@@ -134,15 +135,6 @@ function overViewer(target: EventTarget | null): boolean {
 	return !!el?.closest(".viewer-wrapper, [data-testid='lvs-dock']");
 }
 
-function isEmbedded(): boolean {
-	if (new URLSearchParams(location.search).get("embed") === "true") return true;
-	try {
-		return window.self !== window.top;
-	} catch {
-		return true;
-	}
-}
-
 function replaceSearch(search: string): void {
 	history.replaceState(
 		history.state,
@@ -153,7 +145,7 @@ function replaceSearch(search: string): void {
 
 /** Keeps `layoutLinkable` and the layout source in the URL (not in embed mode or a session). */
 function trackLayoutSource(): () => void {
-	const embedded = isEmbedded();
+	const embedded = isEmbeddedPage();
 	// The sessions apply the start-up `lvs` / `lyp` to the first layout loaded (same parsers).
 	let sideFiles: { lvs: boolean; lyp: boolean } | null = {
 		lvs: lvsParamFromSearch(location.search) !== null,
@@ -230,11 +222,29 @@ function restoreLinkedView(): () => void {
 	if (!hasLvsViewParams(search) || new URLSearchParams(search).has("room")) return () => {};
 	// The view of an embedded page never reads or writes the URL (DevLog-008-21); it starts from
 	// this copy instead (DevLog-008-23).
-	if (isEmbedded()) pendingViewState = viewStateFromSearch(search);
+	if (isEmbeddedPage()) pendingViewState = viewStateFromSearch(search);
 	return openViewWhenReady(true);
 }
 
 // ---------- embed bridge (DevLog-008-23) ----------
+
+/**
+ * Embedded pages show the LVS tab by default: once per layout, when an LVS manifest is loading
+ * or loaded for it (side panel shown, `sidepanel=1`). Without a manifest nothing changes.
+ */
+function openLvsTabInEmbed(): () => void {
+	let doc: unknown = null;
+	let opened = false;
+	return derived([lvsSession(), gdsStore], (x) => x).subscribe(([s, gds]) => {
+		if (gds.document !== doc) {
+			doc = gds.document;
+			opened = false;
+		}
+		if (opened || !doc || (s.status !== "loading" && s.status !== "ready")) return;
+		opened = true;
+		if (document.querySelector("[data-testid='side-panel']")) sidePanel.open(LVS_TAB_ID);
+	});
+}
 
 /** A selection made in the LVS view: `sel` as in `lvssel` (`comp:<id>`, ...), null when cleared. */
 export interface LvsSelectionEvent {
@@ -303,6 +313,7 @@ export function installLvsIntegration(): () => void {
 	if (installed === 1) {
 		const lvs = lvsSession();
 		const offRestore = restoreLinkedView();
+		const offEmbedTab = isEmbeddedPage() ? openLvsTabInEmbed() : () => {};
 		const offSource = trackLayoutSource();
 		let offTab: (() => void) | null = null;
 		const offSession = lvs.subscribe((s) => {
@@ -347,6 +358,7 @@ export function installLvsIntegration(): () => void {
 		window.addEventListener("drop", onDrop, true);
 		teardown = () => {
 			offRestore();
+			offEmbedTab();
 			viewWaiter?.();
 			viewWaiter = null;
 			offSource();

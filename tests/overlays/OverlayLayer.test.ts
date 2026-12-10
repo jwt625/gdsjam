@@ -139,6 +139,20 @@ describe("OverlayLayer", () => {
 		expect(layer.overlayCanvas.isConnected).toBe(false);
 	});
 
+	it("draws no FPS and memory readout with showFps false (embeds)", () => {
+		const shown = new OverlayLayer(layoutCanvas);
+		shown.resize(800, 400);
+		shown.renderNow();
+		expect(shown.overlayCanvas.dataset.fpsRect).not.toBe("");
+		shown.destroy();
+		const hidden = new OverlayLayer(layoutCanvas, { showFps: false });
+		hidden.resize(800, 400);
+		hidden.renderNow();
+		expect(hidden.overlayCanvas.dataset.fpsRect).toBe("");
+		expect(hidden.overlayCanvas.dataset.scaleBarRect).not.toBe(undefined);
+		hidden.destroy();
+	});
+
 	it("scales the backing store by the device pixel ratio", () => {
 		vi.stubGlobal("devicePixelRatio", 2);
 		const layer = new OverlayLayer(layoutCanvas);

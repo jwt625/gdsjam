@@ -30,6 +30,7 @@ type IncomingMessage =
 type OutgoingMessage =
 	| { type: "gdsjam:ready" }
 	| { type: "gdsjam:fileLoaded"; url: string; fileName?: string }
+	| { type: "gdsjam:rendered"; fileName?: string }
 	| { type: "gdsjam:error"; message: string }
 	| { type: "gdsjam:state"; state: EmbedViewerState }
 	| { type: "gdsjam:lvsSelection"; sel: string | null; mode: LvsMode };
@@ -80,6 +81,7 @@ export function parseLvsSelectMessage(data: {
  * Outgoing (iframe -> parent):
  * - { type: "gdsjam:ready" }
  * - { type: "gdsjam:fileLoaded", url, fileName? }
+ * - { type: "gdsjam:rendered", fileName? } (first frame of a loaded layout on screen)
  * - { type: "gdsjam:error", message }
  * - { type: "gdsjam:state", state }
  * - { type: "gdsjam:lvsSelection", sel, mode }
@@ -110,6 +112,11 @@ export class EmbedAPI {
 
 	notifyFileLoaded(payload: { url: string; fileName?: string }): void {
 		this.post({ type: "gdsjam:fileLoaded", url: payload.url, fileName: payload.fileName });
+	}
+
+	/** The first frame of a loaded layout is on screen (loading overlay gone). Once per layout. */
+	notifyRendered(fileName?: string): void {
+		this.post({ type: "gdsjam:rendered", fileName });
 	}
 
 	notifyError(message: string): void {

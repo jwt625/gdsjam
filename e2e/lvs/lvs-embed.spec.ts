@@ -122,6 +122,8 @@ test("embedded: iframe URL selection, parent lvsSelect, user selection posted to
 	await page.waitForTimeout(400);
 	expect(await frame.evaluate(() => location.search)).toBe(search);
 	expect((await messages(page)).map((m) => m.type)).toContain("gdsjam:ready");
+	// no FPS / memory readout in an embed
+	await expect(app.getByTestId("overlay-canvas")).toHaveAttribute("data-fps-rect", "");
 
 	// 2. The parent selects: mode and selection change, nothing is echoed back.
 	await post(page, { type: "gdsjam:lvsSelect", sel: "hier:tx1_te", mode: "component" });
@@ -145,7 +147,7 @@ test("embedded: iframe URL selection, parent lvsSelect, user selection posted to
 	expect(await frame.evaluate(() => location.search)).toBe(search);
 });
 
-test("embedded: loadFile with lvsUrl and lypUrl, lvsSelect before the view is open, openExample", async ({
+test("embedded: loadFile with side files and lvsSelect before the view is open, rendered, LVS tab by default, openExample", async ({
 	page,
 }, testInfo) => {
 	test.skip(testInfo.project.name.includes("ipad"), "iframe message flow is device independent");
@@ -157,25 +159,41 @@ test("embedded: loadFile with lvsUrl and lypUrl, lvsSelect before the view is op
 		.poll(async () => (await messages(page)).map((m) => m.type))
 		.toContain("gdsjam:ready");
 
-	// 1. A layout with its manifest and layer properties from URLs no example has.
+	// 1. A layout with its manifest and layer properties from URLs no example has, and a selection
+	// sent before any view exists (kept, applied when the LVS view opens).
 	await post(page, {
 		type: "gdsjam:loadFile",
 		url: `${OTHER}/chip.gds`,
 		lvsUrl: `${OTHER}/chip.lvs.json`,
 		lypUrl: `${OTHER}/chip.lyp`,
 	});
+	await post(page, { type: "gdsjam:lvsSelect", sel: "hier:tx1_te", mode: "subsystem" });
 	await expect
 		.poll(async () => (await messages(page)).find((m) => m.type === "gdsjam:fileLoaded")?.url, {
 			timeout: 45_000,
 		})
 		.toBe(`${OTHER}/chip.gds`);
 	await expect(app.getByTestId("layer-properties-summary")).toContainText(`${OTHER}/chip.lyp`);
-
-	// 2. lvsSelect with no view open: the LVS tab opens with that state once the manifest is ready.
-	await post(page, { type: "gdsjam:lvsSelect", sel: "hier:tx1_te", mode: "subsystem" });
 	const view = app.getByTestId("lvs-view");
 	await expect(view).toHaveAttribute("data-pin", "hier:tx1_te", { timeout: 45_000 });
 	await expect(view).toHaveAttribute("data-mode", "subsystem");
+
+	// 2. rendered: after fileLoaded, once the loading overlay is gone.
+	await expect
+		.poll(async () => (await messages(page)).filter((m) => m.type === "gdsjam:rendered"))
+		.toEqual([{ type: "gdsjam:rendered", fileName: "chip.gds" }]);
+	const order = (await messages(page)).map((m) => m.type);
+	expect(order.indexOf("gdsjam:rendered")).toBeGreaterThan(order.indexOf("gdsjam:fileLoaded"));
+	await expect(app.locator(".loading-overlay")).toHaveCount(0);
+	const lag = await page.evaluate(() => {
+		const w = window as unknown as { __msgs: { type: string }[]; __times: number[] };
+		const t = (type: string) => w.__times[w.__msgs.findIndex((m) => m.type === type)] ?? 0;
+		return t("gdsjam:rendered") - t("gdsjam:fileLoaded");
+	});
+	testInfo.annotations.push({
+		type: "fileLoaded to rendered",
+		description: `${Math.round(lag)} ms`,
+	});
 
 	// 3. Invalid requests answer with an error; openExample loads a built-in example.
 	await post(page, { type: "gdsjam:lvsSelect", sel: "tx1_te" });
@@ -183,6 +201,9 @@ test("embedded: loadFile with lvsUrl and lypUrl, lvsSelect before the view is op
 	await expect
 		.poll(async () => (await messages(page)).filter((m) => m.type === "gdsjam:error").length)
 		.toBe(2);
+	// 4. With another tab shown, an example with a manifest opens the LVS tab again by default.
+	await app.getByTestId("side-panel-tab-examples").click();
+	await expect(app.getByTestId("lvs-dock")).toHaveCount(0);
 	await post(page, { type: "gdsjam:openExample", id: "infinera-pic" });
 	await expect
 		.poll(
@@ -191,4 +212,9 @@ test("embedded: loadFile with lvsUrl and lypUrl, lvsSelect before the view is op
 			{ timeout: 45_000 },
 		)
 		.toEqual([`${OTHER}/chip.gds`, `${HF}/infinera_pic_layout_20261205.gds`]);
+	await expect(app.getByTestId("side-panel-tab-lvs")).toHaveAttribute("aria-pressed", "true");
+	await expect(app.getByTestId("lvs-dock")).toBeVisible();
+	await expect
+		.poll(async () => (await messages(page)).filter((m) => m.type === "gdsjam:rendered").length)
+		.toBe(2);
 });

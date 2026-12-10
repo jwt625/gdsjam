@@ -49,6 +49,8 @@ export interface OverlayLayerOptions {
 	fpsUpdateIntervalMs?: number;
 	/** Initial grid visibility (default true). */
 	gridVisible?: boolean;
+	/** Draw the FPS and memory readout (default true; off in embeds). */
+	showFps?: boolean;
 }
 
 /** Readout values mirrored for tests and diagnostics. */
@@ -112,6 +114,7 @@ export class OverlayLayer implements OverlayHost {
 	private lastScreen = { width: 0, height: 0 };
 
 	private readonly fpsUpdateIntervalMs: number;
+	private readonly showFps: boolean;
 	private readonly memorySupported: boolean;
 	private frameCount = 0;
 	private lastFpsTime = performance.now();
@@ -131,6 +134,7 @@ export class OverlayLayer implements OverlayHost {
 
 	constructor(layoutCanvas: HTMLCanvasElement, options: OverlayLayerOptions = {}) {
 		this.fpsUpdateIntervalMs = options.fpsUpdateIntervalMs ?? 500;
+		this.showFps = options.showFps ?? true;
 		this.gridVisible = options.gridVisible ?? true;
 		this.memorySupported = Boolean((performance as PerformanceWithMemory).memory);
 
@@ -393,12 +397,14 @@ export class OverlayLayer implements OverlayHost {
 			drawMeasurements(ctx, this.viewport, this.measurementState);
 			const scaleBar = this.currentScaleBar();
 			this.drawnRects.scaleBar = scaleBar ? drawScaleBar(ctx, this.heightPx, scaleBar) : null;
-			this.drawnRects.fps = drawFpsAndMemory(
-				ctx,
-				this.widthPx,
-				this.fpsText,
-				this.memorySupported ? this.memoryText : null,
-			);
+			this.drawnRects.fps = this.showFps
+				? drawFpsAndMemory(
+						ctx,
+						this.widthPx,
+						this.fpsText,
+						this.memorySupported ? this.memoryText : null,
+					)
+				: null;
 			this.drawnRects.coordinates = drawCoordinates(
 				ctx,
 				this.widthPx,

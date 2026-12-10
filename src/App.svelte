@@ -26,6 +26,7 @@ import { type ExecutionResult, pythonExecutor } from "./lib/api/pythonExecutor";
 import { BUILD_INFO } from "./lib/buildInfo";
 import { getDefaultCode } from "./lib/code/defaultExample";
 import { EmbedAPI } from "./lib/embed/EmbedAPI";
+import { onFirstRender } from "./lib/embed/renderedSignal";
 import { getExampleById } from "./lib/examples/examples";
 import { openExampleInViewer } from "./lib/examples/openInViewer";
 import { KeyboardShortcutManager } from "./lib/keyboard/KeyboardShortcutManager";
@@ -63,6 +64,7 @@ const showSidePanel = $derived(
 let viewerWrapper = $state<HTMLDivElement>();
 let embedApi: EmbedAPI | null = null;
 let offLvsSelection: (() => void) | null = null;
+let offRendered: (() => void) | null = null;
 let activeRenderer: ViewerRenderer | null = null;
 let removeE2ETestApi: (() => void) | null = null;
 
@@ -456,6 +458,9 @@ onMount(async () => {
 			}),
 		});
 		offLvsSelection = onLvsSelection(({ sel, mode }) => embedApi?.notifyLvsSelection(sel, mode));
+		offRendered = onFirstRender(gdsStore, (fileName) =>
+			embedApi?.notifyRendered(fileName ?? undefined),
+		);
 		embedApi.notifyReady();
 	}
 
@@ -602,6 +607,8 @@ onDestroy(() => {
 	KeyboardShortcutManager.unregisterByOwner(KEYBOARD_OWNER);
 	offLvsSelection?.();
 	offLvsSelection = null;
+	offRendered?.();
+	offRendered = null;
 	embedApi?.destroy();
 	embedApi = null;
 	removeE2ETestApi?.();

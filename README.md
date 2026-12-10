@@ -120,8 +120,10 @@ Example:
 
 ### LVS view in an embed
 
-With `sidepanel=1` the LVS tab is available, and `lvsmode`, `lvssel`, `lvssvb` in the iframe URL
-open the LVS view at that selection. An embed reads them once and never writes the iframe URL.
+With `sidepanel=1` the side panel opens on the LVS tab whenever an LVS manifest is loaded for the
+layout (otherwise it behaves as before), and `lvsmode`, `lvssel`, `lvssvb` in the iframe URL open
+the LVS view at that selection. An embed reads them once and never writes the iframe URL. Embeds
+do not show the FPS / memory readout.
 
 ```html
 <iframe
@@ -165,6 +167,7 @@ The iframe sends messages to the parent:
 
 - `{ type: "gdsjam:ready" }`
 - `{ type: "gdsjam:fileLoaded", url, fileName? }` (also after `openExample`, with the example's layout URL)
+- `{ type: "gdsjam:rendered", fileName? }` once per loaded layout, when its first render is on screen (loading overlay gone); later than `fileLoaded`
 - `{ type: "gdsjam:error", message }` (failed loads and invalid requests)
 - `{ type: "gdsjam:state", state }`
 - `{ type: "gdsjam:lvsSelection", sel, mode }` when the user selects in the LVS view (`sel` as in `lvssel`, `null` when cleared; not sent for `lvsSelect`)

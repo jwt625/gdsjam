@@ -143,6 +143,11 @@ describe("lvsSelect", () => {
 });
 
 describe("outgoing", () => {
+	it("rendered carries the file name", () => {
+		api.notifyRendered("a.gds");
+		expect(posted).toEqual([{ type: "gdsjam:rendered", fileName: "a.gds" }]);
+	});
+
 	it("lvsSelection carries the lvssel value and mode", () => {
 		api.notifyLvsSelection("subcat:tx1_te|combiner", "subsystem");
 		api.notifyLvsSelection(null, "component");
