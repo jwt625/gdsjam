@@ -1,0 +1,300 @@
+{
+	"schema": "gdsjam.lvs/1",
+	"design": {
+		"name": "Views test die",
+		"gdsFile": "non_default_dbu.gds",
+		"topCell": "TOP_NON_DEFAULT_DBU",
+		"units": "um"
+	},
+	"provenance": {
+		"source": "hand-written test fixture",
+		"generator": "manual",
+		"generatedAt": "2026-12-10",
+		"credit": "synthetic"
+	},
+	"categories": {
+		"dev": {
+			"name": "Element",
+			"color": "#448aff"
+		},
+		"port": {
+			"name": "Coupler",
+			"color": "#69f0ae"
+		}
+	},
+	"hierarchy": [
+		{
+			"id": "die",
+			"name": "Views test die",
+			"kind": "die",
+			"parent": null,
+			"category": null
+		},
+		{
+			"id": "row_a",
+			"name": "Row A",
+			"kind": "subsystem",
+			"parent": "die",
+			"category": null,
+			"color": "#ffd740"
+		},
+		{
+			"id": "row_b",
+			"name": "Row B",
+			"kind": "subsystem",
+			"parent": "die",
+			"category": null,
+			"color": "#e040fb"
+		}
+	],
+	"components": [
+		{
+			"id": "c0",
+			"name": "Input coupler",
+			"short": "C0",
+			"category": "port",
+			"subsystem": "die",
+			"parent": null,
+			"layout": {
+				"paths": [],
+				"match": "none"
+			}
+		},
+		{
+			"id": "a1",
+			"name": "Element A1",
+			"short": "A1",
+			"category": "dev",
+			"subsystem": "row_a",
+			"parent": null,
+			"layout": {
+				"paths": [],
+				"match": "none"
+			}
+		},
+		{
+			"id": "a2",
+			"name": "Element A2",
+			"short": "A2",
+			"category": "dev",
+			"subsystem": "row_a",
+			"parent": null,
+			"layout": {
+				"paths": [],
+				"match": "none"
+			}
+		},
+		{
+			"id": "b1",
+			"name": "Element B1",
+			"short": "B1",
+			"category": "dev",
+			"subsystem": "row_b",
+			"parent": null,
+			"layout": {
+				"paths": [],
+				"match": "none"
+			}
+		},
+		{
+			"id": "b2",
+			"name": "Element B2",
+			"short": "B2",
+			"category": "dev",
+			"subsystem": "row_b",
+			"parent": null,
+			"layout": {
+				"paths": [],
+				"match": "none"
+			}
+		}
+	],
+	"connections": [
+		{
+			"from": "c0",
+			"to": "a1"
+		},
+		{
+			"from": "a1",
+			"to": "a2"
+		},
+		{
+			"from": "c0",
+			"to": "b1"
+		},
+		{
+			"from": "b1",
+			"to": "b2"
+		}
+	],
+	"schematic": {
+		"title": "Views test die",
+		"viewBox": [0, 0, 300, 120],
+		"groups": [
+			{
+				"id": "row_a",
+				"bbox": [80, 10, 180, 50]
+			},
+			{
+				"id": "row_b",
+				"bbox": [80, 70, 180, 110]
+			}
+		],
+		"items": [
+			{
+				"comps": ["c0"],
+				"kind": "device",
+				"anchor": [25.0, 60.0],
+				"draw": "<rect x=\"10\" y=\"45\" width=\"30\" height=\"30\" stroke=\"currentColor\" stroke-width=\"1.3\" fill=\"currentColor\" fill-opacity=\"0.13\"/><text x=\"25.0\" y=\"63.0\" font-size=\"9\" fill=\"#c9ced6\" text-anchor=\"middle\" pointer-events=\"none\">C0</text>",
+				"hit": "<rect x=\"8\" y=\"43\" width=\"34\" height=\"34\" fill=\"transparent\" pointer-events=\"all\"/>",
+				"highlight": "<rect x=\"7\" y=\"42\" width=\"36\" height=\"36\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+			},
+			{
+				"comps": [],
+				"kind": "wire",
+				"draw": "<polyline points=\"40,60 60,60 60,30 80,30\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" opacity=\"0.75\"/>"
+			},
+			{
+				"comps": [],
+				"kind": "wire",
+				"draw": "<polyline points=\"60,60 60,90 80,90\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" opacity=\"0.75\"/>"
+			},
+			{
+				"comps": ["a1", "a2"],
+				"kind": "block",
+				"hier": "row_a",
+				"open": "row_a",
+				"draw": "<rect x=\"80\" y=\"10\" width=\"100\" height=\"40\" stroke=\"currentColor\" stroke-width=\"1.5\" fill=\"currentColor\" fill-opacity=\"0.1\"/><rect x=\"83\" y=\"13\" width=\"94\" height=\"34\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"0.6\"/><text x=\"130.0\" y=\"34.0\" font-size=\"11\" fill=\"#e0e4ea\" text-anchor=\"middle\" pointer-events=\"none\">Row A</text>",
+				"hit": "<rect x=\"80\" y=\"10\" width=\"100\" height=\"40\" fill=\"transparent\" pointer-events=\"all\"/>",
+				"highlight": "<rect x=\"78\" y=\"8\" width=\"104\" height=\"44\" fill=\"currentColor\" fill-opacity=\"0.15\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+			},
+			{
+				"comps": ["b1", "b2"],
+				"kind": "block",
+				"hier": "row_b",
+				"open": "row_b",
+				"draw": "<rect x=\"80\" y=\"70\" width=\"100\" height=\"40\" stroke=\"currentColor\" stroke-width=\"1.5\" fill=\"currentColor\" fill-opacity=\"0.1\"/><rect x=\"83\" y=\"73\" width=\"94\" height=\"34\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"0.6\"/><text x=\"130.0\" y=\"94.0\" font-size=\"11\" fill=\"#e0e4ea\" text-anchor=\"middle\" pointer-events=\"none\">Row B</text>",
+				"hit": "<rect x=\"80\" y=\"70\" width=\"100\" height=\"40\" fill=\"transparent\" pointer-events=\"all\"/>",
+				"highlight": "<rect x=\"78\" y=\"68\" width=\"104\" height=\"44\" fill=\"currentColor\" fill-opacity=\"0.15\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+			}
+		],
+		"views": [
+			{
+				"id": "row_a",
+				"parent": null,
+				"title": "Row A",
+				"viewBox": [0, 0, 200, 80],
+				"groups": [
+					{
+						"id": "a1",
+						"bbox": [40, 25, 80, 55]
+					}
+				],
+				"items": [
+					{
+						"comps": ["c0"],
+						"kind": "port",
+						"label": "in",
+						"draw": "<polygon points=\"4,34 14,40 4,46\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\"1\"/><text x=\"9\" y=\"31\" font-size=\"8\" fill=\"#8a929e\" text-anchor=\"middle\">in</text>"
+					},
+					{
+						"comps": [],
+						"kind": "wire",
+						"draw": "<polyline points=\"14,40 40,40\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" opacity=\"0.75\"/>"
+					},
+					{
+						"comps": ["a1"],
+						"kind": "device",
+						"anchor": [60.0, 40.0],
+						"draw": "<rect x=\"40\" y=\"25\" width=\"40\" height=\"30\" stroke=\"currentColor\" stroke-width=\"1.3\" fill=\"currentColor\" fill-opacity=\"0.13\"/><text x=\"60.0\" y=\"43.0\" font-size=\"9\" fill=\"#c9ced6\" text-anchor=\"middle\" pointer-events=\"none\">A1</text>",
+						"hit": "<rect x=\"38\" y=\"23\" width=\"44\" height=\"34\" fill=\"transparent\" pointer-events=\"all\"/>",
+						"highlight": "<rect x=\"37\" y=\"22\" width=\"46\" height=\"36\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+					},
+					{
+						"comps": [],
+						"kind": "wire",
+						"draw": "<polyline points=\"80,40 110,40\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" opacity=\"0.75\"/>"
+					},
+					{
+						"comps": ["a2"],
+						"kind": "device",
+						"anchor": [130.0, 40.0],
+						"draw": "<rect x=\"110\" y=\"25\" width=\"40\" height=\"30\" stroke=\"currentColor\" stroke-width=\"1.3\" fill=\"currentColor\" fill-opacity=\"0.13\"/><text x=\"130.0\" y=\"43.0\" font-size=\"9\" fill=\"#c9ced6\" text-anchor=\"middle\" pointer-events=\"none\">A2</text>",
+						"hit": "<rect x=\"108\" y=\"23\" width=\"44\" height=\"34\" fill=\"transparent\" pointer-events=\"all\"/>",
+						"highlight": "<rect x=\"107\" y=\"22\" width=\"46\" height=\"36\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+					},
+					{
+						"comps": [],
+						"kind": "wire",
+						"draw": "<polyline points=\"150,40 186,40\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" opacity=\"0.75\"/>"
+					},
+					{
+						"comps": [],
+						"kind": "port",
+						"label": "out",
+						"draw": "<polygon points=\"186,34 196,40 186,46\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\"1\"/><text x=\"191\" y=\"31\" font-size=\"8\" fill=\"#8a929e\" text-anchor=\"middle\">out</text>"
+					}
+				]
+			},
+			{
+				"id": "row_b",
+				"parent": null,
+				"title": "Row B",
+				"viewBox": [0, 0, 200, 80],
+				"groups": [
+					{
+						"id": "b1",
+						"bbox": [40, 25, 80, 55]
+					}
+				],
+				"items": [
+					{
+						"comps": ["c0"],
+						"kind": "port",
+						"label": "in",
+						"draw": "<polygon points=\"4,34 14,40 4,46\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\"1\"/><text x=\"9\" y=\"31\" font-size=\"8\" fill=\"#8a929e\" text-anchor=\"middle\">in</text>"
+					},
+					{
+						"comps": [],
+						"kind": "wire",
+						"draw": "<polyline points=\"14,40 40,40\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" opacity=\"0.75\"/>"
+					},
+					{
+						"comps": ["b1"],
+						"kind": "device",
+						"anchor": [60.0, 40.0],
+						"draw": "<rect x=\"40\" y=\"25\" width=\"40\" height=\"30\" stroke=\"currentColor\" stroke-width=\"1.3\" fill=\"currentColor\" fill-opacity=\"0.13\"/><text x=\"60.0\" y=\"43.0\" font-size=\"9\" fill=\"#c9ced6\" text-anchor=\"middle\" pointer-events=\"none\">B1</text>",
+						"hit": "<rect x=\"38\" y=\"23\" width=\"44\" height=\"34\" fill=\"transparent\" pointer-events=\"all\"/>",
+						"highlight": "<rect x=\"37\" y=\"22\" width=\"46\" height=\"36\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+					},
+					{
+						"comps": [],
+						"kind": "wire",
+						"draw": "<polyline points=\"80,40 110,40\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" opacity=\"0.75\"/>"
+					},
+					{
+						"comps": ["b2"],
+						"kind": "device",
+						"anchor": [130.0, 40.0],
+						"draw": "<rect x=\"110\" y=\"25\" width=\"40\" height=\"30\" stroke=\"currentColor\" stroke-width=\"1.3\" fill=\"currentColor\" fill-opacity=\"0.13\"/><text x=\"130.0\" y=\"43.0\" font-size=\"9\" fill=\"#c9ced6\" text-anchor=\"middle\" pointer-events=\"none\">B2</text>",
+						"hit": "<rect x=\"108\" y=\"23\" width=\"44\" height=\"34\" fill=\"transparent\" pointer-events=\"all\"/>",
+						"highlight": "<rect x=\"107\" y=\"22\" width=\"46\" height=\"36\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"2.2\"/>"
+					},
+					{
+						"comps": [],
+						"kind": "wire",
+						"draw": "<polyline points=\"150,40 186,40\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" opacity=\"0.75\"/>"
+					},
+					{
+						"comps": [],
+						"kind": "port",
+						"label": "out",
+						"draw": "<polygon points=\"186,34 196,40 186,46\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\"1\"/><text x=\"191\" y=\"31\" font-size=\"8\" fill=\"#8a929e\" text-anchor=\"middle\">out</text>"
+					}
+				]
+			}
+		]
+	},
+	"layoutOnly": [],
+	"nets": []
+}

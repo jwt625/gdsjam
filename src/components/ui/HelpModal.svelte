@@ -176,6 +176,7 @@ $effect(() => {
 							<li>In the LVS view, drag the divider between the Hierarchy/Report column and the schematic to resize it.</li>
 							<li>Drag the splitter between the LVS view and the layout to change their widths (double-click resets)</li>
 							<li>Hover to highlight, click to pin; clicking an instance in the layout selects its component</li>
+							<li>Nested schematics: click a block to select its subsystem, double-click it (or <kbd>Enter</kbd>) to open it; the view path above the schematic goes back up. A selection elsewhere opens the view that holds it</li>
 							<li><strong>Mode:</strong> Component, Category, Subsystem (<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> while the view has focus)</li>
 							<li><strong>Show:</strong> Outlines (<kbd>O</kbd>), Spotlight, Fly; Fit (<kbd>F</kbd>); <kbd>Esc</kbd> clears the pinned selection</li>
 							<li>Another rail tab or collapsing the panel closes the view; the layout keeps its view</li>

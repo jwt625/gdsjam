@@ -5,7 +5,7 @@
 
 import type { LvsIndex } from "./lvsIndex";
 import { isPathPrefix } from "./paths";
-import type { LayoutHighlightSet, LvsComponent } from "./types";
+import type { LayoutHighlightSet, LvsBBox, LvsComponent } from "./types";
 
 export type LvsMode = "component" | "category" | "subsystem";
 export const LVS_MODES: readonly LvsMode[] = ["component", "category", "subsystem"];
@@ -226,22 +226,27 @@ export function breadcrumb(index: LvsIndex, sel: LvsSel | null): LvsCrumb[] {
  * - hierarchy node: its own group;
  * - subsystem category: null (framed by its member items);
  * - category: null.
+ * `groups` are the bboxes of the view shown (default: the root view's).
  */
-export function schematicGroupFor(index: LvsIndex, sel: LvsSel | null): string | null {
+export function schematicGroupFor(
+	index: LvsIndex,
+	sel: LvsSel | null,
+	groups: ReadonlyMap<string, LvsBBox> = index.groupBBox,
+): string | null {
 	if (!sel) return null;
-	if (sel.type === "hier") return index.groupBBox.has(sel.key) ? sel.key : null;
+	if (sel.type === "hier") return groups.has(sel.key) ? sel.key : null;
 	if (sel.type !== "comp") return null;
 	const chain = index.compChain(sel.key);
 	for (let i = chain.length - 1; i >= 0; i--) {
 		const id = (chain[i] as LvsComponent).id;
-		if (index.groupBBox.has(id)) return id;
+		if (groups.has(id)) return id;
 	}
 	const sub = subsystemOf(index, sel.key);
 	if (sub === null) return null;
 	const hp = index.hierPath(sub);
 	for (let i = hp.length - 1; i >= 0; i--) {
 		const id = (hp[i] as { id: string }).id;
-		if (index.groupBBox.has(id)) return id;
+		if (groups.has(id)) return id;
 	}
 	return null;
 }

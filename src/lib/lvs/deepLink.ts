@@ -47,7 +47,7 @@ export function searchForLayoutSource(search: string, source: LayoutSource): str
 	return after === before ? null : after;
 }
 
-/** True when the URL carries LVS view state (`lvsmode`, `lvssel` or `lvssvb`). */
+/** True when the URL carries LVS view state (`lvsmode`, `lvssel`, `lvssvb` or `lvsview`). */
 export function hasLvsViewParams(search: string): boolean {
 	const q = new URLSearchParams(search);
 	return Object.values(URL_KEYS).some((k) => q.has(k));

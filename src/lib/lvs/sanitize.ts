@@ -283,12 +283,22 @@ export function sanitizedItem(item: LvsSchematicItem): SanitizedItemNodes {
 }
 
 /**
- * Sanitize every schematic fragment in place: strings are replaced by their canonical sanitized
+ * Sanitize every schematic fragment (root and nested views) in place: strings are replaced by their canonical sanitized
  * markup and the node trees are cached. Returns one warning per item with removed content.
  */
 export function sanitizeManifestSchematic(manifest: LvsManifest): LvsIssue[] {
 	const issues: LvsIssue[] = [];
-	const items = manifest.schematic?.items ?? [];
+	const sch = manifest.schematic;
+	if (!sch) return issues;
+	sanitizeItems(sch.items, "schematic", issues);
+	// nested views (C4 amendment "schematic views"): same rules as the root view
+	sch.views?.forEach((v, i) => {
+		sanitizeItems(v.items, `schematic.views[${i}]`, issues);
+	});
+	return issues;
+}
+
+function sanitizeItems(items: LvsSchematicItem[], at: string, issues: LvsIssue[]): void {
 	items.forEach((item, i) => {
 		const res: Partial<Record<"draw" | "hit" | "highlight", SanitizeResult>> = {};
 		for (const key of ["draw", "hit", "highlight"] as const) {
@@ -299,7 +309,7 @@ export function sanitizeManifestSchematic(manifest: LvsManifest): LvsIssue[] {
 			if (r.dropped.length)
 				issues.push({
 					severity: "warning",
-					at: `schematic.items[${i}].${key}`,
+					at: `${at}.items[${i}].${key}`,
 					message: `${r.failed ? "fragment dropped" : "removed"}: ${r.dropped.join("; ")}`,
 				});
 			item[key] = svgNodesToString(r.nodes);
@@ -310,5 +320,4 @@ export function sanitizeManifestSchematic(manifest: LvsManifest): LvsIssue[] {
 			highlight: res.highlight ? res.highlight.nodes : null,
 		});
 	});
-	return issues;
 }
