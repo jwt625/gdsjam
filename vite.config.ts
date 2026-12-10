@@ -31,13 +31,7 @@ export default defineConfig({
 	optimizeDeps: {
 		include: ["monaco-editor"],
 	},
-	build: {
-		rollupOptions: {
-			output: {
-				manualChunks: {
-					monaco: ["monaco-editor"],
-				},
-			},
-		},
-	},
+	// No manualChunks for Monaco: CodeEditor imports it dynamically, so it gets its own chunk that
+	// loads only when the code editor opens. A manual "monaco" chunk also received Vite's preload
+	// helper, which made the entry import it statically and index.html modulepreload all of it.
 });
