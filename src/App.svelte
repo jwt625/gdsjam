@@ -2,7 +2,14 @@
 import { onDestroy, onMount } from "svelte";
 import EditorLayout from "./components/code/EditorLayout.svelte";
 import LvsHost from "./components/lvs/LvsHost.svelte";
-import { lvsRenderer, markUrlLayoutLoad, openStartupLayout } from "./components/lvs/lvsIntegration";
+import {
+	lvsRenderer,
+	lvsSession,
+	markUrlLayoutLoad,
+	onLvsSelection,
+	openStartupLayout,
+	requestViewState,
+} from "./components/lvs/lvsIntegration";
 import SidePanel from "./components/sidepanel/SidePanel.svelte";
 import ErrorToast from "./components/ui/ErrorToast.svelte";
 import FileUpload from "./components/ui/FileUpload.svelte";
@@ -19,7 +26,11 @@ import { type ExecutionResult, pythonExecutor } from "./lib/api/pythonExecutor";
 import { BUILD_INFO } from "./lib/buildInfo";
 import { getDefaultCode } from "./lib/code/defaultExample";
 import { EmbedAPI } from "./lib/embed/EmbedAPI";
+import { onFirstRender } from "./lib/embed/renderedSignal";
+import { getExampleById } from "./lib/examples/examples";
+import { openExampleInViewer } from "./lib/examples/openInViewer";
 import { KeyboardShortcutManager } from "./lib/keyboard/KeyboardShortcutManager";
+import { lypSession } from "./lib/layers/lypIntegration";
 import { loadGDSIIFromBuffer } from "./lib/utils/gdsLoader";
 import { fetchGDSIIFromURL } from "./lib/utils/urlLoader";
 import type { ViewerRenderer } from "./lib/viewer/initializeViewerRenderer";
@@ -52,6 +63,8 @@ const showSidePanel = $derived(
 );
 let viewerWrapper = $state<HTMLDivElement>();
 let embedApi: EmbedAPI | null = null;
+let offLvsSelection: (() => void) | null = null;
+let offRendered: (() => void) | null = null;
 let activeRenderer: ViewerRenderer | null = null;
 let removeE2ETestApi: (() => void) | null = null;
 
@@ -406,17 +419,36 @@ onMount(async () => {
 	if (embedMode) {
 		embedApi = new EmbedAPI();
 		embedApi.init({
-			loadUrl: async (url) => {
+			loadUrl: async (url, side) => {
+				// manifest and layer properties apply to this layout as ?lvs= / ?lyp= do
+				if (side?.lvsUrl) lvsSession().useForNextLayout(side.lvsUrl);
+				if (side?.lypUrl) lypSession().useForNextLayout(side.lypUrl);
 				try {
 					await loadFileFromUrl(url);
 					embedApi?.notifyFileLoaded({ url, fileName: $gdsStore.fileName ?? undefined });
 				} catch (error) {
+					if (side?.lvsUrl) lvsSession().useForNextLayout(null);
+					if (side?.lypUrl) lypSession().useForNextLayout(null);
 					embedApi?.notifyError(
 						error instanceof Error ? error.message : `Failed to load file: ${String(error)}`,
 					);
 					throw error;
 				}
 			},
+			openExample: async (id) => {
+				const example = getExampleById(id);
+				if (!example) {
+					embedApi?.notifyError(`Unknown example "${id}"`);
+					return;
+				}
+				if (await openExampleInViewer(example))
+					embedApi?.notifyFileLoaded({
+						url: example.url,
+						fileName: $gdsStore.fileName ?? undefined,
+					});
+				else embedApi?.notifyError($gdsStore.error ?? `Failed to load example "${id}"`);
+			},
+			lvsSelect: (request) => requestViewState(request),
 			getState: () => ({
 				fileName: $gdsStore.fileName ?? null,
 				isLoading: $gdsStore.isLoading,
@@ -425,6 +457,10 @@ onMount(async () => {
 				error: $gdsStore.error,
 			}),
 		});
+		offLvsSelection = onLvsSelection(({ sel, mode }) => embedApi?.notifyLvsSelection(sel, mode));
+		offRendered = onFirstRender(gdsStore, (fileName) =>
+			embedApi?.notifyRendered(fileName ?? undefined),
+		);
 		embedApi.notifyReady();
 	}
 
@@ -569,6 +605,10 @@ onMount(async () => {
 onDestroy(() => {
 	// Unregister keyboard shortcuts on app unmount
 	KeyboardShortcutManager.unregisterByOwner(KEYBOARD_OWNER);
+	offLvsSelection?.();
+	offLvsSelection = null;
+	offRendered?.();
+	offRendered = null;
 	embedApi?.destroy();
 	embedApi = null;
 	removeE2ETestApi?.();

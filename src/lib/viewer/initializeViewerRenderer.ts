@@ -3,6 +3,7 @@ import { gdsStore } from "../../stores/gdsStore";
 import type { GDSDocument } from "../../types/gds";
 import { FPS_UPDATE_INTERVAL } from "../config";
 import type { RenderDiagnostics } from "../diagnostics/renderDiagnostics";
+import { isEmbeddedPage } from "../embed/embedMode";
 import { renderSourceFromGDSDocument } from "../gl/fromGDSDocument";
 import { renderSourceFromLayoutGeometry } from "../gl/fromLayoutGeometry";
 import type { RenderSource } from "../gl/renderSource";
@@ -109,7 +110,11 @@ export async function initializeViewerRenderer(
 	// Canvas2D overlays: grid, scale bar, coordinates, FPS, measurements.
 	const { OverlayLayer } = await import("../overlays2d/OverlayLayer");
 	renderer.setOverlayHost(
-		new OverlayLayer(options.canvas, { fpsUpdateIntervalMs: FPS_UPDATE_INTERVAL }),
+		new OverlayLayer(options.canvas, {
+			fpsUpdateIntervalMs: FPS_UPDATE_INTERVAL,
+			// embeds show the layout without the FPS / memory readout (DevLog-008-23)
+			showFps: !isEmbeddedPage(),
+		}),
 	);
 	renderer.setOnViewportChanged(options.onViewportChanged);
 

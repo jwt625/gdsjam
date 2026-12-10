@@ -18,7 +18,14 @@ import { rightRailItems } from "../../lib/viewer/rightRail";
 import { gdsStore } from "../../stores/gdsStore";
 import { measurementStore } from "../../stores/measurementStore";
 import LvsView from "./LvsView.svelte";
-import { lvsRenderer, lvsSession, lvsUrlSyncAllowed } from "./lvsIntegration";
+import {
+	lvsRenderer,
+	lvsSession,
+	lvsUrlSyncAllowed,
+	notifyLvsSelection,
+	registerViewApplier,
+	takePendingViewState,
+} from "./lvsIntegration";
 
 interface Props {
 	index: LvsIndex;
@@ -35,6 +42,12 @@ const session = lvsSession();
 const urlSync = lvsUrlSyncAllowed();
 /** Read once: the view reads and writes the URL from its mount on. */
 const syncUrl = get(urlSync);
+/**
+ * Without URL sync (embeds), the view starts from the state the embed bridge holds: the start-up
+ * link read once, or a `lvsSelect` request sent while no view was open (DevLog-008-23).
+ */
+const initialState = syncUrl ? undefined : takePendingViewState();
+let view = $state<LvsView>();
 
 /** Left edge of the LVS area: the right edge of the side-panel rail (before mount). */
 function areaLeft(): number {
@@ -173,12 +186,14 @@ function onReset(): void {
 function onWindowResize(): void {
 	layoutTick++;
 }
+const offApplier = registerViewApplier((state) => view?.applyState(state));
 onMount(() => {
 	session.openView();
 	layoutTick++;
 	window.addEventListener("resize", onWindowResize);
 });
 onDestroy(() => {
+	offApplier();
 	window.removeEventListener("resize", onWindowResize);
 	session.closeView();
 });
@@ -186,7 +201,7 @@ onDestroy(() => {
 
 <div class="lvs-dock" class:dragging bind:this={dock} style:width="{width}px" data-testid="lvs-dock">
 	<div class="pane">
-		<LvsView {index} {issues} {probe} {pathExists} docked={true} {syncUrl} {source} {onApplyManifest} />
+		<LvsView bind:this={view} {index} {issues} {probe} {pathExists} docked={true} {syncUrl} {initialState} {source} {onApplyManifest} onSelectionChange={notifyLvsSelection} />
 	</div>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a focusable separator is a resize widget) -->
 	<div

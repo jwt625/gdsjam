@@ -74,6 +74,8 @@ interface Props {
 	source?: LvsSource | null;
 	/** Shows an "apply manifest file" button in the toolbar. */
 	onApplyManifest?: (() => void) | null;
+	/** The user changed the pinned selection (not called for `applyState`). */
+	onSelectionChange?: ((sel: LvsSel | null, mode: LvsMode) => void) | null;
 }
 
 const {
@@ -88,6 +90,7 @@ const {
 	docked = false,
 	source = null,
 	onApplyManifest = null,
+	onSelectionChange = null,
 }: Props = $props();
 
 type VB = [number, number, number, number];
@@ -133,12 +136,14 @@ const capability = $derived(describeCapabilities(probe?.capabilities));
 // ---------- selection ----------
 function setPin(
 	sel: LvsSel | null,
-	source: "tree" | "schematic" | "layout" | "other",
+	source: "tree" | "schematic" | "layout" | "other" | "external",
 	toggle = false,
 ): void {
 	const next = toggle && sameSel(sel, pin) ? null : sel;
+	const changed = next === null ? pin !== null : !sameSel(next, pin);
 	pin = next;
 	hover = null;
+	if (changed && source !== "external") onSelectionChange?.(next, mode);
 	if (!next || !toggles.fly) return;
 	const ids = members(index, next).map((c) => c.id);
 	if (source !== "layout") {
@@ -146,6 +151,17 @@ function setPin(
 		if (paths.length) probe?.flyTo(paths);
 	}
 	if (source !== "schematic") schematic?.zoomTo(next, ids);
+}
+
+/**
+ * Apply requested state (embed `lvsSelect`, DevLog-008-23): the mode, then the selection (null
+ * clears it; one the manifest does not have is ignored), flying the layout and schematic to it.
+ */
+export function applyState(state: LvsUrlState): void {
+	if (state.mode) setMode(state.mode);
+	if (state.sel === undefined) return;
+	if (state.sel && !selExists(index, state.sel)) return;
+	setPin(state.sel, "external");
 }
 
 function selectFromTree(sel: LvsSel | null): void {
