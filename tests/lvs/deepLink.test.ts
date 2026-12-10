@@ -101,4 +101,13 @@ describe("start-up links", () => {
 			]),
 		).toBeNull();
 	});
+	it("an old link resolves to the pinned example when several have a manifest", () => {
+		const several = [
+			{ id: "a", lvsUrl: "m" },
+			{ id: "b", lvsUrl: "n" },
+		];
+		expect(legacyLinkExample(several, "b")?.id).toBe("b");
+		expect(legacyLinkExample(several, "missing")).toBeNull();
+		expect(legacyLinkExample([{ id: "a" }, { id: "b", lvsUrl: "m" }], "a")?.id).toBe("b");
+	});
 });

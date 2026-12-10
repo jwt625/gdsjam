@@ -32,6 +32,9 @@ import { registerFileHandler, registerSidePanelTab, sidePanel } from "../sidepan
 import LvsPanelTab from "./LvsPanelTab.svelte";
 
 export const LVS_TAB_ID = "lvs";
+
+/** Old LVS links (selection without `example=`) were made when this was the only example with a manifest. */
+const LEGACY_LVS_EXAMPLE_ID = "infinera-pic";
 /** Circuit-like stroke icon (24x24, square caps). */
 const LVS_ICON = "M3 6h6v4H3zM15 14h6v4h-6zM9 8h3v8h3M3 18h6M6 10v8";
 
@@ -109,7 +112,7 @@ export async function openStartupLayout(search: string): Promise<void> {
 		return;
 	}
 	if (start.kind !== "legacy") return;
-	const example = legacyLinkExample(EXAMPLES);
+	const example = legacyLinkExample(EXAMPLES, LEGACY_LVS_EXAMPLE_ID);
 	if (!example?.lvsUrl) return;
 	try {
 		const loaded = await loadManifestFromUrl(example.lvsUrl);

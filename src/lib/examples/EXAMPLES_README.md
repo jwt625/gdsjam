@@ -124,6 +124,34 @@ the Free Software Foundation, either version 3 of the License, or
 
 ---
 
+### TFLN 4-channel WDM transmitter (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figure CC BY 4.0
+**Attribution**: Hierarchical gdsfactory reconstruction from the die picture (Fig. 3a) and design values of Liu et al., "Light: Advanced Manufacturing" 4, 13 (2023), doi:10.37188/lam.2023.013.
+**Description**: 4 Fabry-Perot cavity modulators, mode (de)multiplexers and multimode-waveguide-grating filters on X-cut thin-film lithium niobate, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=liu2023-tfln-wdm-tx
+
+#### Files Used:
+- `liu2023-tfln-wdm-tx_layout_20261210.gds` - Reconstructed layout (0.27 MB)
+- `liu2023-tfln-wdm-tx_layout_20261210.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `liu2023-tfln-wdm-tx_layout_20261210.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
+### Silicon 127-arm AWG (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figure CC BY 4.0
+**Attribution**: Hierarchical gdsfactory reconstruction from the die picture (Fig. 8) and design values of Murakowski et al., IEEE J. Sel. Top. Appl. Earth Obs. Remote Sens. 17, 16100 (2024), doi:10.1109/JSTARS.2024.3452033. Logos are trademarks of their owners, drawn as they appear on the pictured die; no endorsement implied.
+**Description**: Passive die of a silicon arrayed-waveguide-grating spectrometer: 127 double-spiral delay arms with a constant length step, two star couplers, 51 output waveguides to the photodiode sites, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=murakowski2024-si-awg
+
+#### Files Used:
+- `murakowski2024-si-awg_layout_20261210.gds` - Reconstructed layout (14.0 MB)
+- `murakowski2024-si-awg_layout_20261210.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `murakowski2024-si-awg_layout_20261210.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
 ## Hosting
 
 Example files are loaded from their original GitHub repositories or from the Hugging Face dataset at:

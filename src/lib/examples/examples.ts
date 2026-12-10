@@ -107,6 +107,46 @@ export const EXAMPLES: Example[] = [
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/infinera-pic.png`,
 	},
 
+	{
+		id: "liu2023-tfln-wdm-tx",
+		name: "TFLN 4-channel WDM transmitter (reconstruction)",
+		description:
+			"Thin-film lithium niobate transmitter: 4 Fabry-Perot modulators and a grating-filter WDM multiplexer",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Hierarchical gdsfactory reconstruction from the die picture and design values of Liu et al., Light: Advanced Manufacturing 4, 13 (2023), doi:10.37188/lam.2023.013 (source figure CC BY 4.0)",
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=liu2023-tfln-wdm-tx",
+		license: "derived reconstruction, educational use; source figure CC BY 4.0",
+		url: `${EXAMPLES_BASE_URL}/liu2023-tfln-wdm-tx_layout_20261210.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/liu2023-tfln-wdm-tx_layout_20261210.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/liu2023-tfln-wdm-tx_layout_20261210.lyp`,
+		fileSizeMB: 0.27,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/liu2023-tfln-wdm-tx.png`,
+	},
+
+	{
+		id: "murakowski2024-si-awg",
+		name: "Silicon 127-arm AWG, 1 GHz class (reconstruction)",
+		description:
+			"Passive die of a silicon arrayed-waveguide-grating spectrometer: 127 spiral delay arms, two star couplers, 51 outputs",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Hierarchical gdsfactory reconstruction from the die picture (Fig. 8) and design values of Murakowski et al., IEEE JSTARS 17, 16100 (2024), doi:10.1109/JSTARS.2024.3452033 (source figure CC BY 4.0). Logos are trademarks of their owners, drawn as they appear on the pictured die; no endorsement implied",
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=murakowski2024-si-awg",
+		license: "derived reconstruction, educational use; source figure CC BY 4.0",
+		url: `${EXAMPLES_BASE_URL}/murakowski2024-si-awg_layout_20261210.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/murakowski2024-si-awg_layout_20261210.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/murakowski2024-si-awg_layout_20261210.lyp`,
+		fileSizeMB: 14.02,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/murakowski2024-si-awg.png`,
+	},
+
 	// ============================================
 	// DIGITAL EXAMPLES (from TinyTapeout)
 	// ============================================

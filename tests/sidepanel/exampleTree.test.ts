@@ -98,7 +98,11 @@ describe("example metadata", () => {
 			expect(e.url.startsWith("https://"), e.id).toBe(true);
 			if (e.lvsUrl) expect(e.lvsUrl, e.id).toMatch(/^https:\/\/.+\.lvs\.json$/);
 		}
-		expect(EXAMPLES.filter((e) => e.lvsUrl).map((e) => e.id)).toEqual(["infinera-pic"]);
+		expect(EXAMPLES.filter((e) => e.lvsUrl).map((e) => e.id)).toEqual([
+			"infinera-pic",
+			"liu2023-tfln-wdm-tx",
+			"murakowski2024-si-awg",
+		]);
 	});
 
 	it("describes the Infinera reconstruction", () => {

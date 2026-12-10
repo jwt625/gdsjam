@@ -73,8 +73,16 @@ export function startupLayout(search: string): StartupLayout {
 	return sel ? { kind: "legacy", sel } : { kind: "none" };
 }
 
-/** The one example with an LVS manifest, or null when there are none or several. */
-export function legacyLinkExample<T extends { lvsUrl?: string }>(examples: readonly T[]): T | null {
+/**
+ * The example an old LVS link (a selection without `example=`) belongs to: `pinnedId` when that example has an LVS
+ * manifest (old links all date from when it was the only one), else the one example with a manifest, else null.
+ */
+export function legacyLinkExample<T extends { id?: string; lvsUrl?: string }>(
+	examples: readonly T[],
+	pinnedId?: string,
+): T | null {
 	const withLvs = examples.filter((e) => !!e.lvsUrl);
+	const pinned = pinnedId ? withLvs.find((e) => e.id === pinnedId) : undefined;
+	if (pinned) return pinned;
 	return withLvs.length === 1 ? (withLvs[0] as T) : null;
 }
