@@ -1,0 +1,14 @@
+<!doctype html>
+<!-- Parent page for e2e/lvs/lvs-embed.spec.ts: the app in an iframe (?src=<url>); records the app's messages in window.__msgs. -->
+<html>
+	<body style="margin: 0">
+		<iframe id="gdsjam" title="GDSJam" style="width: 100vw; height: 100vh; border: 0"></iframe>
+		<script>
+			window.__msgs = [];
+			addEventListener("message", (e) => {
+				if (e.data && String(e.data.type).startsWith("gdsjam:")) window.__msgs.push(e.data);
+			});
+			document.getElementById("gdsjam").src = new URLSearchParams(location.search).get("src");
+		</script>
+	</body>
+</html>

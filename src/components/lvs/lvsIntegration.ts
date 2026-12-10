@@ -3,6 +3,8 @@
  * the session singleton, the renderer handle, the "LVS" side-panel tab (registered while a
  * manifest is loading, loaded or failed), the Files-tab handler for `.lvs.json`, drag-drop onto
  * the viewer, the layout source in the URL and the start-up restore of a linked LVS selection.
+ * Embed bridge (DevLog-008-23): an embedded page reads the linked view state once (no URL writes),
+ * takes `lvsSelect` requests and reports the user's selections.
  */
 
 import { derived, get, type Readable, writable } from "svelte/store";
@@ -20,8 +22,9 @@ import {
 import { loadManifestFromUrl } from "../../lib/lvs/loader";
 import { buildIndex } from "../../lib/lvs/lvsIndex";
 import type { C3RendererLike } from "../../lib/lvs/rendererProbe";
-import { selExists } from "../../lib/lvs/selection";
+import { type LvsMode, type LvsSel, selExists, selKey } from "../../lib/lvs/selection";
 import { LvsSession } from "../../lib/lvs/session";
+import { type LvsUrlState, viewStateFromSearch } from "../../lib/lvs/urlState";
 import { collaborationStore } from "../../stores/collaborationStore";
 import { gdsStore } from "../../stores/gdsStore";
 import { registerFileHandler, registerSidePanelTab, sidePanel } from "../sidepanel";
@@ -180,13 +183,11 @@ function trackLayoutSource(): () => void {
 }
 
 /**
- * A start-up URL with LVS view parameters (and no session) opens the LVS tab once the first
- * layout's manifest is ready, its top cell matches and the layout is rendered. The view then
- * reads the mode, selection and schematic view from the URL and flies the layout to the selection.
+ * Opens the LVS tab once the manifest is ready, its top cell matches and the layout is rendered.
+ * `firstLayoutOnly`: give up when another layout replaces the first one seen (start-up links).
+ * Returns a cancel function.
  */
-function restoreLinkedView(): () => void {
-	const search = location.search;
-	if (!hasLvsViewParams(search) || new URLSearchParams(search).has("room")) return () => {};
+function openViewWhenReady(firstLayoutOnly: boolean): () => void {
 	let firstDoc: unknown = null;
 	let done = false;
 	let unsub: (() => void) | null = null;
@@ -198,7 +199,7 @@ function restoreLinkedView(): () => void {
 	unsub = derived([lvsSession(), lvsRenderer, gdsStore], (x) => x).subscribe(
 		([s, renderer, gds]) => {
 			if (done) return;
-			if (gds.document) {
+			if (gds.document && firstLayoutOnly) {
 				firstDoc ??= gds.document;
 				// another layout replaced the linked one
 				if (gds.document !== firstDoc) return stop();
@@ -216,6 +217,78 @@ function restoreLinkedView(): () => void {
 		done = true;
 		unsub?.();
 	};
+}
+
+/**
+ * A start-up URL with LVS view parameters (and no session) opens the LVS tab once the first
+ * layout's manifest is ready, its top cell matches and the layout is rendered. The view then
+ * reads the mode, selection and schematic view from the URL (an embedded page: from the state
+ * read here, once) and flies the layout to the selection.
+ */
+function restoreLinkedView(): () => void {
+	const search = location.search;
+	if (!hasLvsViewParams(search) || new URLSearchParams(search).has("room")) return () => {};
+	// The view of an embedded page never reads or writes the URL (DevLog-008-21); it starts from
+	// this copy instead (DevLog-008-23).
+	if (isEmbedded()) pendingViewState = viewStateFromSearch(search);
+	return openViewWhenReady(true);
+}
+
+// ---------- embed bridge (DevLog-008-23) ----------
+
+/** A selection made in the LVS view: `sel` as in `lvssel` (`comp:<id>`, ...), null when cleared. */
+export interface LvsSelectionEvent {
+	sel: string | null;
+	mode: LvsMode;
+}
+
+/** State for the next LVS view mount (embedded start-up link, or `lvsSelect` with no view open). */
+let pendingViewState: LvsUrlState | null = null;
+let viewApplier: ((state: LvsUrlState) => void) | null = null;
+let viewWaiter: (() => void) | null = null;
+const selectionListeners = new Set<(event: LvsSelectionEvent) => void>();
+
+/** LvsDock at mount: the state to start from, handed out once. */
+export function takePendingViewState(): LvsUrlState | undefined {
+	const state = pendingViewState;
+	pendingViewState = null;
+	return state ?? undefined;
+}
+
+/** LvsDock: the mounted view applies requested state through `apply`. Returns an unregister function. */
+export function registerViewApplier(apply: (state: LvsUrlState) => void): () => void {
+	viewApplier = apply;
+	return () => {
+		if (viewApplier === apply) viewApplier = null;
+	};
+}
+
+/**
+ * Embed `lvsSelect`: applied to the open view; with no view open, kept for the next one and the
+ * LVS tab opens once the manifest is ready (when the side panel is shown).
+ */
+export function requestViewState(state: LvsUrlState): void {
+	if (viewApplier) {
+		viewApplier(state);
+		return;
+	}
+	pendingViewState = { ...(pendingViewState ?? {}), ...state };
+	viewWaiter?.();
+	viewWaiter = openViewWhenReady(false);
+}
+
+/** Listen to selections the user makes in the LVS view. Returns an unsubscribe function. */
+export function onLvsSelection(listener: (event: LvsSelectionEvent) => void): () => void {
+	selectionListeners.add(listener);
+	return () => {
+		selectionListeners.delete(listener);
+	};
+}
+
+/** LvsView (through LvsDock): the user pinned `sel` (null: cleared). */
+export function notifyLvsSelection(sel: LvsSel | null, mode: LvsMode): void {
+	const event: LvsSelectionEvent = { sel: sel ? selKey(sel) : null, mode };
+	for (const listener of selectionListeners) listener(event);
 }
 
 let installed = 0;
@@ -274,6 +347,8 @@ export function installLvsIntegration(): () => void {
 		window.addEventListener("drop", onDrop, true);
 		teardown = () => {
 			offRestore();
+			viewWaiter?.();
+			viewWaiter = null;
 			offSource();
 			offSession();
 			offTab?.();

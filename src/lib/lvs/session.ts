@@ -122,6 +122,14 @@ export class LvsSession implements Readable<LvsSessionState> {
 		this.inflight = null;
 	}
 
+	/**
+	 * Use `url` for the next layout loaded, as `?lvs=` does for the first one (embed `loadFile`
+	 * with `lvsUrl`). Null forgets a pending URL.
+	 */
+	useForNextLayout(url: string | null): void {
+		this.pendingLvsUrl = url;
+	}
+
 	/** Hand over a manifest already fetched from `url`; the next `loadFromUrl(url)` uses it once. */
 	preload(url: string, loaded: LoadedManifest): void {
 		this.preloaded.set(url, loaded);

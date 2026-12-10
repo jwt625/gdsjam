@@ -98,6 +98,14 @@ export class LypSession<D extends LypLayoutStateLike["document"] = LypLayoutStat
 		this.cancel();
 	}
 
+	/**
+	 * Use `url` for the next layout loaded, as `?lyp=` does for the first one (embed `loadFile`
+	 * with `lypUrl`). Null forgets a pending URL.
+	 */
+	useForNextLayout(url: string | null): void {
+		this.pendingUrl = url;
+	}
+
 	/** Cancel any in-flight load and forget the applied file (the reset action). */
 	clear(): void {
 		this.cancel();

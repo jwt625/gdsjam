@@ -34,6 +34,15 @@ export function decodeUrlState(search: string | URLSearchParams): LvsUrlState {
 	return out;
 }
 
+/**
+ * The view state `search` names, or null when it names none. Embedded pages read it once as the
+ * view's initial state and never write it back (DevLog-008-23).
+ */
+export function viewStateFromSearch(search: string): LvsUrlState | null {
+	const s = decodeUrlState(search);
+	return s.mode !== undefined || s.sel || s.svb ? s : null;
+}
+
 function round(x: number): string {
 	return String(Math.round(x * 100) / 100);
 }

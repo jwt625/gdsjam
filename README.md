@@ -118,6 +118,24 @@ Example:
 ></iframe>
 ```
 
+### LVS view in an embed
+
+With `sidepanel=1` the LVS tab is available, and `lvsmode`, `lvssel`, `lvssvb` in the iframe URL
+open the LVS view at that selection. An embed reads them once and never writes the iframe URL.
+
+```html
+<iframe
+  src="https://gdsjam.com/?url=https://example.com/chip.gds&lvs=https://example.com/chip.lvs.json&lyp=https://example.com/chip.lyp&sidepanel=1&lvsmode=component&lvssel=comp:tx1_gain"
+  width="1200"
+  height="700"
+></iframe>
+```
+
+- `lvsmode`: `component` (default), `category`, `subsystem`
+- `lvssel`: `comp:<component id>`, `cat:<category id>`, `hier:<hierarchy id>`, `subcat:<hierarchy id>|<category id>` (URL-encode the value)
+- `lvssvb`: schematic view box `x,y,w,h`
+- `?example=<id>` works in place of `url`/`lvs`/`lyp`
+
 ### CORS requirement for `url=`
 
 If you use `?url=...`, the remote server hosting the `.gds/.gdsii` must allow cross-origin fetches.
@@ -135,15 +153,21 @@ Embedding is controlled by **HTTP response headers** from your hosting/CDN:
 
 When embedded, the iframe listens for messages from the parent page:
 
-- Load file: `{ type: "gdsjam:loadFile", url: "https://example.com/chip.gds" }`
+- Load file: `{ type: "gdsjam:loadFile", url: "https://example.com/chip.gds", lvsUrl?, lypUrl? }`
+  (`lvsUrl` / `lypUrl` apply that LVS manifest / layer properties file to this layout)
+- Open a built-in example: `{ type: "gdsjam:openExample", id: "infinera-pic" }`
+- Select in the LVS view: `{ type: "gdsjam:lvsSelect", sel: "comp:tx1_gain", mode?: "component" }`
+  (`sel` as in `lvssel`, `null` clears; with no view open it is kept and the LVS tab opens once the
+  manifest is ready; send it after `fileLoaded`; needs `sidepanel=1`)
 - Get state: `{ type: "gdsjam:getState" }`
 
 The iframe sends messages to the parent:
 
 - `{ type: "gdsjam:ready" }`
-- `{ type: "gdsjam:fileLoaded", url, fileName? }`
-- `{ type: "gdsjam:error", message }`
+- `{ type: "gdsjam:fileLoaded", url, fileName? }` (also after `openExample`, with the example's layout URL)
+- `{ type: "gdsjam:error", message }` (failed loads and invalid requests)
 - `{ type: "gdsjam:state", state }`
+- `{ type: "gdsjam:lvsSelection", sel, mode }` when the user selects in the LVS view (`sel` as in `lvssel`, `null` when cleared; not sent for `lvsSelect`)
 
 Example parent code:
 
