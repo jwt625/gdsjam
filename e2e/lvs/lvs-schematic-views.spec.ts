@@ -4,8 +4,8 @@
  * selection's home view, Up returns to the root, Enter on a focused block opens it.
  *
  * The layout is the committed `non_default_dbu.gds`; the fixture manifest names its top cell and
- * claims no layout paths (schematic-only components). Desktop only. Screenshots go to
- * LVS_SCREENSHOT_DIR when set.
+ * claims no layout paths (schematic-only components). Mouse flow on the desktop project, double
+ * tap on the iPad project. Screenshots go to LVS_SCREENSHOT_DIR when set.
  */
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -30,8 +30,20 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
 	await page.screenshot({ path: path.join(screenshotDir, `${testInfo.project.name}-${name}.png`) });
 }
 
-test.beforeEach(async ({ page }, testInfo) => {
-	test.skip(testInfo.project.name !== "chromium-desktop", "desktop interaction test");
+const isTouch = (testInfo: TestInfo) => testInfo.project.name.includes("ipad");
+
+async function openLvs(page: Page, testInfo: TestInfo): Promise<void> {
+	await page.goto(`/?url=${encodeURIComponent(GDS_URL)}&lvs=${encodeURIComponent(LVS_URL)}`);
+	await page.waitForFunction(() => window.__GDSJAM_TEST__?.version === 1);
+	await page.evaluate(async () => {
+		await (window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 15_000 });
+	});
+	if (isTouch(testInfo)) await page.getByTestId("side-panel-tab-lvs").tap();
+	else await page.getByTestId("side-panel-tab-lvs").click();
+	await expect(page.getByTestId("lvs-schematic")).toHaveAttribute("data-view", "");
+}
+
+test.beforeEach(async ({ page }) => {
 	const served: Record<string, { body: Buffer; type: string }> = {
 		[GDS_URL]: { body: await readFile(gdsPath), type: "application/octet-stream" },
 		[LVS_URL]: { body: await readFile(lvsPath), type: "application/json" },
@@ -60,12 +72,8 @@ test("schematic views: double-click opens a block, a tree selection moves to its
 	page,
 	consoleMessages,
 }, testInfo) => {
-	await page.goto(`/?url=${encodeURIComponent(GDS_URL)}&lvs=${encodeURIComponent(LVS_URL)}`);
-	await page.waitForFunction(() => window.__GDSJAM_TEST__?.version === 1);
-	await page.evaluate(async () => {
-		await (window.__GDSJAM_TEST__ as GDSJamTestApi).waitForRenderIdle({ timeoutMs: 15_000 });
-	});
-	await page.getByTestId("side-panel-tab-lvs").click();
+	test.skip(isTouch(testInfo), "mouse flow");
+	await openLvs(page, testInfo);
 	const view = page.getByTestId("lvs-view");
 	const pane = page.getByTestId("lvs-schematic");
 	const crumbs = pane.getByTestId("lvs-view-path");
@@ -110,6 +118,39 @@ test("schematic views: double-click opens a block, a tree selection moves to its
 	await pane.locator(".hit [data-hier='row_b']").focus();
 	await page.keyboard.press("Enter");
 	await expect(pane).toHaveAttribute("data-view", "row_b");
+	expect(
+		consoleMessages.filter((l) => l.startsWith("[error]") && !l.includes("VITE_FILE_SERVER_URL")),
+	).toEqual([]);
+});
+
+test("schematic views: a double tap opens a block on touch", async ({
+	page,
+	consoleMessages,
+}, testInfo) => {
+	test.skip(!isTouch(testInfo), "touch flow");
+	await openLvs(page, testInfo);
+	// Chromium's touch emulation also fires dblclick; mobile browsers with touch-action: none and
+	// pointer capture may not. Swallow it so only the pointer-event double tap can open the view.
+	await page.evaluate(() =>
+		window.addEventListener("dblclick", (e) => e.stopImmediatePropagation(), true),
+	);
+	const view = page.getByTestId("lvs-view");
+	const pane = page.getByTestId("lvs-schematic");
+	const box = await pane.locator(".hit [data-hier='row_b']").boundingBox();
+	if (!box) throw new Error("block not laid out");
+	const x = box.x + box.width / 2;
+	const y = box.y + box.height / 2;
+	// one tap selects the node and stays in the root view
+	await page.touchscreen.tap(x, y);
+	await expect(view).toHaveAttribute("data-pin", "hier:row_b");
+	await page.waitForTimeout(500);
+	await expect(pane).toHaveAttribute("data-view", "");
+	// two quick taps open it
+	await page.touchscreen.tap(x, y);
+	await page.touchscreen.tap(x, y);
+	await expect(pane).toHaveAttribute("data-view", "row_b");
+	await expect(view).toHaveAttribute("data-pin", "hier:row_b");
+	await shot(page, testInfo, "views-04-double-tap");
 	expect(
 		consoleMessages.filter((l) => l.startsWith("[error]") && !l.includes("VITE_FILE_SERVER_URL")),
 	).toEqual([]);

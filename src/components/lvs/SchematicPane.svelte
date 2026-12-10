@@ -12,6 +12,7 @@
  */
 import { onDestroy, onMount, untrack } from "svelte";
 import { mutedColor } from "../../lib/lvs/color";
+import { isDoubleTap, type Tap } from "../../lib/lvs/doubleTap";
 import { type LvsIndex, ROOT_VIEW } from "../../lib/lvs/lvsIndex";
 import { SVG_NS, sanitizedItem, svgNodesToDom } from "../../lib/lvs/sanitize";
 import { type LvsSel, schematicGroupFor } from "../../lib/lvs/selection";
@@ -217,6 +218,12 @@ function blockHit(h: SVGGElement, item: LvsSchematicItem): void {
 	const target = item.open !== undefined ? index.views.get(item.open)?.title : undefined;
 	h.setAttribute("aria-label", name || target || "Block");
 	h.addEventListener("keydown", (ev) => {
+		if (ev.key === " ") {
+			// Space selects the block's node, like a click
+			ev.preventDefault();
+			if (item.hier !== undefined) onClickHier?.(item.hier);
+			return;
+		}
 		if (ev.key !== "Enter" || item.open === undefined) return;
 		ev.preventDefault();
 		if (!openView(item.open)) return;
@@ -265,10 +272,26 @@ function openView(id: string): boolean {
 	return enter(id);
 }
 
+/**
+ * Keep keyboard focus inside the LVS view after view-path navigation: the clicked button may be
+ * disabled (Up at the root) or rebuilt, which would drop focus to the page and hand F, Esc and 1-3
+ * to the viewer's window shortcuts.
+ */
+function refocus(): void {
+	pane.parentElement?.closest<HTMLElement>("[tabindex]")?.focus({ preventScroll: true });
+}
+
 /** Up one level (no-op at the root). */
 function up(): void {
 	const parent = index.views.get(view)?.parent;
 	if (parent !== null && parent !== undefined) openView(parent);
+	refocus();
+}
+
+/** A view-path entry. */
+function goTo(id: string): void {
+	openView(id);
+	refocus();
 }
 
 /** Show the view a selection lives in (selection from outside the pane). */
@@ -280,7 +303,8 @@ export function showView(id: string): boolean {
 function buildFirst(): void {
 	saved.clear();
 	const first = builtFor === null && index.views.has(initialView) ? initialView : ROOT_VIEW;
-	const box = builtFor === null || first === ROOT_VIEW ? initialViewBox : null;
+	// the initial box belongs to the initial view only (an index swap shows the root)
+	const box = first === initialView ? initialViewBox : null;
 	view = first;
 	build();
 	setVB(box ?? full);
@@ -475,14 +499,35 @@ function onPointerUp(ev: PointerEvent): void {
 	const item = itemFromElement(el);
 	if (item?.kind === "block") {
 		if (item.hier !== undefined) onClickHier?.(item.hier);
+		// touch and pen: a double tap opens the block (mouse: `dblclick`)
+		if (ev.pointerType !== "mouse" && item.open !== undefined) {
+			const g = el.closest("[data-i]") as SVGGElement | null;
+			const tap: Tap = {
+				key: `${view}#${g?.dataset.i ?? ""}`,
+				t: ev.timeStamp,
+				x: ev.clientX,
+				y: ev.clientY,
+			};
+			if (isDoubleTap(lastTap, tap)) {
+				lastTap = null;
+				if (openView(item.open)) tapOpenedAt = ev.timeStamp;
+			} else lastTap = tap;
+		}
 		return;
 	}
+	lastTap = null;
 	onClickComp(compOf(item));
 }
+
+/** Last single tap on a block (touch and pen), and when a double tap last opened a view. */
+let lastTap: Tap | null = null;
+let tapOpenedAt = Number.NEGATIVE_INFINITY;
 
 /** Double-click: a block with a view opens it; elsewhere the view is fitted. */
 function onDblClick(ev: MouseEvent): void {
 	if ((ev.target as Element | null)?.closest?.(".view-path")) return;
+	// a browser that also fires dblclick after a double tap must not act on the new view
+	if (ev.timeStamp - tapOpenedAt < 1000) return;
 	const el = document.elementFromPoint(ev.clientX, ev.clientY);
 	const item = el && pane.contains(el) ? itemFromElement(el) : null;
 	if (item?.kind === "block" && item.open !== undefined && openView(item.open)) return;
@@ -591,7 +636,7 @@ onDestroy(() => {
 			</button>
 			{#each viewPath as v, i (v.id)}
 				{#if i > 0}<span class="sep">&gt;</span>{/if}
-				<button class:cur={i === viewPath.length - 1} onclick={() => openView(v.id)} title={v.title} data-view-id={v.id}>{v.title}</button>
+				<button class:cur={i === viewPath.length - 1} onclick={() => goTo(v.id)} title={v.title} data-view-id={v.id}>{v.title}</button>
 			{/each}
 		</nav>
 	{:else}

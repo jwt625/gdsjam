@@ -7,7 +7,9 @@ import { resolve } from "node:path";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import LvsView from "../../src/components/lvs/LvsView.svelte";
+import SchematicPane from "../../src/components/lvs/SchematicPane.svelte";
 import { hasLvsViewParams, searchForLayoutSource } from "../../src/lib/lvs/deepLink";
+import { DOUBLE_TAP_MS, isDoubleTap } from "../../src/lib/lvs/doubleTap";
 import { parseManifestText } from "../../src/lib/lvs/loader";
 import { buildIndex, type LvsIndex, ROOT_VIEW } from "../../src/lib/lvs/lvsIndex";
 import { schematicGroupFor } from "../../src/lib/lvs/selection";
@@ -19,6 +21,7 @@ import {
 } from "../../src/lib/lvs/urlState";
 import { validateManifest } from "../../src/lib/lvs/validate";
 import { miniIndex } from "./helpers";
+import { reactiveProps } from "./reactiveProps.svelte";
 
 const VIEWS_PATH = resolve(process.cwd(), "tests/fixtures/devlog-008/lvs-views.lvs.json");
 type Raw = Record<string, unknown>;
@@ -205,6 +208,21 @@ describe("schematic views: index and home views", () => {
 		expect(deep.homeView({ type: "hier", key: "a_core" })).toBe("row_a");
 	});
 
+	it("keeps the shown view for a hierarchy node whose own view is it or one of its ancestors", () => {
+		const index = viewsIndex();
+		// inside Row A, a Subsystem-mode pick of Row A keeps the row view
+		expect(index.homeView({ type: "hier", key: "row_a" }, "row_a")).toBe("row_a");
+		expect(index.homeView({ type: "subcat", key: "row_a|dev" }, "row_a")).toBe("row_a");
+		expect(index.homeView({ type: "hier", key: "row_a" }, ROOT_VIEW)).toBe(ROOT_VIEW);
+		expect(index.homeView({ type: "hier", key: "row_a" }, "row_b")).toBe(ROOT_VIEW);
+		const deep = viewsIndex(threeLevelRaw());
+		expect(deep.homeView({ type: "hier", key: "row_a" }, "a_core")).toBe("a_core");
+		expect(deep.homeView({ type: "hier", key: "a_core" }, "a_core")).toBe("a_core");
+		expect(deep.homeView({ type: "hier", key: "a_core" }, "row_a")).toBe("row_a");
+		// components are unaffected
+		expect(deep.homeView({ type: "comp", key: "a1" }, "a_core")).toBe("row_a");
+	});
+
 	it("uses the view of a wire drawing a component that has no device item", () => {
 		const raw = viewsRaw();
 		const rowB = sch(raw).views[1] as RawSchematic;
@@ -240,6 +258,18 @@ describe("schematic views: index and home views", () => {
 		expect(index.homeView({ type: "comp", key: "mzm" })).toBe(ROOT_VIEW);
 		expect(index.manifest.schematic?.views).toBeUndefined();
 		expect(index.manifest.schematic?.title).toBeUndefined();
+	});
+});
+
+describe("schematic views: double tap", () => {
+	it("pairs two taps on the same target close in time and space", () => {
+		const a = { key: "row_a#3", t: 1000, x: 50, y: 50 };
+		expect(isDoubleTap(null, a)).toBe(false);
+		expect(isDoubleTap(a, { ...a, t: 1000 + DOUBLE_TAP_MS - 1, x: 56, y: 53 })).toBe(true);
+		expect(isDoubleTap(a, { ...a, t: 1000 + DOUBLE_TAP_MS + 1 })).toBe(false);
+		expect(isDoubleTap(a, { ...a, t: 1100, x: 70 })).toBe(false);
+		expect(isDoubleTap(a, { ...a, t: 1100, key: "row_a#4" })).toBe(false);
+		expect(isDoubleTap(a, { ...a, t: 900 })).toBe(false);
 	});
 });
 
@@ -352,6 +382,38 @@ describe("schematic views: navigation in the LVS view", () => {
 		);
 	});
 
+	it("keeps a row view when the row itself is selected from outside (Subsystem mode)", () => {
+		const { pane, api } = mountViews();
+		api.applyState({ sel: { type: "comp", key: "a1" } });
+		flushSync();
+		expect(pane.dataset.view).toBe("row_a");
+		api.applyState({ mode: "subsystem", sel: { type: "hier", key: "row_a" } });
+		flushSync();
+		expect(pane.dataset.view).toBe("row_a");
+		api.applyState({ sel: { type: "hier", key: "row_b" } });
+		flushSync();
+		expect(pane.dataset.view).toBe(ROOT_VIEW);
+	});
+
+	it("Space on a focused block pins its node; focus stays in the view after Up", () => {
+		const { root, pane } = mountViews();
+		const block = pane.querySelector<SVGGElement>("[data-hier='row_b']");
+		block?.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+		flushSync();
+		expect(root.dataset.pin).toBe("hier:row_b");
+		expect(pane.dataset.view).toBe(ROOT_VIEW);
+		block?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+		flushSync();
+		expect(pane.dataset.view).toBe("row_b");
+		const up = pane.querySelector<HTMLButtonElement>("[data-testid='lvs-view-up']");
+		up?.focus();
+		up?.click();
+		flushSync();
+		expect(pane.dataset.view).toBe(ROOT_VIEW);
+		expect(up?.disabled).toBe(true);
+		expect(document.activeElement).toBe(root);
+	});
+
 	it("starts in the view the state names, else in the pinned selection's home view", () => {
 		expect(mountViews({ initialState: { view: "row_b" } }).pane.dataset.view).toBe("row_b");
 		unmount(mounted as ReturnType<typeof mount>);
@@ -371,5 +433,29 @@ describe("schematic views: navigation in the LVS view", () => {
 		expect(pane.querySelector("[data-testid='lvs-view-path']")).toBeNull();
 		expect(pane.textContent).toContain("Schematic (functional, not to scale)");
 		expect(pane.dataset.view).toBe(ROOT_VIEW);
+	});
+});
+
+describe("schematic views: initial view box", () => {
+	it("applies only to the initial view, not to the root after an index swap", () => {
+		target = document.createElement("div");
+		document.body.appendChild(target);
+		const seen: [number[], string][] = [];
+		const props = reactiveProps({
+			index: viewsIndex(),
+			lit: new Map<string, string>(),
+			spotlight: false,
+			onHoverComp: () => {},
+			onClickComp: () => {},
+			onViewChange: (vb: number[], view: string) => seen.push([vb, view]),
+			initialViewBox: [1, 2, 3, 4] as [number, number, number, number],
+			initialView: "row_a",
+		});
+		mounted = mount(SchematicPane, { target, props });
+		flushSync();
+		expect(seen.at(-1)).toEqual([[1, 2, 3, 4], "row_a"]);
+		props.index = viewsIndex();
+		flushSync();
+		expect(seen.at(-1)).toEqual([[0, 0, 300, 120], ROOT_VIEW]);
 	});
 });

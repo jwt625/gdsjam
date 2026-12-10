@@ -72,11 +72,15 @@ Given by the coordinator; binding. Summary:
   always answers the root and nothing in the pane changes.
 - Home view (`index.homeView(sel)`): first `device` item (or an item without `kind`) holding the component, scanning
   the root first, then views in manifest order; else the first wire, label or frame item holding it (generated views
-  draw waveguides as wires); ports and blocks never count.
+  draw waveguides as wires); ports and blocks never count. With the shown view passed in (`homeView(sel, current)`), a
+  hierarchy node or subsystem category whose own view is the shown view or one of its ancestors keeps the shown view.
 - `SchematicPane`: one view at a time. `enter(id)` saves the framed box of the view left, rebuilds the item DOM for the
   new view (sanitized node trees are cached per item) and restores its saved box, else fits it. Block hit targets are
   focusable (`tabindex=0`, `role=button`, `aria-label` = node name); keyboard focus (`:focus-visible`) hovers the node;
-  Enter opens; double-click opens (elsewhere double-click still fits the view). Ports get no hit target. Block base
+  Space pins the node like a click; Enter opens; double-click opens (elsewhere double-click still fits the view). Touch
+  and pen: a double tap (two pointer-up taps on the same block within 350 ms and 10 px, `lib/lvs/doubleTap.ts`) opens
+  it; a `dblclick` arriving within 1 s after a double-tap open is ignored. Mouse keeps using `dblclick`. After Up or a
+  view-path click, focus moves to the LVS view root, so F, Esc and 1-3 stay with the view. Ports get no hit target. Block base
   color is the muted hierarchy color; lit color comes from the highlighted components in `comps`, as for devices.
   The view path bar replaces the "Schematic (functional, not to scale)" tag (moved to the bar's tooltip) only when the
   manifest has views; the current entry has a stronger fill, no edge bar.
@@ -121,3 +125,21 @@ Given by the coordinator; binding. Summary:
   view, double-click on the row 5 block opens it (URL `lvsview=row05`), from the root a tree selection of the arm 41
   delay spiral moves the pane to row 9 and of PD waveguide 1 to the PD bus view; no console errors.
   Gate after the fix: `pnpm check` 0 errors, unit 81 files 660 passed 1 skipped, schematic-views e2e passed, build ok.
+- 2026-12-10: fresh-context audit fixes (coordinator relay):
+  1. Subsystem mode jump-out: inside row 5, a layout pick in Subsystem mode selects `hier:row05`, whose block lives in
+     the root, so the pane jumped out. `homeView(sel, current)` now keeps the shown view for a hierarchy node (and a
+     subsystem category) whose own view is the shown view or one of its ancestors; `LvsView` passes its current view.
+  2. Focus loss on Up: Up at the root disables the focused button and focus fell to the page. Up and view-path clicks
+     now focus the LVS view root. Space on a focused block pins it. No Escape navigation exists in the pane (Escape
+     clears the selection in `LvsView` and keeps focus), so there was nothing to change for "Escape-out".
+  3. Touch: double-tap detection from pointer events for touch and pen (one detector, `isDoubleTap`); mouse unchanged.
+  4. Index swap: `initialViewBox` applies only when the view shown is `initialView` (an index swap shows the root
+     fitted unless the initial view is the root, as before).
+  5. Embed `lvsSelect` before mount vs a link's `lvsview`: the pending selection now drops the link's `lvsview` and
+     its `lvssvb`, so the view opens at the selection's home. Without `lvsview` in the link, `lvssvb` stays as before.
+  Tests: unit +6 (home view with the shown view, Subsystem-mode keep in a mounted view, Space and focus after Up,
+  double-tap detector, initial box after an index swap via reactive props, `lvsSelect` vs link view in the embed
+  bridge); e2e: iPad-project double-tap test (swallows `dblclick` in the capture phase, since Chromium's touch emulation
+  fires it; with the detector disabled it fails, restored it passes). Gate: biome no new warnings (72), `pnpm check` 0,
+  unit 81 files 666 passed 1 skipped, build ok, `e2e/lvs/` desktop 12 passed 1 skipped (the touch test), new spec on
+  iPad passed.

@@ -109,8 +109,11 @@ export interface LvsIndex {
 	 * View a selection lives in: a component's device view (else its nearest parent component's,
 	 * else the view of another item drawing it, such as a wire, else its subsystem's); a hierarchy node's block view (else its nearest ancestor's, else the
 	 * root); a subsystem category's node's. Null: no preference (categories, unknown ids).
+	 * With `current` (the view shown): a hierarchy node (or subsystem category) whose own view is
+	 * `current` or one of its ancestors keeps `current`, so selecting a row while inside it does not
+	 * jump out to the block.
 	 */
-	homeView(sel: { type: string; key: string } | null): string | null;
+	homeView(sel: { type: string; key: string } | null, current?: string): string | null;
 	/** Nearest-ancestor lookup from a layout path (a deeper pick maps to its enclosing component). */
 	resolvePath(path: string): PathResolution | null;
 	isMatched(c: LvsComponent): boolean;
@@ -283,14 +286,16 @@ export function buildIndex(manifest: LvsManifest): LvsIndex {
 		}
 		return out;
 	};
-	const hierHome = (id: string): string => {
+	const hierHome = (id: string, current?: string): string => {
+		if (current !== undefined && views.has(id) && viewPath(current).some((v) => v.id === id))
+			return current;
 		for (const h of hierPath(id).reverse()) {
 			const v = blockView.get(h.id);
 			if (v !== undefined) return v;
 		}
 		return ROOT_VIEW;
 	};
-	const homeView = (sel: { type: string; key: string } | null): string | null => {
+	const homeView = (sel: { type: string; key: string } | null, current?: string): string | null => {
 		if (!sel || !sch) return null;
 		if (!hasViews) return ROOT_VIEW;
 		switch (sel.type) {
@@ -307,10 +312,10 @@ export function buildIndex(manifest: LvsManifest): LvsIndex {
 				return sub !== null ? hierHome(sub) : null;
 			}
 			case "hier":
-				return hierById.has(sel.key) ? hierHome(sel.key) : null;
+				return hierById.has(sel.key) ? hierHome(sel.key, current) : null;
 			case "subcat": {
 				const h = sel.key.split("|")[0] as string;
-				return h && hierById.has(h) ? hierHome(h) : null;
+				return h && hierById.has(h) ? hierHome(h, current) : null;
 			}
 			default:
 				return null;

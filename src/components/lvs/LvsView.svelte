@@ -169,7 +169,7 @@ function setPin(
 		// a changed selection moves the pane to the view it lives in; a view the user opened is
 		// kept while the selection stays the same (DevLog-008-24)
 		if (changed) {
-			const home = index.homeView(next);
+			const home = index.homeView(next, sview);
 			if (home !== null) schematic?.showView(home);
 		}
 		schematic?.zoomTo(next, ids);

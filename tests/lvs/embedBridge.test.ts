@@ -120,6 +120,22 @@ describe("lvsSelect requests", () => {
 		expect(takePendingViewState()).toEqual({ mode: "category", sel: { type: "comp", key: "b" } });
 	});
 
+	it("a selection sent before the view opens wins over the link's nested view and its view box", () => {
+		setUrl("?embed=true&example=awg&lvsview=row05&lvssvb=1%2C2%2C3%2C4");
+		uninstall = installLvsIntegration();
+		requestViewState({ sel: { type: "comp", key: "spiral_k040" } });
+		expect(takePendingViewState()).toEqual({ sel: { type: "comp", key: "spiral_k040" } });
+		// without a nested view in the link, the view box stays as before
+		setUrl("?embed=true&example=awg&lvssvb=1%2C2%2C3%2C4");
+		uninstall();
+		uninstall = installLvsIntegration();
+		requestViewState({ sel: { type: "comp", key: "a" } });
+		expect(takePendingViewState()).toEqual({
+			sel: { type: "comp", key: "a" },
+			svb: [1, 2, 3, 4],
+		});
+	});
+
 	it("an unregistered view no longer receives them", () => {
 		const apply = vi.fn();
 		registerViewApplier(apply)();
