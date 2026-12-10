@@ -80,6 +80,14 @@ test("schematic views: double-click opens a block, a tree selection moves to its
 	await expect(pane).toHaveAttribute("data-view", "");
 	await expect(crumbs).toHaveText(/Views test die/);
 	await expect(pane.getByTestId("lvs-view-up")).toBeDisabled();
+	// the drawing area starts below the view path bar, so a fit never puts content under it
+	const overlap = await pane.evaluate((el) => {
+		const bar = el.querySelector("[data-testid='lvs-view-path']")?.getBoundingClientRect();
+		const stage = el.querySelector("svg.stage")?.getBoundingClientRect();
+		return bar && stage ? bar.bottom - stage.top : null;
+	});
+	expect(overlap).not.toBeNull();
+	expect(overlap as number).toBeLessThanOrEqual(0.5);
 	await shot(page, testInfo, "views-01-root");
 
 	// Single click on a block selects its hierarchy node; double-click opens its view.

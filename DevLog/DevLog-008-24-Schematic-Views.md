@@ -83,7 +83,9 @@ Given by the coordinator; binding. Summary:
   view-path click, focus moves to the LVS view root, so F, Esc and 1-3 stay with the view. Ports get no hit target. Block base
   color is the muted hierarchy color; lit color comes from the highlighted components in `comps`, as for devices.
   The view path bar replaces the "Schematic (functional, not to scale)" tag (moved to the bar's tooltip) only when the
-  manifest has views; the current entry has a stronger fill, no edge bar.
+  manifest has views; the current entry has a stronger fill, no edge bar. With the bar, the SVG stage starts below it
+  (22 px) and fit, pan, zoom and pinch use the stage's own rectangle, so a fit never puts content under the bar;
+  without views the stage is the whole pane as before.
 - `LvsView`: block hover = hover `{ type: "hier" }` (tooltip: node name, component count, "double-click to open");
   block click = pin the node with source `schematic` and no toggle (layout flies, the pane does not jump; a toggle
   would clear the pin on the first click of a double-click). In `setPin`, a changed selection from any source other
@@ -143,3 +145,16 @@ Given by the coordinator; binding. Summary:
   fires it; with the detector disabled it fails, restored it passes). Gate: biome no new warnings (72), `pnpm check` 0,
   unit 81 files 666 passed 1 skipped, build ok, `e2e/lvs/` desktop 12 passed 1 skipped (the touch test), new spec on
   iPad passed.
+- 2026-12-10: real-AWG re-run on the regenerated r2 manifest (sha256 `c17fa613...`, 598,940 B; no in-view titles, no
+  `<title>` in block hit fragments) at 1600x900 and at 1140x812 (the iframe size of the atlas Chips page at a
+  1600x900 window), `sidepanel=1`. Validation: 0 issues. Found: at 1140x812 the LVS view stacks the tree above the
+  schematic (pane 549x191) and the view path bar (absolute, 22 px) covered the top of the drawing at fit (first
+  drawn element 14.7 px above the bar's bottom at the root, 6.2 px in row 5, 14.4 px in the PD bus view). Fix: the
+  stage starts below the bar (see Design); e2e asserts the stage top is at the bar's bottom. After the fix, gap from
+  the bar's bottom to the first drawn element at fit: 1600x900 root 106.6, row 5 104.0, PD bus 37.3 px; 1140x812 root
+  3.2, row 5 13.6, PD bus 7.1 px. Label text boxes at fit (min / median px): 1600x900 root 8.0 / 8.2, row 5
+  9.0 / 11.0; 1140x812 root 8.0 / 8.2, row 5 7.0 / 9.0. Block hover for 2 s: one LVS tooltip, no `title` attribute or
+  `<title>` element on the hovered hit target or its ancestors (the 16 block draw fragments carry `<title>`, below the
+  hit layer). Tree selection from the root: arm 41 delay spiral -> row 9, PD waveguide 1 -> PD bus. No console errors.
+  Gate: `pnpm check` 0, unit 81 files 666 passed 1 skipped, build ok, `e2e/lvs/` desktop 12 passed 1 skipped, the
+  views spec on iPad passed.

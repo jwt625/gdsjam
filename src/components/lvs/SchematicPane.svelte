@@ -76,8 +76,9 @@ let itemEls: { item: LvsSchematicItem; g: SVGGElement; base: string; bbox: VB | 
 let litEls: number[] = [];
 let builtFor: LvsIndex | null = null;
 
+/** The drawing area: the whole pane, or the part below the view path bar (nested views). */
 function rect(): DOMRect {
-	return pane.getBoundingClientRect();
+	return (svg ?? pane).getBoundingClientRect();
 }
 
 function aspect(v: VB): VB {
@@ -618,6 +619,7 @@ onDestroy(() => {
 <div
 	class="schematic-pane"
 	class:panning
+	class:has-path={viewPath.length > 0}
 	bind:this={pane}
 	onpointerdown={onPointerDown}
 	onpointermove={onPointerMove}
@@ -684,6 +686,8 @@ onDestroy(() => {
 		left: 0;
 		top: 0;
 		right: 0;
+		height: var(--path-h);
+		box-sizing: border-box;
 		display: flex;
 		align-items: center;
 		gap: 2px;
@@ -737,6 +741,14 @@ onDestroy(() => {
 		width: 100%;
 		height: 100%;
 		display: block;
+	}
+	/* with a view path, the drawing starts below the bar: fits never put content under it */
+	.schematic-pane {
+		--path-h: 22px;
+	}
+	.schematic-pane.has-path .stage {
+		top: var(--path-h);
+		height: calc(100% - var(--path-h));
 	}
 	.stage :global(text) {
 		font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
