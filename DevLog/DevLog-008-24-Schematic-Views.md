@@ -71,7 +71,8 @@ Given by the coordinator; binding. Summary:
   view's `title`, else its hierarchy node's name. `hasViews` is true only with nested views; without them `homeView`
   always answers the root and nothing in the pane changes.
 - Home view (`index.homeView(sel)`): first `device` item (or an item without `kind`) holding the component, scanning
-  the root first, then views in manifest order; ports, wires, labels, frames and blocks do not count.
+  the root first, then views in manifest order; else the first wire, label or frame item holding it (generated views
+  draw waveguides as wires); ports and blocks never count.
 - `SchematicPane`: one view at a time. `enter(id)` saves the framed box of the view left, rebuilds the item DOM for the
   new view (sanitized node trees are cached per item) and restores its saved box, else fits it. Block hit targets are
   focusable (`tabindex=0`, `role=button`, `aria-label` = node name); keyboard focus (`:focus-visible`) hovers the node;
@@ -110,3 +111,13 @@ Given by the coordinator; binding. Summary:
   new spec), with the Infinera cache copied into this worktree's git-ignored `artifacts/devlog-008/cache/`. A first run
   had one failure in `lvs-tree-freeze` (6 of 15 terminator rows clicked) while the working tree was briefly stashed
   for a lint baseline; the rerun without touching the tree passed 12/12.
+- 2026-12-10: real data, AWG manifest with views (stream H, `murakowski2024-si-awg_layout_20261210r2.lvs.json`; root
+  with 16 blocks, 15 nested views: input star, rows 1-11, output star, PD bus, active devices). The branch loader
+  reports 0 issues (no errors, no warnings). Found: 305 of 441 components (arm input and output routes, PD-bus
+  waveguides) are drawn only as `wire` items with `comps`, so the device-only home rule sent them to the root. Fix:
+  fall back to the view of a wire, label or frame item drawing the component (unit test added). After the fix every
+  drawn component's home view is the view that draws it (rows 24-57, PD bus 51, stars, active); only the 4 logos
+  resolve to the root. Browser check on a local dev server with the published GDS served under the `r2` name: root
+  view, double-click on the row 5 block opens it (URL `lvsview=row05`), from the root a tree selection of the arm 41
+  delay spiral moves the pane to row 9 and of PD waveguide 1 to the PD bus view; no console errors.
+  Gate after the fix: `pnpm check` 0 errors, unit 81 files 660 passed 1 skipped, schematic-views e2e passed, build ok.

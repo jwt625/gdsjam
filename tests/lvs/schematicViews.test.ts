@@ -205,6 +205,18 @@ describe("schematic views: index and home views", () => {
 		expect(deep.homeView({ type: "hier", key: "a_core" })).toBe("row_a");
 	});
 
+	it("uses the view of a wire drawing a component that has no device item", () => {
+		const raw = viewsRaw();
+		const rowB = sch(raw).views[1] as RawSchematic;
+		// b2 drawn only as the wire after b1 (as waveguides are drawn in generated views)
+		rowB.items = rowB.items.filter(
+			(i) => !((i.comps as string[]).includes("b2") && i.kind === "device"),
+		);
+		(rowB.items[3] as Raw).comps = ["b2"];
+		const index = viewsIndex(raw);
+		expect(index.homeView({ type: "comp", key: "b2" })).toBe("row_b");
+	});
+
 	it("falls back to the subsystem's block view for a component without a device", () => {
 		const raw = viewsRaw();
 		const rowB = sch(raw).views[1] as RawSchematic;

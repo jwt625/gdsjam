@@ -107,7 +107,7 @@ export interface LvsIndex {
 	hierColor(id: string | null): string;
 	/**
 	 * View a selection lives in: a component's device view (else its nearest parent component's,
-	 * else its subsystem's); a hierarchy node's block view (else its nearest ancestor's, else the
+	 * else the view of another item drawing it, such as a wire, else its subsystem's); a hierarchy node's block view (else its nearest ancestor's, else the
 	 * root); a subsystem category's node's. Null: no preference (categories, unknown ids).
 	 */
 	homeView(sel: { type: string; key: string } | null): string | null;
@@ -172,16 +172,22 @@ export function buildIndex(manifest: LvsManifest): LvsIndex {
 	}
 	const hasViews = views.size > 1;
 	const itemsByComp = new Map<string, LvsSchematicItem[]>();
-	/** Component -> view of its device item; hierarchy node -> view of its block. */
+	/**
+	 * Component -> view of its device item; component -> view of any other item drawing it (wire,
+	 * label, frame: waveguides drawn as wires); hierarchy node -> view of its block.
+	 */
 	const deviceView = new Map<string, string>();
+	const drawnView = new Map<string, string>();
 	const blockView = new Map<string, string>();
 	for (const v of views.values())
 		for (const it of v.items) {
 			for (const id of it.comps) push(itemsByComp, id, it);
 			if (it.kind === "block") {
 				if (it.hier !== undefined && !blockView.has(it.hier)) blockView.set(it.hier, v.id);
-			} else if (it.kind === "device" || it.kind === undefined)
+			} else if (it.kind === "device" || it.kind === undefined) {
 				for (const id of it.comps) if (!deviceView.has(id)) deviceView.set(id, v.id);
+			} else if (it.kind !== "port")
+				for (const id of it.comps) if (!drawnView.has(id)) drawnView.set(id, v.id);
 		}
 	const groupBBox = views.get(ROOT_VIEW)?.groupBBox ?? new Map<string, LvsBBox>();
 	const connectionsOut = new Map<string, LvsConnection[]>();
@@ -290,10 +296,11 @@ export function buildIndex(manifest: LvsManifest): LvsIndex {
 		switch (sel.type) {
 			case "comp": {
 				const chain = compChain(sel.key);
-				for (let i = chain.length - 1; i >= 0; i--) {
-					const v = deviceView.get((chain[i] as LvsComponent).id);
-					if (v !== undefined) return v;
-				}
+				for (const m of [deviceView, drawnView])
+					for (let i = chain.length - 1; i >= 0; i--) {
+						const v = m.get((chain[i] as LvsComponent).id);
+						if (v !== undefined) return v;
+					}
 				let sub: string | null = null;
 				for (let i = chain.length - 1; i >= 0 && sub === null; i--)
 					sub = (chain[i] as LvsComponent).subsystem;
