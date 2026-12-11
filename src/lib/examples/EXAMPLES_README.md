@@ -146,9 +146,9 @@ the Free Software Foundation, either version 3 of the License, or
 **Description**: Passive die of a silicon arrayed-waveguide-grating spectrometer: 127 double-spiral delay arms with a constant length step, two star couplers, 51 output waveguides to the photodiode sites, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=murakowski2024-si-awg
 
 #### Files Used:
-- `murakowski2024-si-awg_layout_20261210r2.gds` - Reconstructed layout (14.0 MB)
-- `murakowski2024-si-awg_layout_20261210r2.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
-- `murakowski2024-si-awg_layout_20261210r2.lyp` - KLayout layer properties (`lypUrl`)
+- `murakowski2024-si-awg_layout_20261210r4.gds` - Reconstructed layout (15.2 MB)
+- `murakowski2024-si-awg_layout_20261210r4.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `murakowski2024-si-awg_layout_20261210r4.lyp` - KLayout layer properties (`lypUrl`)
 
 ---
 
