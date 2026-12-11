@@ -248,7 +248,7 @@ test("corner dock with the layer panel floating: size, navigation, panels, reloa
 		if (!sessionStorage.getItem("minimap-dock-started")) {
 			sessionStorage.setItem("minimap-dock-started", "1");
 			localStorage.setItem("layer-panel-state", '{"docked":false}');
-			localStorage.setItem("minimap-state", '{"docked":false}');
+			localStorage.setItem("minimap-state", '{"version":2,"docked":false}');
 		}
 	});
 	await loadSmall(page);
@@ -425,7 +425,7 @@ test("column dock below the docked layer panel: no overlap, navigation, rail and
 		if (!sessionStorage.getItem("minimap-column-started")) {
 			sessionStorage.setItem("minimap-column-started", "1");
 			localStorage.setItem("layer-panel-state", '{"docked":false}');
-			localStorage.setItem("minimap-state", '{"docked":false}');
+			localStorage.setItem("minimap-state", '{"version":2,"docked":false}');
 		}
 	});
 	await loadSmall(page);
@@ -612,7 +612,7 @@ test.describe("Infinera at 1440 x 900", () => {
 		});
 		await page.addInitScript(() => {
 			localStorage.setItem("layer-panel-state", '{"docked":false}');
-			localStorage.setItem("minimap-state", '{"docked":false}');
+			localStorage.setItem("minimap-state", '{"version":2,"docked":false}');
 			localStorage.removeItem("gdsjam_lvs_dock_width");
 			localStorage.setItem(
 				"gdsjam_side_panel",
@@ -749,7 +749,7 @@ test("docked layer column: splitter drag, bounds, keys, double-click reset, relo
 		if (!sessionStorage.getItem("dock-width-started")) {
 			sessionStorage.setItem("dock-width-started", "1");
 			localStorage.setItem("layer-panel-state", '{"docked":false}');
-			localStorage.setItem("minimap-state", '{"docked":false}');
+			localStorage.setItem("minimap-state", '{"version":2,"docked":false}');
 		}
 	});
 	await loadSmall(page);
@@ -880,4 +880,101 @@ test("docked layer column: splitter drag, bounds, keys, double-click reset, relo
 	await page.getByTestId("layer-dock-expand").click();
 	await expectColumn(COLUMN_WIDTH + 64);
 	expect(consoleErrors(consoleMessages)).toEqual([]);
+});
+
+/**
+ * Records every minimap placement painted from the first frame on (a requestAnimationFrame
+ * sampler runs before each paint), so a floating first frame before the saved state loads shows.
+ */
+function recordPaintedPlacements() {
+	const seen: string[] = [];
+	(window as unknown as { __minimapPlacements: string[] }).__minimapPlacements = seen;
+	const sample = () => {
+		const panel = document.querySelector<HTMLElement>("[data-testid='minimap-panel']");
+		if (panel && panel.style.display !== "none") {
+			const p = panel.dataset.placement ?? "none";
+			if (seen[seen.length - 1] !== p) seen.push(p);
+		}
+		requestAnimationFrame(sample);
+	};
+	requestAnimationFrame(sample);
+}
+
+const paintedPlacements = (page: Page) =>
+	page.evaluate(() => (window as unknown as { __minimapPlacements: string[] }).__minimapPlacements);
+
+test("first visits and floating states saved by older versions start docked; a later undock persists", async ({
+	browser,
+}, testInfo) => {
+	test.skip(testInfo.project.name.includes("ipad"), "docking is offered from 1024 px up");
+	test.setTimeout(90_000);
+	const bytes = await readFile(smallGdsPath);
+	const cases: { name: string; saved: string | null; url: string; size: [number, number] }[] = [
+		{ name: "fresh", saved: null, url: "/", size: [1600, 900] },
+		{ name: "old-undocked", saved: '{"docked":false}', url: "/", size: [1600, 900] },
+		{
+			name: "pre-docking",
+			saved: JSON.stringify({
+				position: { x: 1160, y: 638 },
+				size: { width: 270, height: 202.5 },
+				collapsed: true,
+			}),
+			url: "/",
+			size: [1600, 900],
+		},
+		{
+			name: "old-undocked-minimized",
+			saved: JSON.stringify({ docked: false, minimized: true, collapsed: false }),
+			url: "/",
+			size: [1600, 900],
+		},
+		{ name: "embed-fresh", saved: null, url: "/?embed=true&sidepanel=1", size: [1140, 812] },
+		{
+			name: "embed-old-undocked",
+			saved: '{"docked":false}',
+			url: "/?embed=true&sidepanel=1",
+			size: [1140, 812],
+		},
+	];
+	for (const c of cases) {
+		const context = await browser.newContext({
+			viewport: { width: c.size[0], height: c.size[1] },
+		});
+		const page = await context.newPage();
+		await page.addInitScript((saved) => {
+			if (sessionStorage.getItem("docked-default-started")) return;
+			sessionStorage.setItem("docked-default-started", "1");
+			localStorage.setItem("gdsjam_help_modal_seen", "true");
+			localStorage.removeItem("layer-panel-state");
+			if (saved === null) localStorage.removeItem("minimap-state");
+			else localStorage.setItem("minimap-state", saved);
+		}, c.saved);
+		await page.addInitScript(recordPaintedPlacements);
+		await page.route("**/__e2e_fixture__/small.gds", (route) =>
+			route.fulfill({ body: bytes, contentType: "application/octet-stream" }),
+		);
+		await page.goto(c.url);
+		await loadSmallFixture(page);
+		const panel = page.getByTestId("minimap-panel");
+		// Docked below the docked layer panel (both dock by default), shown, never painted floating.
+		await expect(panel, c.name).toHaveAttribute("data-placement", "column");
+		await expect(panel, c.name).toHaveAttribute("data-minimized", "false");
+		await expect(panel, c.name).toBeVisible();
+		expect(await paintedPlacements(page), c.name).toEqual(["column"]);
+		await shot(page, testInfo, `docked-default-${c.name}`);
+
+		// An explicit undock after that is kept across reloads.
+		await clickMinimapDock(page);
+		await expect(panel, c.name).toHaveAttribute("data-placement", "floating");
+		await page.reload();
+		await loadSmallFixture(page);
+		await expect(panel, c.name).toHaveAttribute("data-placement", "floating");
+		// And so is docking it again.
+		await clickMinimapDock(page);
+		await expect(panel, c.name).toHaveAttribute("data-placement", "column");
+		await page.reload();
+		await loadSmallFixture(page);
+		await expect(panel, c.name).toHaveAttribute("data-placement", "column");
+		await context.close();
+	}
 });

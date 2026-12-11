@@ -16,6 +16,7 @@ import {
 	dockedMinimapRect,
 	isSnapToCorner,
 	MINIMAP_SNAP_PX,
+	MINIMAP_STATE_VERSION,
 	maxHeightAboveReserved,
 	minimapPlacement,
 	parseMinimapState,
@@ -25,17 +26,17 @@ import {
 } from "../../src/lib/viewer/minimapDock";
 
 describe("parseMinimapState", () => {
-	it("defaults to floating with no saved state", () => {
+	it("defaults to docked with no saved state", () => {
 		expect(parseMinimapState(null)).toEqual({
 			position: { x: -1, y: -1 },
 			size: null,
 			collapsed: false,
-			docked: false,
+			docked: true,
 			minimized: false,
 		});
 	});
 
-	it("loads states saved before docking existed as floating", () => {
+	it("loads states saved before docking existed as docked, keeping the floating fields", () => {
 		const s = parseMinimapState(
 			JSON.stringify({
 				position: { x: 1160, y: 638 },
@@ -47,9 +48,38 @@ describe("parseMinimapState", () => {
 			position: { x: 1160, y: 638 },
 			size: { width: 270, height: 202.5 },
 			collapsed: true,
-			docked: false,
+			docked: true,
 			minimized: false,
 		});
+	});
+
+	it("loads floating states saved before the current version as docked and shown, once", () => {
+		const old = parseMinimapState(
+			JSON.stringify({
+				position: { x: 10, y: 20 },
+				size: { width: 200, height: 150 },
+				collapsed: true,
+				docked: false,
+				minimized: true,
+			}),
+		);
+		expect(old).toEqual({
+			position: { x: 10, y: 20 },
+			size: { width: 200, height: 150 },
+			collapsed: true,
+			docked: true,
+			minimized: false,
+		});
+		// Saved by the current version: an explicit undock is kept.
+		const now = parseMinimapState(
+			JSON.stringify({ version: MINIMAP_STATE_VERSION, docked: false, collapsed: true }),
+		);
+		expect(now).toMatchObject({ docked: false, collapsed: true, minimized: false });
+		expect(
+			parseMinimapState(JSON.stringify({ version: MINIMAP_STATE_VERSION, docked: true })).docked,
+		).toBe(true);
+		// Another version number is treated as older.
+		expect(parseMinimapState(JSON.stringify({ version: 1, docked: false })).docked).toBe(true);
 	});
 
 	it("migrates a docked, collapsed minimap saved before the rail to minimized", () => {
@@ -68,16 +98,19 @@ describe("parseMinimapState", () => {
 	});
 
 	it("keeps a saved minimized flag and the floating collapse apart", () => {
+		const v = MINIMAP_STATE_VERSION;
 		const both = parseMinimapState(
-			JSON.stringify({ collapsed: true, docked: true, minimized: false }),
+			JSON.stringify({ version: v, collapsed: true, docked: true, minimized: false }),
 		);
 		expect(both).toMatchObject({ collapsed: true, docked: true, minimized: false });
 		const floating = parseMinimapState(
-			JSON.stringify({ collapsed: false, docked: false, minimized: true }),
+			JSON.stringify({ version: v, collapsed: false, docked: false, minimized: true }),
 		);
 		expect(floating).toMatchObject({ collapsed: false, docked: false, minimized: true });
-		// An undocked, collapsed minimap saved before the rail stays collapsed.
-		expect(parseMinimapState(JSON.stringify({ collapsed: true, docked: false }))).toMatchObject({
+		// An undocked, collapsed minimap stays collapsed.
+		expect(
+			parseMinimapState(JSON.stringify({ version: v, collapsed: true, docked: false })),
+		).toMatchObject({
 			collapsed: true,
 			minimized: false,
 		});
@@ -98,6 +131,7 @@ describe("parseMinimapState", () => {
 	it("ignores malformed fields", () => {
 		const s = parseMinimapState(
 			JSON.stringify({
+				version: MINIMAP_STATE_VERSION,
 				position: { x: "a" },
 				size: { width: -1, height: 5 },
 				collapsed: 1,

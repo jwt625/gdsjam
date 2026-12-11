@@ -15,6 +15,7 @@ import {
 	columnMinimapHeight,
 	isSnapToCorner,
 	layerDockColumn,
+	MINIMAP_STATE_VERSION,
 	minimapPlacement,
 	parseMinimapState,
 	setDockedMinimapRect,
@@ -69,7 +70,8 @@ let dragStart = $state({ x: 0, y: 0 });
 let resizeStart = $state({ width: 0, height: 0, x: 0, y: 0 });
 
 // Docking (DevLog-008-15): saved preference; shown docked only where docking is offered.
-let isDocked = $state(false);
+// Docked by default, also when storage is unreadable (DevLog-008-25).
+let isDocked = $state(true);
 let canDock = $state(typeof window !== "undefined" && dockAllowed(window.innerWidth));
 const placement = $derived(minimapPlacement(isDocked, canDock, $layerDockColumn));
 const docked = $derived(placement !== "floating");
@@ -108,15 +110,14 @@ let resizeSign = 1;
 // Load saved state from localStorage
 function loadState() {
 	try {
-		const raw = localStorage.getItem(STORAGE_KEY);
-		const state = parseMinimapState(raw);
+		const state = parseMinimapState(localStorage.getItem(STORAGE_KEY));
 		panelPosition = state.position;
 		if (state.size) panelSize = state.size;
 		isCollapsed = state.collapsed;
 		isMinimized = state.minimized;
-		// No saved state: docked (bottom of the layer column, else the viewer's corner) where
-		// docking is offered (DevLog-008-18).
-		isDocked = raw === null ? true : state.docked;
+		// No saved state, or one saved before docking was the default: docked (bottom of the layer
+		// column, else the viewer's corner) where docking is offered (DevLog-008-18, -25).
+		isDocked = state.docked;
 	} catch (e) {
 		// Silently fail - state loading is not critical
 	}
@@ -128,6 +129,7 @@ function saveState() {
 		localStorage.setItem(
 			STORAGE_KEY,
 			JSON.stringify({
+				version: MINIMAP_STATE_VERSION,
 				position: panelPosition,
 				size: panelSize,
 				collapsed: isCollapsed,
