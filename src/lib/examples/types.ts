@@ -21,6 +21,8 @@ export interface Example {
 	source: ExampleSource;
 	/** Attribution text */
 	attribution: string;
+	/** Full credit and provenance, shown behind the card's info icon (attribution stays short) */
+	details?: string;
 	/** URL to the source repository or file */
 	sourceUrl: string;
 	/** License info */

@@ -96,6 +96,8 @@ export const EXAMPLES: Example[] = [
 		source: "other",
 		attribution:
 			"Reconstructed from the siliconpr0n.org micrograph by evilmonkeyz; map from outside5sigma.com",
+		details:
+			"Hierarchical gdsfactory reconstruction from the siliconpr0n.org micrograph by evilmonkeyz; component map from outside5sigma.com",
 		sourceUrl: "https://outside5sigma.com/infinera-pic-map/",
 		license: "derived reconstruction, educational use",
 		url: `${EXAMPLES_BASE_URL}/infinera_pic_layout_20261205.gds`,
@@ -114,6 +116,8 @@ export const EXAMPLES: Example[] = [
 		category: "photonics",
 		source: "other",
 		attribution: "Reconstructed from Liu et al., Light Adv. Manuf. 2023 (CC BY 4.0)",
+		details:
+			"Hierarchical gdsfactory reconstruction from the die picture and design values of Liu et al., Light: Advanced Manufacturing 4, 13 (2023), doi:10.37188/lam.2023.013 (source figure CC BY 4.0)",
 		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=liu2023-tfln-wdm-tx",
 		license: "derived reconstruction, educational use; source figure CC BY 4.0",
 		url: `${EXAMPLES_BASE_URL}/liu2023-tfln-wdm-tx_layout_20261210.gds`,
@@ -133,6 +137,8 @@ export const EXAMPLES: Example[] = [
 		source: "other",
 		attribution:
 			"Reconstructed from Murakowski et al., IEEE JSTARS 2024 (CC BY 4.0); logos: owners' trademarks",
+		details:
+			"Hierarchical gdsfactory reconstruction from the die picture (Fig. 8) and design values of Murakowski et al., IEEE JSTARS 17, 16100 (2024), doi:10.1109/JSTARS.2024.3452033 (source figure CC BY 4.0). Logos are trademarks of their owners, drawn as they appear on the pictured die; no endorsement implied",
 		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=murakowski2024-si-awg",
 		license: "derived reconstruction, educational use; source figure CC BY 4.0",
 		url: `${EXAMPLES_BASE_URL}/murakowski2024-si-awg_layout_20261210r4.gds`,
@@ -153,6 +159,8 @@ export const EXAMPLES: Example[] = [
 		source: "other",
 		attribution:
 			"Reconstructed from a Super Photonics Xiamen product picture; dimensions partly assumed",
+		details:
+			"Hierarchical gdsfactory reconstruction from the Super Photonics Xiamen product picture (no source paper); counts and chiplet size from Lightwave 2023. Die outlines, AWG stars and arm arches, lane tracks, couplers, loopbacks, pads, the TIA's eight input and eight output line pairs (photodiode die to TIA, TIA to edge pads), alignment crosses and features measured on the picture; waveguide, AWG and coupler dimensions assumed (not stated, not resolved at about 15 um per pixel); the photodiodes under the flip-chip die, the fill pattern and illegible text are not drawn",
 		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=poet-800g-2xfr4-rx",
 		license: "derived reconstruction, educational use",
 		url: `${EXAMPLES_BASE_URL}/poet-800g-2xfr4-rx_layout_20261211r2.gds`,
@@ -171,6 +179,8 @@ export const EXAMPLES: Example[] = [
 		category: "photonics",
 		source: "other",
 		attribution: "Reconstructed from Rombouts et al., J. Lightwave Technol. 2025 (CC BY 4.0)",
+		details:
+			"Hierarchical gdsfactory reconstruction from the die photograph (Fig. 2(a)) and the design values stated in Rombouts et al., J. Lightwave Technol. 43(7), 3141 (2025), doi:10.1109/jlt.2024.3521501 (source figure CC BY 4.0); waveguide routing, MMI and pad positions, text and marks and most SOA lengths measured on the photograph or estimated, edge couplers withheld",
 		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=rombouts2024-inp-bs-switch",
 		license: "derived reconstruction, educational use; source figure CC BY 4.0",
 		url: `${EXAMPLES_BASE_URL}/rombouts2024-inp-bs-switch_layout_20261210.gds`,

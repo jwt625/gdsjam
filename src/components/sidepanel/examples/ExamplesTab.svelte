@@ -175,6 +175,9 @@ $effect(() => {
 				<dt>Size</dt><dd>{formatExampleSize(ex.fileSizeMB)}{ex.isCompressed ? " (gzip)" : ""}</dd>
 				<dt>Source</dt><dd>{sourceHost(ex.sourceUrl)}</dd>
 				<dt>Credit</dt><dd>{ex.attribution}</dd>
+				{#if ex.details}
+					<dt>Details</dt><dd>{ex.details}</dd>
+				{/if}
 				<dt>License</dt><dd>{ex.license}</dd>
 				{#if ex.lvsUrl}
 					<dt>Schematic</dt><dd>available</dd>
