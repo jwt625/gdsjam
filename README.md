@@ -73,13 +73,15 @@ Layouts are fetched on demand from the [jwt625/gdsii](https://huggingface.co/dat
 | photonics/reconstructions | Infinera 1.6 Tb/s PIC (reconstruction from the siliconpr0n.org micrograph) | `infinera-pic` | 2.15 MB | yes |
 | photonics/reconstructions | TFLN 4-channel WDM transmitter (Liu et al., Light: Advanced Manufacturing 4, 13 (2023)) | `liu2023-tfln-wdm-tx` | 0.27 MB | yes |
 | photonics/reconstructions | Silicon 127-arm AWG spectrometer, passive die (Murakowski et al., IEEE JSTARS 17, 16100 (2024)); nested schematic views | `murakowski2024-si-awg` | 15.17 MB | yes |
+| photonics/reconstructions | POET 800G 2x400G-FR4 receive optical engine (from a vendor product picture, no paper) | `poet-800g-2xfr4-rx` | 0.44 MB | yes |
+| photonics/reconstructions | O-band InP 4 x 4 SOA broadcast-and-select switch (Rombouts et al., J. Lightwave Technol. 43(7), 3141 (2025)) | `rombouts2024-inp-bs-switch` | 0.55 MB | yes |
 | digital/tinytapeout | FPGA on Chip (TinyTapeout 02) | `tt02-fpga` | 0.7 MB (gz) | |
 | digital/tinytapeout | RISC-V SERV Core (TinyTapeout 02) | `tt02-riscv` | 0.55 MB (gz) | |
 | digital/tinytapeout | Digital Clock (TinyTapeout 02) | `tt02-clock` | 0.3 MB (gz) | |
 | digital/ihp | ASICONE SG13G2 (cell) | `asicone-sg13g2` | 1.5 MB | |
 | demo | Superconducting Dipole Antennas | `superconducting-antennas` | 0.45 MB | |
 
-The reconstructions are hierarchical gdsfactory layouts rebuilt from published die pictures (derived reconstructions, educational use); each ships its LVS manifest and layer properties. Credits and licenses per example are in the hover details and in `examples.ts`.
+The reconstructions are hierarchical gdsfactory layouts rebuilt from published die pictures or a vendor product picture (derived reconstructions, educational use); each ships its LVS manifest and layer properties. Credits and licenses per example are in the hover details and in `examples.ts`.
 
 ## Technology Stack
 

@@ -147,6 +147,46 @@ export const EXAMPLES: Example[] = [
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/murakowski2024-si-awg.png`,
 	},
 
+	{
+		id: "poet-800g-2xfr4-rx",
+		name: "POET 800G 2x400G-FR4 receive optical engine (reconstruction)",
+		description:
+			"Receive optical engine on the POET Optical Interposer: 2 AWG demultiplexers, 8 photodiode lanes and an octal TIA on a 15 x 5 mm chiplet",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Hierarchical gdsfactory reconstruction from the Super Photonics Xiamen product picture (no source paper); counts and chiplet size from Lightwave 2023. Die outlines, AWG stars and arm arches, lane tracks, couplers, loopbacks, pads, the TIA's eight high-speed output line pairs, alignment crosses and features measured on the picture; waveguide, AWG and coupler dimensions assumed (not stated, not resolved at about 15 um per pixel); the photodiodes under the flip-chip die, the fill pattern and illegible text are not drawn",
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=poet-800g-2xfr4-rx",
+		license: "derived reconstruction, educational use",
+		url: `${EXAMPLES_BASE_URL}/poet-800g-2xfr4-rx_layout_20261211.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/poet-800g-2xfr4-rx_layout_20261211.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/poet-800g-2xfr4-rx_layout_20261211.lyp`,
+		fileSizeMB: 0.44,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/poet-800g-2xfr4-rx.png`,
+	},
+
+	{
+		id: "rombouts2024-inp-bs-switch",
+		name: "O-band InP 4 x 4 SOA broadcast-and-select switch (reconstruction)",
+		description:
+			"Monolithic InP 4 x 4 optical space switch with SOA gates in a broadcast-and-select fabric, SMART Photonics O-band generic platform",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Hierarchical gdsfactory reconstruction from the die photograph (Fig. 2(a)) and the design values stated in Rombouts et al., J. Lightwave Technol. 43(7), 3141 (2025), doi:10.1109/jlt.2024.3521501 (source figure CC BY 4.0); waveguide routing, MMI and pad positions, text and marks and most SOA lengths measured on the photograph or estimated, edge couplers withheld",
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=rombouts2024-inp-bs-switch",
+		license: "derived reconstruction, educational use; source figure CC BY 4.0",
+		url: `${EXAMPLES_BASE_URL}/rombouts2024-inp-bs-switch_layout_20261210.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/rombouts2024-inp-bs-switch_layout_20261210.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/rombouts2024-inp-bs-switch_layout_20261210.lyp`,
+		fileSizeMB: 0.55,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/rombouts2024-inp-bs-switch.png`,
+	},
+
 	// ============================================
 	// DIGITAL EXAMPLES (from TinyTapeout)
 	// ============================================

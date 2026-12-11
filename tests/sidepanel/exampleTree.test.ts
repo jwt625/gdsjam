@@ -102,6 +102,8 @@ describe("example metadata", () => {
 			"infinera-pic",
 			"liu2023-tfln-wdm-tx",
 			"murakowski2024-si-awg",
+			"poet-800g-2xfr4-rx",
+			"rombouts2024-inp-bs-switch",
 		]);
 	});
 

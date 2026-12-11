@@ -152,6 +152,34 @@ the Free Software Foundation, either version 3 of the License, or
 
 ---
 
+### POET 800G 2x400G-FR4 receive optical engine (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use
+**Attribution**: Hierarchical gdsfactory reconstruction from one Super Photonics Xiamen (POET and Sanan joint venture) product picture, as reposted in "This week's outside five sigma (#32)", outside5sigma.com, 2025-02-02; no source paper. Counts (8 photodiodes, an octal TIA, 2 demultiplexers) and the 15 x 5 mm chiplet size from Lightwave 2023, "POET Technologies samples 400G and 800G receive optical engines, reveals lead customer" (https://www.lightwaveonline.com/optical-tech/components/article/14289116/poet-technologies-samples-400g-and-800g-receive-optical-engines-reveals-lead-customer). Waveguide, AWG and coupler dimensions are assumed; the photodiodes under the flip-chip die, the fill pattern and illegible text are not drawn.
+**Description**: Receive optical engine on the POET Optical Interposer: 2 AWG demultiplexers, 8 photodiode lanes and an octal TIA on a 15 x 5 mm chiplet, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=poet-800g-2xfr4-rx
+
+#### Files Used:
+- `poet-800g-2xfr4-rx_layout_20261211.gds` - Reconstructed layout (0.44 MB)
+- `poet-800g-2xfr4-rx_layout_20261211.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `poet-800g-2xfr4-rx_layout_20261211.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
+### O-band InP 4 x 4 SOA broadcast-and-select switch (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figure CC BY 4.0
+**Attribution**: Hierarchical gdsfactory reconstruction from the die photograph (Fig. 2(a)) and the design values stated in M. Rombouts, A. Rasoulzadeh Zali, S. Andreou, L. Augustin, N. Calabretta, "Design and Demonstration of an O-Band InP Monolithically Integrated SOA-Based Broadcast and Select Optical Space Switch", J. Lightwave Technol. 43(7), 3141 (2025), doi:10.1109/jlt.2024.3521501. Waveguide routing, MMI and pad positions, text and marks and most SOA lengths measured on the photograph or estimated; edge couplers withheld.
+**Description**: Monolithic InP 4 x 4 optical space switch with SOA gates in a broadcast-and-select fabric, SMART Photonics O-band generic platform, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=rombouts2024-inp-bs-switch
+
+#### Files Used:
+- `rombouts2024-inp-bs-switch_layout_20261210.gds` - Reconstructed layout (0.55 MB)
+- `rombouts2024-inp-bs-switch_layout_20261210.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `rombouts2024-inp-bs-switch_layout_20261210.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
 ## Hosting
 
 Example files are loaded from their original GitHub repositories or from the Hugging Face dataset at:
