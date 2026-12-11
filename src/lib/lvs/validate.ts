@@ -31,6 +31,7 @@ import {
 	type LvsSchematic,
 	type LvsSchematicGroup,
 	type LvsSchematicItem,
+	type LvsSchematicView,
 } from "./types";
 
 export const MAX_ID_LENGTH = 256;
@@ -442,6 +443,178 @@ function validateConnections(c: Ctx, v: unknown[], comps: Set<string>): LvsConne
 	return out;
 }
 
+interface ViewBody {
+	viewBox: [number, number, number, number];
+	groups: LvsSchematicGroup[];
+	items: LvsSchematicItem[];
+}
+
+/** viewBox, groups and items of one schematic view (the root at `schematic`, or a nested view). */
+function validateViewBody(
+	c: Ctx,
+	v: Obj,
+	at: string,
+	comps: Set<string>,
+	hier: Set<string>,
+): ViewBody | null {
+	const vb = c.numbers(v.viewBox, 4, `${at}.viewBox`);
+	if (vb && (vb[2] as number) <= 0) c.error(`${at}.viewBox[2]`, "width must be positive");
+	if (vb && (vb[3] as number) <= 0) c.error(`${at}.viewBox[3]`, "height must be positive");
+	const groups: LvsSchematicGroup[] = [];
+	(c.array(v, "groups", at, false) ?? []).forEach((raw, i) => {
+		const gat = `${at}.groups[${i}]`;
+		if (!isObj(raw)) {
+			c.error(gat, `expected object, got ${typeName(raw)}`);
+			return;
+		}
+		const id = c.id(raw, "id", gat);
+		const bb = c.numbers(raw.bbox, 4, `${gat}.bbox`);
+		if (id === undefined || !bb) return;
+		const [x0, y0, x1, y1] = bb as LvsBBox;
+		if (x1 < x0 || y1 < y0) {
+			c.error(
+				`${gat}.bbox`,
+				`expected [x0, y0, x1, y1] with x1 >= x0 and y1 >= y0, got [${bb.join(", ")}]`,
+			);
+			return;
+		}
+		if (!hier.has(id) && !comps.has(id))
+			c.warn(`${gat}.id`, `"${id}" is neither a hierarchy node nor a component`);
+		groups.push({ id, bbox: [x0, y0, x1, y1] });
+	});
+	const items: LvsSchematicItem[] = [];
+	(c.array(v, "items", at, true) ?? []).forEach((raw, i) => {
+		const iat = `${at}.items[${i}]`;
+		if (!isObj(raw)) {
+			c.error(iat, `expected object, got ${typeName(raw)}`);
+			return;
+		}
+		const ids = c.stringList(raw.comps, `${iat}.comps`);
+		const known = ids.filter((id) => {
+			if (comps.has(id)) return true;
+			c.warn(`${iat}.comps`, `unknown component "${id}"; dropped from the item`);
+			return false;
+		});
+		let anchor: [number, number] | undefined;
+		if (raw.anchor !== undefined && raw.anchor !== null) {
+			const a = c.numbers(raw.anchor, 2, `${iat}.anchor`);
+			if (a) anchor = [a[0] as number, a[1] as number];
+		}
+		let kind: LvsItemKind | undefined;
+		if (raw.kind !== undefined && raw.kind !== null) {
+			if (typeof raw.kind === "string" && (LVS_ITEM_KINDS as readonly string[]).includes(raw.kind))
+				kind = raw.kind as LvsItemKind;
+			else
+				c.warn(
+					`${iat}.kind`,
+					`expected one of ${LVS_ITEM_KINDS.join("|")}, got ${JSON.stringify(raw.kind)}; ignored`,
+				);
+		}
+		const draw = c.str(raw, "draw", iat, true, MAX_FRAGMENT_LENGTH);
+		const hit = c.str(raw, "hit", iat, false, MAX_FRAGMENT_LENGTH);
+		const highlight = c.str(raw, "highlight", iat, false, MAX_FRAGMENT_LENGTH);
+		// block / port fields (C4 amendment "schematic views")
+		let hierId = c.nullableId(raw, "hier", iat) ?? undefined;
+		const open = c.nullableId(raw, "open", iat) ?? undefined;
+		const label = c.str(raw, "label", iat, false);
+		if (kind === "block") {
+			if (hierId === undefined)
+				c.warn(`${iat}.hier`, "block without a hierarchy node; it cannot be selected");
+			else if (!hier.has(hierId)) {
+				c.warn(`${iat}.hier`, `unknown hierarchy node "${hierId}"; the block cannot be selected`);
+				hierId = undefined;
+			}
+		} else {
+			if (hierId !== undefined) c.warn(`${iat}.hier`, "only block items carry hier; ignored");
+			if (open !== undefined) c.warn(`${iat}.open`, "only block items open a view; ignored");
+		}
+		if (draw === undefined) return;
+		const isBlock = kind === "block";
+		items.push({
+			comps: known,
+			...(kind ? { kind } : {}),
+			draw,
+			...(anchor ? { anchor } : {}),
+			...(hit ? { hit } : {}),
+			...(highlight ? { highlight } : {}),
+			...(isBlock && hierId !== undefined ? { hier: hierId } : {}),
+			...(isBlock && open !== undefined ? { open } : {}),
+			...(label !== undefined && kind === "port" ? { label } : {}),
+		});
+	});
+	if (!vb) return null;
+	return {
+		viewBox: [vb[0] as number, vb[1] as number, vb[2] as number, vb[3] as number],
+		groups,
+		items,
+	};
+}
+
+/**
+ * Nested views (C4 amendment "schematic views", DevLog-008-24). Errors: ids missing, duplicate or
+ * not hierarchy nodes; unknown parents; parent cycles; `open` targets that are not views.
+ */
+function validateViews(
+	c: Ctx,
+	raw: unknown[],
+	root: ViewBody,
+	comps: Set<string>,
+	hier: Set<string>,
+): LvsSchematicView[] {
+	const out: LvsSchematicView[] = [];
+	const rawAt = new Map<string, string>();
+	raw.forEach((rv, i) => {
+		const at = `schematic.views[${i}]`;
+		if (!isObj(rv)) {
+			c.error(at, `expected object, got ${typeName(rv)}`);
+			return;
+		}
+		const id = c.id(rv, "id", at);
+		const parent = c.nullableId(rv, "parent", at);
+		const title = c.str(rv, "title", at, false);
+		const body = validateViewBody(c, rv, at, comps, hier);
+		if (id === undefined) return;
+		if (!hier.has(id)) c.error(`${at}.id`, `view id "${id}" is not a hierarchy node`);
+		if (rawAt.has(id)) {
+			c.error(`${at}.id`, `duplicate view id "${id}"`);
+			return;
+		}
+		rawAt.set(id, at);
+		if (!body) return;
+		out.push({ id, parent, ...(title !== undefined ? { title } : {}), ...body });
+	});
+	const byId = new Map(out.map((v) => [v.id, v]));
+	for (const v of out)
+		if (v.parent !== null && !byId.has(v.parent))
+			c.error(`${rawAt.get(v.id)}.parent`, `unknown parent view "${v.parent}"`);
+	for (const v of out) {
+		const seen = new Set<string>();
+		let cur: LvsSchematicView | undefined = v;
+		while (cur && cur.parent !== null) {
+			if (seen.has(cur.id)) {
+				c.error("schematic.views", `parent cycle through "${v.id}"; views must form a tree`);
+				break;
+			}
+			seen.add(cur.id);
+			cur = byId.get(cur.parent);
+		}
+	}
+	const checkOpens = (items: LvsSchematicItem[], viewId: string | null, at: string) =>
+		items.forEach((it, i) => {
+			if (it.open === undefined) return;
+			const target = byId.get(it.open);
+			if (!target) c.error(`${at}.items[${i}].open`, `unknown view "${it.open}"`);
+			else if (target.parent !== viewId)
+				c.warn(
+					`${at}.items[${i}].open`,
+					`view "${it.open}" has parent ${target.parent === null ? "root" : `"${target.parent}"`}, not this view`,
+				);
+		});
+	checkOpens(root.items, null, "schematic");
+	for (const v of out) checkOpens(v.items, v.id, rawAt.get(v.id) as string);
+	return out;
+}
+
 function validateSchematic(
 	c: Ctx,
 	v: unknown,
@@ -453,77 +626,20 @@ function validateSchematic(
 		c.error("schematic", `expected object, got ${typeName(v)}`);
 		return null;
 	}
-	const vb = c.numbers(v.viewBox, 4, "schematic.viewBox");
-	if (vb && (vb[2] as number) <= 0) c.error("schematic.viewBox[2]", "width must be positive");
-	if (vb && (vb[3] as number) <= 0) c.error("schematic.viewBox[3]", "height must be positive");
-	const groups: LvsSchematicGroup[] = [];
-	(c.array(v, "groups", "schematic", false) ?? []).forEach((raw, i) => {
-		const at = `schematic.groups[${i}]`;
-		if (!isObj(raw)) {
-			c.error(at, `expected object, got ${typeName(raw)}`);
-			return;
-		}
-		const id = c.id(raw, "id", at);
-		const bb = c.numbers(raw.bbox, 4, `${at}.bbox`);
-		if (id === undefined || !bb) return;
-		const [x0, y0, x1, y1] = bb as LvsBBox;
-		if (x1 < x0 || y1 < y0) {
-			c.error(
-				`${at}.bbox`,
-				`expected [x0, y0, x1, y1] with x1 >= x0 and y1 >= y0, got [${bb.join(", ")}]`,
-			);
-			return;
-		}
-		if (!hier.has(id) && !comps.has(id))
-			c.warn(`${at}.id`, `"${id}" is neither a hierarchy node nor a component`);
-		groups.push({ id, bbox: [x0, y0, x1, y1] });
-	});
-	const items: LvsSchematicItem[] = [];
-	(c.array(v, "items", "schematic", true) ?? []).forEach((raw, i) => {
-		const at = `schematic.items[${i}]`;
-		if (!isObj(raw)) {
-			c.error(at, `expected object, got ${typeName(raw)}`);
-			return;
-		}
-		const ids = c.stringList(raw.comps, `${at}.comps`);
-		const known = ids.filter((id) => {
-			if (comps.has(id)) return true;
-			c.warn(`${at}.comps`, `unknown component "${id}"; dropped from the item`);
-			return false;
+	const root = validateViewBody(c, v, "schematic", comps, hier);
+	const title = c.str(v, "title", "schematic", false);
+	const rawViews = c.array(v, "views", "schematic", false);
+	if (!root) return null;
+	const views = rawViews ? validateViews(c, rawViews, root, comps, hier) : undefined;
+	if (!rawViews)
+		root.items.forEach((it, i) => {
+			if (it.open !== undefined)
+				c.error(`schematic.items[${i}].open`, `unknown view "${it.open}" (no views)`);
 		});
-		let anchor: [number, number] | undefined;
-		if (raw.anchor !== undefined && raw.anchor !== null) {
-			const a = c.numbers(raw.anchor, 2, `${at}.anchor`);
-			if (a) anchor = [a[0] as number, a[1] as number];
-		}
-		let kind: LvsItemKind | undefined;
-		if (raw.kind !== undefined && raw.kind !== null) {
-			if (typeof raw.kind === "string" && (LVS_ITEM_KINDS as readonly string[]).includes(raw.kind))
-				kind = raw.kind as LvsItemKind;
-			else
-				c.warn(
-					`${at}.kind`,
-					`expected one of ${LVS_ITEM_KINDS.join("|")}, got ${JSON.stringify(raw.kind)}; ignored`,
-				);
-		}
-		const draw = c.str(raw, "draw", at, true, MAX_FRAGMENT_LENGTH);
-		const hit = c.str(raw, "hit", at, false, MAX_FRAGMENT_LENGTH);
-		const highlight = c.str(raw, "highlight", at, false, MAX_FRAGMENT_LENGTH);
-		if (draw === undefined) return;
-		items.push({
-			comps: known,
-			...(kind ? { kind } : {}),
-			draw,
-			...(anchor ? { anchor } : {}),
-			...(hit ? { hit } : {}),
-			...(highlight ? { highlight } : {}),
-		});
-	});
-	if (!vb) return null;
 	return {
-		viewBox: [vb[0] as number, vb[1] as number, vb[2] as number, vb[3] as number],
-		groups,
-		items,
+		...root,
+		...(title !== undefined ? { title } : {}),
+		...(views ? { views } : {}),
 	};
 }
 

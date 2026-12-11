@@ -1,7 +1,8 @@
 /**
- * URL state for the LVS view: mode, pinned selection, schematic viewBox.
+ * URL state for the LVS view: mode, pinned selection, schematic view and viewBox.
  * Parameters: `lvsmode=component|category|subsystem`, `lvssel=comp:<id>|cat:<id>|hier:<id>|subcat:<hier>|<cat>`,
- * `lvssvb=x,y,w,h`. Other query parameters are preserved.
+ * `lvsview=<view id>` (nested schematic view; absent: the root view), `lvssvb=x,y,w,h` (in that
+ * view's coordinates). Other query parameters are preserved.
  */
 
 import { LVS_MODES, type LvsMode, type LvsSel, parseSelKey, selKey } from "./selection";
@@ -9,11 +10,21 @@ import { LVS_MODES, type LvsMode, type LvsSel, parseSelKey, selKey } from "./sel
 export interface LvsUrlState {
 	mode?: LvsMode;
 	sel?: LvsSel | null;
-	/** Schematic viewBox [x, y, w, h]. */
+	/** Schematic viewBox [x, y, w, h], in the coordinates of `view`. */
 	svb?: [number, number, number, number] | null;
+	/** Nested schematic view id; null is the root view (DevLog-008-24). */
+	view?: string | null;
 }
 
-export const URL_KEYS = { mode: "lvsmode", sel: "lvssel", svb: "lvssvb" } as const;
+export const URL_KEYS = {
+	mode: "lvsmode",
+	sel: "lvssel",
+	svb: "lvssvb",
+	view: "lvsview",
+} as const;
+
+/** Longest accepted `lvsview` value (view ids are hierarchy ids, at most 256 characters). */
+const MAX_VIEW_ID = 256;
 
 export function decodeUrlState(search: string | URLSearchParams): LvsUrlState {
 	const q = typeof search === "string" ? new URLSearchParams(search) : search;
@@ -31,6 +42,8 @@ export function decodeUrlState(search: string | URLSearchParams): LvsUrlState {
 		if (n.length === 4 && n.every(Number.isFinite) && (n[2] as number) > 0 && (n[3] as number) > 0)
 			out.svb = n as [number, number, number, number];
 	}
+	const view = q.get(URL_KEYS.view);
+	if (view && view.length <= MAX_VIEW_ID) out.view = view;
 	return out;
 }
 
@@ -40,7 +53,7 @@ export function decodeUrlState(search: string | URLSearchParams): LvsUrlState {
  */
 export function viewStateFromSearch(search: string): LvsUrlState | null {
 	const s = decodeUrlState(search);
-	return s.mode !== undefined || s.sel || s.svb ? s : null;
+	return s.mode !== undefined || s.sel || s.svb || s.view ? s : null;
 }
 
 function round(x: number): string {
@@ -61,6 +74,10 @@ export function encodeUrlState(state: LvsUrlState, search: string | URLSearchPar
 	if (state.svb !== undefined) {
 		if (state.svb) q.set(URL_KEYS.svb, state.svb.map(round).join(","));
 		else q.delete(URL_KEYS.svb);
+	}
+	if (state.view !== undefined) {
+		if (state.view) q.set(URL_KEYS.view, state.view);
+		else q.delete(URL_KEYS.view);
 	}
 	return q.toString();
 }

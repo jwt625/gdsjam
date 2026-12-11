@@ -92,7 +92,7 @@ pnpm test:e2e
 | Parameter | Effect |
 |---|---|
 | `?url=<GDS_URL>` | Load a remote GDSII file (the host must allow cross-origin fetches) |
-| `?example=<id>` | Open a built-in example (for example `infinera-pic`) with its layer properties and LVS manifest; with `lvsmode`, `lvssel`, `lvssvb` the LVS view opens at that selection (the address bar keeps these while the view is open) |
+| `?example=<id>` | Open a built-in example (for example `infinera-pic`) with its layer properties and LVS manifest; with `lvsmode`, `lvssel`, `lvssvb`, `lvsview` the LVS view opens at that selection (the address bar keeps these while the view is open) |
 | `?lvs=<URL>` | Load an LVS manifest (`.lvs.json`) for the layout and enable the LVS view |
 | `?lyp=<URL>` | Apply a KLayout layer properties file (`.lyp`) to the first layout loaded |
 | `?embed=true` | Embed mode: viewer only (see below) |
@@ -121,8 +121,8 @@ Example:
 ### LVS view in an embed
 
 With `sidepanel=1` the side panel opens on the LVS tab whenever an LVS manifest is loaded for the
-layout (otherwise it behaves as before), and `lvsmode`, `lvssel`, `lvssvb` in the iframe URL open
-the LVS view at that selection. An embed reads them once and never writes the iframe URL. Embeds
+layout (otherwise it behaves as before), and `lvsmode`, `lvssel`, `lvssvb`, `lvsview` in the iframe
+URL open the LVS view at that selection. An embed reads them once and never writes the iframe URL. Embeds
 do not show the FPS / memory readout.
 
 ```html
@@ -135,7 +135,9 @@ do not show the FPS / memory readout.
 
 - `lvsmode`: `component` (default), `category`, `subsystem`
 - `lvssel`: `comp:<component id>`, `cat:<category id>`, `hier:<hierarchy id>`, `subcat:<hierarchy id>|<category id>` (URL-encode the value)
-- `lvssvb`: schematic view box `x,y,w,h`
+- `lvssvb`: schematic view box `x,y,w,h` (in the coordinates of the `lvsview` view)
+- `lvsview`: nested schematic view id (manifests with `schematic.views`; absent: the root view; without it a
+  selection opens in the view that holds it)
 - `?example=<id>` works in place of `url`/`lvs`/`lyp`
 
 ### CORS requirement for `url=`

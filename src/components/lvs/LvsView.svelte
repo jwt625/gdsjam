@@ -9,7 +9,7 @@
  * window-level shortcuts do not act on them while focus is inside the view.
  */
 import { onDestroy, onMount, type Snippet, untrack } from "svelte";
-import type { LvsIndex } from "../../lib/lvs/lvsIndex";
+import { type LvsIndex, ROOT_VIEW } from "../../lib/lvs/lvsIndex";
 import { describeCapabilities } from "../../lib/lvs/rendererProbe";
 import { buildReport } from "../../lib/lvs/report";
 import {
@@ -65,7 +65,7 @@ interface Props {
 	onLayoutHost?: (el: HTMLDivElement) => void;
 	/** Checks a claimed path against the loaded layout (enables verification in the report). */
 	pathExists?: ((path: string) => boolean) | null;
-	/** Read and write `lvsmode`, `lvssel`, `lvssvb` in the page URL. */
+	/** Read and write `lvsmode`, `lvssel`, `lvssvb`, `lvsview` in the page URL. */
 	syncUrl?: boolean;
 	initialState?: LvsUrlState;
 	/** Docked next to the app's viewer: no right half, no internal splitter. */
@@ -108,7 +108,22 @@ let pin = $state<LvsSel | null>(
 let toggles = $state<LvsToggles>({ outlines: true, spotlight: true, fly: true });
 let tab = $state<"tree" | "report">("tree");
 let leftFrac = $state(0.5);
-let svb = $state<VB | null>(init.svb ?? null);
+/**
+ * Schematic view shown first (DevLog-008-24): `lvsview` when the manifest has it (`lvssvb` then
+ * applies to it); else the root when `lvssvb` is given (links from before views); else the pinned
+ * selection's home view. An unknown `lvsview` shows the root and drops `lvssvb`.
+ */
+const initView: string = untrack(() => {
+	if (init.view) return index.views.has(init.view) ? init.view : ROOT_VIEW;
+	if (pin && !init.svb) return index.homeView(pin) ?? ROOT_VIEW;
+	return ROOT_VIEW;
+});
+const initSvb: VB | null = untrack(() =>
+	init.view && !index.views.has(init.view) ? null : (init.svb ?? null),
+);
+let svb = $state<VB | null>(initSvb);
+/** Current schematic view (`ROOT_VIEW` for the root). */
+let sview = $state<string>(initView);
 let tip = $state<{ x: number; y: number; title: string; sub: string } | null>(null);
 let layoutHit = $state<{ path: string; res: ReturnType<LvsIndex["resolvePath"]> } | null>(null);
 
@@ -150,7 +165,15 @@ function setPin(
 		const paths = flyToPaths(index, next);
 		if (paths.length) probe?.flyTo(paths);
 	}
-	if (source !== "schematic") schematic?.zoomTo(next, ids);
+	if (source !== "schematic") {
+		// a changed selection moves the pane to the view it lives in; a view the user opened is
+		// kept while the selection stays the same (DevLog-008-24)
+		if (changed) {
+			const home = index.homeView(next, sview);
+			if (home !== null) schematic?.showView(home);
+		}
+		schematic?.zoomTo(next, ids);
+	}
 }
 
 /**
@@ -178,6 +201,16 @@ function hoverComp(id: string | null, ev: MouseEvent | null): void {
 		const c = index.compById.get(id);
 		if (c) showTip(ev.clientX, ev.clientY, c.name, tipSub(c.id));
 	} else tip = null;
+}
+
+/** Hover over a schematic block: the hover of its hierarchy node. */
+function hoverHier(id: string, ev: MouseEvent | null, opens: boolean): void {
+	hover = { type: "hier", key: id };
+	const node = index.hierById.get(id);
+	const n = index.compsUnderHier(id).length;
+	const sub = `${n} component${n === 1 ? "" : "s"}${opens ? " | double-click to open" : ""}`;
+	if (ev) showTip(ev.clientX, ev.clientY, node?.name ?? id, sub);
+	else tip = null;
 }
 
 function tipSub(id: string): string {
@@ -266,12 +299,13 @@ $effect(() => {
 
 // ---------- schematic view / URL ----------
 let urlTimer: ReturnType<typeof setTimeout> | undefined;
-function onSchematicView(vb: VB): void {
+function onSchematicView(vb: VB, view: string): void {
 	svb = vb;
+	sview = view;
 }
 $effect(() => {
 	if (!syncUrl) return;
-	const state: LvsUrlState = { mode, sel: pin, svb };
+	const state: LvsUrlState = { mode, sel: pin, svb, view: sview === ROOT_VIEW ? null : sview };
 	clearTimeout(urlTimer);
 	urlTimer = setTimeout(() => {
 		const q = encodeUrlState(state, location.search);
@@ -457,7 +491,7 @@ onMount(() => {
 	if (layoutHost) onLayoutHost?.(layoutHost);
 	// layout hover tooltips follow the cursor over the viewer too, outside this element
 	window.addEventListener("mousemove", trackMouse, { passive: true });
-	if (pin && toggles.fly && !init.svb) {
+	if (pin && toggles.fly && !initSvb) {
 		const p0 = pin;
 		requestAnimationFrame(() =>
 			schematic?.zoomTo(
@@ -573,9 +607,12 @@ onDestroy(() => {
 						{index}
 						{lit}
 						spotlight={toggles.spotlight}
-						initialViewBox={init.svb ?? null}
+						initialViewBox={initSvb}
+						initialView={initView}
 						onHoverComp={hoverComp}
 						onClickComp={(id) => setPin(id ? selForComponent(index, id, mode) : null, "schematic", true)}
+						onHoverHier={hoverHier}
+						onClickHier={(id) => setPin({ type: "hier", key: id }, "schematic")}
 						onViewChange={onSchematicView}
 					/>
 				</div>

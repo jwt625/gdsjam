@@ -4,10 +4,16 @@
  * category-colored highlight swap and zoom-to-selection ("schematic level").
  * Item fragments are expected to paint with currentColor; each item group's `color` is a muted
  * blend by default and the full highlight color while its component is highlighted.
+ *
+ * Nested views (C4 amendment "schematic views", DevLog-008-24): the pane shows one view at a time,
+ * with a view path (root > ... > current) and Up. Block items stand for hierarchy nodes: hover and
+ * click act on the node, double-click or Enter opens the block's view. Pan and zoom are kept per
+ * view (fit on first entry). Without nested views the pane is unchanged.
  */
-import { onDestroy, onMount } from "svelte";
+import { onDestroy, onMount, untrack } from "svelte";
 import { mutedColor } from "../../lib/lvs/color";
-import type { LvsIndex } from "../../lib/lvs/lvsIndex";
+import { isDoubleTap, type Tap } from "../../lib/lvs/doubleTap";
+import { type LvsIndex, ROOT_VIEW } from "../../lib/lvs/lvsIndex";
 import { SVG_NS, sanitizedItem, svgNodesToDom } from "../../lib/lvs/sanitize";
 import { type LvsSel, schematicGroupFor } from "../../lib/lvs/selection";
 import type { LvsSchematicItem } from "../../lib/lvs/types";
@@ -19,10 +25,18 @@ interface Props {
 	/** Component id -> highlight color for the active selection. */
 	lit: Map<string, string>;
 	spotlight: boolean;
+	/** Hover over a component item; `null` clears any hover (also a block's). */
 	onHoverComp: (id: string | null, ev: MouseEvent | null) => void;
 	onClickComp: (id: string | null) => void;
-	onViewChange?: (vb: VB) => void;
+	/** Hover over a block: its hierarchy node, and whether the block opens a view. */
+	onHoverHier?: (id: string, ev: MouseEvent | null, opens: boolean) => void;
+	/** Click on a block: its hierarchy node. */
+	onClickHier?: (id: string) => void;
+	/** The framed box and the view it is in (`ROOT_VIEW` for the root). */
+	onViewChange?: (vb: VB, view: string) => void;
 	initialViewBox?: VB | null;
+	/** View shown first (`initialViewBox` applies to it); unknown ids show the root. */
+	initialView?: string;
 }
 
 const {
@@ -31,8 +45,11 @@ const {
 	spotlight,
 	onHoverComp,
 	onClickComp,
+	onHoverHier,
+	onClickHier,
 	onViewChange,
 	initialViewBox = null,
+	initialView = ROOT_VIEW,
 }: Props = $props();
 
 let pane: HTMLDivElement;
@@ -41,7 +58,12 @@ let body: SVGGElement;
 let hiLayer: SVGGElement;
 let hitLayer: SVGGElement;
 let panning = $state(false);
-let empty = $state(false);
+let emptyText = $state<string | null>(null);
+/** Current view id (`ROOT_VIEW` for the root). */
+let view = $state(ROOT_VIEW);
+/** Framed box per view left, restored on return. */
+const saved = new Map<string, VB>();
+const viewPath = $derived(index.hasViews ? index.viewPath(view) : []);
 
 const NEUTRAL_UNLINKED = "#6b7380";
 let vb: VB = [0, 0, 1, 1];
@@ -54,8 +76,9 @@ let itemEls: { item: LvsSchematicItem; g: SVGGElement; base: string; bbox: VB | 
 let litEls: number[] = [];
 let builtFor: LvsIndex | null = null;
 
+/** The drawing area: the whole pane, or the part below the view path bar (nested views). */
 function rect(): DOMRect {
-	return pane.getBoundingClientRect();
+	return (svg ?? pane).getBoundingClientRect();
 }
 
 function aspect(v: VB): VB {
@@ -81,7 +104,7 @@ function setVB(v: VB, notify = true, asked: VB = v): void {
 	want = asked.slice() as VB;
 	vb = aspect(v);
 	svg?.setAttribute("viewBox", vb.join(" "));
-	if (notify) onViewChange?.(want.slice() as VB);
+	if (notify) onViewChange?.(want.slice() as VB, view);
 }
 
 /** `w` moved by the same pan and zoom that takes the shown box `from` to `to`. */
@@ -121,6 +144,7 @@ function measure(g: SVGGElement): VB | null {
 	}
 }
 
+/** Rebuild the DOM of the current view (does not set the view box). */
 function build(): void {
 	if (!body) return;
 	cancelAnimationFrame(anim);
@@ -129,35 +153,162 @@ function build(): void {
 	hitLayer.replaceChildren();
 	itemEls = [];
 	litEls = [];
-	const sch = index.manifest.schematic;
-	empty = !sch || sch.items.length === 0;
-	if (!sch) return;
-	full = sch.viewBox.slice() as VB;
-	sch.items.forEach((item, i) => {
+	if (hoverKey !== null) {
+		hoverKey = null;
+		onHoverComp(null, null);
+	}
+	const v = index.views.get(view);
+	emptyText = !v
+		? "No schematic in this manifest"
+		: v.items.length > 0
+			? null
+			: view === ROOT_VIEW
+				? "No schematic in this manifest"
+				: "Empty view";
+	if (!v) return;
+	full = v.viewBox.slice() as VB;
+	v.items.forEach((item, i) => {
 		const nodes = sanitizedItem(item);
-		const comp = item.comps.map((id) => index.compById.get(id)).find((c) => c !== undefined);
-		const base = comp ? mutedColor(index.category(comp.category).color) : NEUTRAL_UNLINKED;
+		const isBlock = item.kind === "block";
+		const comp = isBlock
+			? undefined
+			: item.comps.map((id) => index.compById.get(id)).find((c) => c !== undefined);
+		const base =
+			isBlock && item.hier !== undefined
+				? mutedColor(index.hierColor(item.hier))
+				: comp
+					? mutedColor(index.category(comp.category).color)
+					: NEUTRAL_UNLINKED;
 		const g = document.createElementNS(SVG_NS, "g") as SVGGElement;
 		g.setAttribute("color", base);
 		svgNodesToDom(nodes.draw, g);
 		body.appendChild(g);
 		itemEls.push({ item, g, base, bbox: null });
-		if (comp) {
-			const h = document.createElementNS(SVG_NS, "g") as SVGGElement;
-			h.dataset.i = String(i);
-			h.dataset.comp = comp.id;
-			if (nodes.hit) svgNodesToDom(nodes.hit, h);
-			else {
-				h.setAttribute("opacity", "0");
-				h.setAttribute("pointer-events", "all");
-				svgNodesToDom(nodes.draw, h);
-			}
-			hitLayer.appendChild(h);
+		// ports are not selectable on their own; blocks act on their hierarchy node
+		const hitable =
+			item.kind === "port"
+				? false
+				: isBlock
+					? item.hier !== undefined || item.open !== undefined
+					: !!comp;
+		if (!hitable) return;
+		const h = document.createElementNS(SVG_NS, "g") as SVGGElement;
+		h.dataset.i = String(i);
+		if (comp) h.dataset.comp = comp.id;
+		if (isBlock) blockHit(h, item);
+		if (nodes.hit) svgNodesToDom(nodes.hit, h);
+		else {
+			h.setAttribute("opacity", "0");
+			h.setAttribute("pointer-events", "all");
+			svgNodesToDom(nodes.draw, h);
 		}
+		hitLayer.appendChild(h);
 	});
 	for (const el of itemEls) el.bbox = measure(el.g);
 	builtFor = index;
-	setVB(initialViewBox ?? full);
+}
+
+/** Block hit target: focusable, Enter opens its view, keyboard focus hovers its node. */
+function blockHit(h: SVGGElement, item: LvsSchematicItem): void {
+	h.dataset.block = "1";
+	if (item.hier !== undefined) h.dataset.hier = item.hier;
+	if (item.open !== undefined) h.dataset.open = item.open;
+	h.setAttribute("tabindex", "0");
+	h.setAttribute("role", "button");
+	const name = item.hier !== undefined ? (index.hierById.get(item.hier)?.name ?? item.hier) : "";
+	const target = item.open !== undefined ? index.views.get(item.open)?.title : undefined;
+	h.setAttribute("aria-label", name || target || "Block");
+	h.addEventListener("keydown", (ev) => {
+		if (ev.key === " ") {
+			// Space selects the block's node, like a click
+			ev.preventDefault();
+			if (item.hier !== undefined) onClickHier?.(item.hier);
+			return;
+		}
+		if (ev.key !== "Enter" || item.open === undefined) return;
+		ev.preventDefault();
+		if (!openView(item.open)) return;
+		// the focused block is gone: focus the first block of the new view, else the enclosing view
+		const next =
+			hitLayer.querySelector<SVGGElement>("[data-block]") ??
+			pane.parentElement?.closest<HTMLElement>("[tabindex]");
+		next?.focus({ preventScroll: true });
+	});
+	h.addEventListener("focus", () => {
+		let visible = false;
+		try {
+			visible = h.matches(":focus-visible");
+		} catch {
+			visible = false;
+		}
+		if (!visible || item.hier === undefined) return;
+		hoverKey = `h:${item.hier}`;
+		onHoverHier?.(item.hier, null, item.open !== undefined);
+	});
+	h.addEventListener("blur", () => {
+		if (hoverKey === `h:${item.hier}`) {
+			hoverKey = null;
+			onHoverComp(null, null);
+		}
+	});
+}
+
+/**
+ * Show view `id`: its last framed box, else the given box, else the whole view. No-op when it is
+ * the current view. Returns false for an unknown view.
+ */
+function enter(id: string, box: VB | null = null): boolean {
+	if (!index.views.has(id)) return false;
+	if (id === view && builtFor === index) return true;
+	if (builtFor === index) saved.set(view, want.slice() as VB);
+	view = id;
+	build();
+	setVB(saved.get(id) ?? box ?? full);
+	applyLit();
+	return true;
+}
+
+/** User navigation: open a view (block double-click or Enter, view path, Up). */
+function openView(id: string): boolean {
+	return enter(id);
+}
+
+/**
+ * Keep keyboard focus inside the LVS view after view-path navigation: the clicked button may be
+ * disabled (Up at the root) or rebuilt, which would drop focus to the page and hand F, Esc and 1-3
+ * to the viewer's window shortcuts.
+ */
+function refocus(): void {
+	pane.parentElement?.closest<HTMLElement>("[tabindex]")?.focus({ preventScroll: true });
+}
+
+/** Up one level (no-op at the root). */
+function up(): void {
+	const parent = index.views.get(view)?.parent;
+	if (parent !== null && parent !== undefined) openView(parent);
+	refocus();
+}
+
+/** A view-path entry. */
+function goTo(id: string): void {
+	openView(id);
+	refocus();
+}
+
+/** Show the view a selection lives in (selection from outside the pane). */
+export function showView(id: string): boolean {
+	return enter(id);
+}
+
+/** First build for an index: the initial view and box, else the root fitted. */
+function buildFirst(): void {
+	saved.clear();
+	const first = builtFor === null && index.views.has(initialView) ? initialView : ROOT_VIEW;
+	// the initial box belongs to the initial view only (an index swap shows the root)
+	const box = first === initialView ? initialViewBox : null;
+	view = first;
+	build();
+	setVB(box ?? full);
 	applyLit();
 }
 
@@ -195,7 +346,7 @@ function applyLit(): void {
 
 $effect(() => {
 	// rebuild when the index changes
-	if (index !== builtFor) build();
+	if (index !== builtFor) untrack(buildFirst);
 });
 
 $effect(() => {
@@ -212,25 +363,34 @@ function itemFromEvent(ev: Event): LvsSchematicItem | null {
 function itemFromElement(t: Element | null): LvsSchematicItem | null {
 	const g = t?.closest?.("[data-i]") as SVGGElement | null;
 	if (!g) return null;
-	return index.manifest.schematic?.items[Number(g.dataset.i)] ?? null;
+	return itemEls[Number(g.dataset.i)]?.item ?? null;
 }
 
 function compOf(item: LvsSchematicItem | null): string | null {
-	return item?.comps.find((id) => index.compById.has(id)) ?? null;
+	if (!item || item.kind === "block" || item.kind === "port") return null;
+	return item.comps.find((id) => index.compById.has(id)) ?? null;
 }
 
-let hoverId: string | null = null;
+/** Hovered target: `c:<component id>`, `h:<hierarchy id>` (block) or null. */
+let hoverKey: string | null = null;
 function onMove(ev: MouseEvent): void {
 	if (drag?.moved) return;
-	const id = compOf(itemFromEvent(ev));
-	if (id !== hoverId || id) {
-		hoverId = id;
+	const item = itemFromEvent(ev);
+	if (item?.kind === "block" && item.hier !== undefined) {
+		const key = `h:${item.hier}`;
+		hoverKey = key;
+		onHoverHier?.(item.hier, ev, item.open !== undefined);
+		return;
+	}
+	const id = compOf(item);
+	if (id !== null || hoverKey !== null) {
+		hoverKey = id !== null ? `c:${id}` : null;
 		onHoverComp(id, ev);
 	}
 }
 function onLeave(): void {
-	if (hoverId !== null) {
-		hoverId = null;
+	if (hoverKey !== null) {
+		hoverKey = null;
 		onHoverComp(null, null);
 	}
 }
@@ -265,6 +425,7 @@ function startPinch(): void {
 }
 function onPointerDown(ev: PointerEvent): void {
 	if (ev.pointerType === "mouse" && ev.button !== 0) return;
+	if ((ev.target as Element | null)?.closest?.(".view-path")) return;
 	pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
 	try {
 		pane.setPointerCapture(ev.pointerId);
@@ -335,7 +496,43 @@ function onPointerUp(ev: PointerEvent): void {
 	panning = false;
 	if (!d || d.moved || ev.type === "pointercancel") return;
 	const el = document.elementFromPoint(ev.clientX, ev.clientY);
-	if (el && pane.contains(el)) onClickComp(compOf(itemFromElement(el)));
+	if (!el || !pane.contains(el) || el.closest(".view-path")) return;
+	const item = itemFromElement(el);
+	if (item?.kind === "block") {
+		if (item.hier !== undefined) onClickHier?.(item.hier);
+		// touch and pen: a double tap opens the block (mouse: `dblclick`)
+		if (ev.pointerType !== "mouse" && item.open !== undefined) {
+			const g = el.closest("[data-i]") as SVGGElement | null;
+			const tap: Tap = {
+				key: `${view}#${g?.dataset.i ?? ""}`,
+				t: ev.timeStamp,
+				x: ev.clientX,
+				y: ev.clientY,
+			};
+			if (isDoubleTap(lastTap, tap)) {
+				lastTap = null;
+				if (openView(item.open)) tapOpenedAt = ev.timeStamp;
+			} else lastTap = tap;
+		}
+		return;
+	}
+	lastTap = null;
+	onClickComp(compOf(item));
+}
+
+/** Last single tap on a block (touch and pen), and when a double tap last opened a view. */
+let lastTap: Tap | null = null;
+let tapOpenedAt = Number.NEGATIVE_INFINITY;
+
+/** Double-click: a block with a view opens it; elsewhere the view is fitted. */
+function onDblClick(ev: MouseEvent): void {
+	if ((ev.target as Element | null)?.closest?.(".view-path")) return;
+	// a browser that also fires dblclick after a double tap must not act on the new view
+	if (ev.timeStamp - tapOpenedAt < 1000) return;
+	const el = document.elementFromPoint(ev.clientX, ev.clientY);
+	const item = el && pane.contains(el) ? itemFromElement(el) : null;
+	if (item?.kind === "block" && item.open !== undefined && openView(item.open)) return;
+	fitAll();
 }
 
 function onWheel(ev: WheelEvent): void {
@@ -351,7 +548,7 @@ function onWheel(ev: WheelEvent): void {
 	setVB(next, true, follow(vb, next, want));
 }
 
-/** Fit the whole schematic. */
+/** Fit the whole view. */
 export function fitAll(): void {
 	animateTo(full);
 }
@@ -379,8 +576,9 @@ function itemsBBox(ids: Set<string>): VB | null {
  * else the union of its members' items. Returns false when nothing is drawn for it.
  */
 export function zoomTo(sel: LvsSel, memberIds: string[]): boolean {
-	const gid = schematicGroupFor(index, sel);
-	const g = gid !== null ? (index.groupBBox.get(gid)?.slice() as VB | undefined) : undefined;
+	const groups = index.views.get(view)?.groupBBox ?? index.groupBBox;
+	const gid = schematicGroupFor(index, sel, groups);
+	const g = gid !== null ? (groups.get(gid)?.slice() as VB | undefined) : undefined;
 	let b: VB | null = itemsBBox(new Set(memberIds));
 	if (g)
 		b = b
@@ -408,7 +606,7 @@ onMount(() => {
 		ro = new ResizeObserver(() => setVB(want));
 		ro.observe(pane);
 	}
-	if (builtFor !== index) build();
+	if (builtFor !== index) buildFirst();
 });
 onDestroy(() => {
 	cancelAnimationFrame(anim);
@@ -421,17 +619,31 @@ onDestroy(() => {
 <div
 	class="schematic-pane"
 	class:panning
+	class:has-path={viewPath.length > 0}
 	bind:this={pane}
 	onpointerdown={onPointerDown}
 	onpointermove={onPointerMove}
 	onpointerup={onPointerUp}
 	onpointercancel={onPointerUp}
-	ondblclick={fitAll}
+	ondblclick={onDblClick}
 	role="application"
 	aria-label="Schematic"
 	data-testid="lvs-schematic"
+	data-view={view}
 >
-	<span class="pane-tag">Schematic (functional, not to scale)</span>
+	{#if viewPath.length}
+		<nav class="view-path" aria-label="Schematic view" title="Schematic (functional, not to scale)" data-testid="lvs-view-path">
+			<button class="up" disabled={viewPath.length < 2} onclick={up} aria-label="Up" title={viewPath.length > 1 ? `Up to ${viewPath[viewPath.length - 2]?.title}` : "Top view"} data-testid="lvs-view-up">
+				<svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M5 2 L9 7 H1 Z" fill="currentColor" /></svg>
+			</button>
+			{#each viewPath as v, i (v.id)}
+				{#if i > 0}<span class="sep">&gt;</span>{/if}
+				<button class:cur={i === viewPath.length - 1} onclick={() => goTo(v.id)} title={v.title} data-view-id={v.id}>{v.title}</button>
+			{/each}
+		</nav>
+	{:else}
+		<span class="pane-tag">Schematic (functional, not to scale)</span>
+	{/if}
 	<svg bind:this={svg} class="stage" xmlns="http://www.w3.org/2000/svg">
 		<g bind:this={body} class="body"></g>
 		<g bind:this={hiLayer} class="hi" pointer-events="none"></g>
@@ -443,8 +655,8 @@ onDestroy(() => {
 			onmouseleave={onLeave}
 		></g>
 	</svg>
-	{#if empty}
-		<div class="empty">No schematic in this manifest</div>
+	{#if emptyText}
+		<div class="empty">{emptyText}</div>
 	{/if}
 </div>
 
@@ -463,12 +675,80 @@ onDestroy(() => {
 	.schematic-pane.panning {
 		cursor: grabbing;
 	}
+	.hit :global([data-block]) {
+		cursor: pointer;
+	}
+	.hit :global([data-block]:focus) {
+		outline: none;
+	}
+	.view-path {
+		position: absolute;
+		left: 0;
+		top: 0;
+		right: 0;
+		height: var(--path-h);
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		padding: 2px 4px 2px 0;
+		background: rgba(8, 9, 11, 0.85);
+		border-bottom: 1px solid #2a2f38;
+		font-size: 11px;
+		white-space: nowrap;
+		overflow: hidden;
+		z-index: 2;
+		cursor: default;
+	}
+	.view-path button {
+		background: none;
+		border: 0;
+		border-radius: 0;
+		color: #8a929e;
+		padding: 1px 5px;
+		font: inherit;
+		cursor: pointer;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		min-width: 0;
+	}
+	.view-path button:hover:not(:disabled) {
+		color: #fff;
+		background: #222833;
+	}
+	.view-path button.cur {
+		color: #fff;
+		background: #24384a;
+	}
+	.view-path button.up {
+		display: flex;
+		align-items: center;
+		padding: 3px 6px;
+		flex: none;
+		border-right: 1px solid #2a2f38;
+	}
+	.view-path button.up:disabled {
+		color: #3a404a;
+		cursor: default;
+	}
+	.view-path .sep {
+		color: #4a515c;
+		flex: none;
+	}
 	.stage {
 		position: absolute;
 		inset: 0;
 		width: 100%;
 		height: 100%;
 		display: block;
+	}
+	/* with a view path, the drawing starts below the bar: fits never put content under it */
+	.schematic-pane {
+		--path-h: 22px;
+	}
+	.schematic-pane.has-path .stage {
+		top: var(--path-h);
+		height: calc(100% - var(--path-h));
 	}
 	.stage :global(text) {
 		font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;

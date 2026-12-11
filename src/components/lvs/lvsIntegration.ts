@@ -285,7 +285,14 @@ export function requestViewState(state: LvsUrlState): void {
 		viewApplier(state);
 		return;
 	}
-	pendingViewState = { ...(pendingViewState ?? {}), ...state };
+	const next: LvsUrlState = { ...(pendingViewState ?? {}), ...state };
+	// a selection sent before the view opens wins over the start-up link's nested view (and the
+	// view box framed in it): the view then opens where the selection lives (DevLog-008-24)
+	if (state.sel !== undefined && state.view === undefined && next.view !== undefined) {
+		delete next.view;
+		delete next.svb;
+	}
+	pendingViewState = next;
 	viewWaiter?.();
 	viewWaiter = openViewWhenReady(false);
 }

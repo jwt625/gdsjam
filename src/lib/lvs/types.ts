@@ -77,9 +77,19 @@ export interface LvsSchematicGroup {
 	bbox: LvsBBox;
 }
 
-/** Optional schematic item role (C4 amendment). */
-export type LvsItemKind = "device" | "wire" | "label" | "frame";
-export const LVS_ITEM_KINDS: readonly LvsItemKind[] = ["device", "wire", "label", "frame"];
+/**
+ * Optional schematic item role (C4 amendment). `block` and `port` belong to nested schematic views
+ * (C4 amendment "schematic views", DevLog-008-24).
+ */
+export type LvsItemKind = "device" | "wire" | "label" | "frame" | "block" | "port";
+export const LVS_ITEM_KINDS: readonly LvsItemKind[] = [
+	"device",
+	"wire",
+	"label",
+	"frame",
+	"block",
+	"port",
+];
 
 export interface LvsSchematicItem {
 	comps: string[];
@@ -88,12 +98,34 @@ export interface LvsSchematicItem {
 	draw: string;
 	hit?: string;
 	highlight?: string;
+	/** `block` only: the hierarchy node the block stands for. */
+	hier?: string;
+	/** `block` only: the view the block opens (absent: a plain box). */
+	open?: string;
+	/** `port` only: optional port name. */
+	label?: string;
+}
+
+/** One nested schematic view (C4 amendment "schematic views"). */
+export interface LvsSchematicView {
+	/** Hierarchy node id, unique among views. */
+	id: string;
+	/** View this one opens from; null is the root view. */
+	parent: string | null;
+	title?: string;
+	viewBox: [number, number, number, number];
+	groups: LvsSchematicGroup[];
+	items: LvsSchematicItem[];
 }
 
 export interface LvsSchematic {
 	viewBox: [number, number, number, number];
 	groups: LvsSchematicGroup[];
 	items: LvsSchematicItem[];
+	/** Root view title (C4 amendment "schematic views"). */
+	title?: string;
+	/** Nested views; the top-level viewBox / groups / items are the root view. */
+	views?: LvsSchematicView[];
 }
 
 export interface LvsLayoutOnly {

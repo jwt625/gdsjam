@@ -11,6 +11,7 @@ import type {
 	LvsHierarchyNode,
 	LvsLayoutOnly,
 	LvsManifest,
+	LvsSchematicGroup,
 	LvsSchematicItem,
 } from "./types";
 
@@ -35,6 +36,22 @@ export const SUBSYSTEM_PALETTE = [
 	"#b9f6ca",
 	"#ffd180",
 ];
+
+/** Id of the root schematic view (nested view ids are hierarchy ids, never empty). */
+export const ROOT_VIEW = "";
+
+/** One schematic view: the root (`ROOT_VIEW`) or a nested view (C4 amendment "schematic views"). */
+export interface LvsViewInfo {
+	id: string;
+	/** Parent view id (`ROOT_VIEW` for top-level views), null for the root. */
+	parent: string | null;
+	title: string;
+	viewBox: [number, number, number, number];
+	groups: LvsSchematicGroup[];
+	items: LvsSchematicItem[];
+	/** Group bboxes of this view, in its coordinates. */
+	groupBBox: Map<string, LvsBBox>;
+}
 
 export interface PathResolution {
 	/** The manifest path that matched (the picked path or its nearest ancestor). */
@@ -61,8 +78,16 @@ export interface LvsIndex {
 	/** Parts of a component (components whose parent is that component). */
 	partsOf: Map<string, LvsComponent[]>;
 	compsByCategory: Map<string, LvsComponent[]>;
+	/** Schematic items per component, over every view. */
 	itemsByComp: Map<string, LvsSchematicItem[]>;
+	/** Group bboxes of the root view. */
 	groupBBox: Map<string, LvsBBox>;
+	/** Schematic views by id, root first (`ROOT_VIEW`); empty without a schematic. */
+	views: Map<string, LvsViewInfo>;
+	/** True when the schematic has nested views. */
+	hasViews: boolean;
+	/** View chain from the root to `id` (inclusive); empty for an unknown view. */
+	viewPath(id: string): LvsViewInfo[];
 	connectionsOut: Map<string, LvsConnection[]>;
 	connectionsIn: Map<string, LvsConnection[]>;
 	pathToComps: Map<string, string[]>;
@@ -80,6 +105,15 @@ export interface LvsIndex {
 	compsUnderHier(id: string): LvsComponent[];
 	/** Subsystem color: hierarchy node color, else nearest ancestor color, else fallback. */
 	hierColor(id: string | null): string;
+	/**
+	 * View a selection lives in: a component's device view (else its nearest parent component's,
+	 * else the view of another item drawing it, such as a wire, else its subsystem's); a hierarchy node's block view (else its nearest ancestor's, else the
+	 * root); a subsystem category's node's. Null: no preference (categories, unknown ids).
+	 * With `current` (the view shown): a hierarchy node (or subsystem category) whose own view is
+	 * `current` or one of its ancestors keeps `current`, so selecting a row while inside it does not
+	 * jump out to the block.
+	 */
+	homeView(sel: { type: string; key: string } | null, current?: string): string | null;
 	/** Nearest-ancestor lookup from a layout path (a deeper pick maps to its enclosing component). */
 	resolvePath(path: string): PathResolution | null;
 	isMatched(c: LvsComponent): boolean;
@@ -114,12 +148,51 @@ export function buildIndex(manifest: LvsManifest): LvsIndex {
 		else if (c.subsystem !== null) push(compsDirect, c.subsystem, c);
 		else compsUnplaced.push(c);
 	}
+	const sch = manifest.schematic;
+	const views = new Map<string, LvsViewInfo>();
+	if (sch) {
+		const bboxes = (gs: LvsSchematicGroup[]) =>
+			new Map<string, LvsBBox>(gs.map((g) => [g.id, g.bbox]));
+		views.set(ROOT_VIEW, {
+			id: ROOT_VIEW,
+			parent: null,
+			title: sch.title ?? manifest.design.name,
+			viewBox: sch.viewBox,
+			groups: sch.groups,
+			items: sch.items,
+			groupBBox: bboxes(sch.groups),
+		});
+		for (const v of sch.views ?? [])
+			views.set(v.id, {
+				id: v.id,
+				parent: v.parent ?? ROOT_VIEW,
+				title: v.title ?? hierById.get(v.id)?.name ?? v.id,
+				viewBox: v.viewBox,
+				groups: v.groups,
+				items: v.items,
+				groupBBox: bboxes(v.groups),
+			});
+	}
+	const hasViews = views.size > 1;
 	const itemsByComp = new Map<string, LvsSchematicItem[]>();
-	for (const it of manifest.schematic?.items ?? [])
-		for (const id of it.comps) push(itemsByComp, id, it);
-	const groupBBox = new Map<string, LvsBBox>(
-		(manifest.schematic?.groups ?? []).map((g) => [g.id, g.bbox]),
-	);
+	/**
+	 * Component -> view of its device item; component -> view of any other item drawing it (wire,
+	 * label, frame: waveguides drawn as wires); hierarchy node -> view of its block.
+	 */
+	const deviceView = new Map<string, string>();
+	const drawnView = new Map<string, string>();
+	const blockView = new Map<string, string>();
+	for (const v of views.values())
+		for (const it of v.items) {
+			for (const id of it.comps) push(itemsByComp, id, it);
+			if (it.kind === "block") {
+				if (it.hier !== undefined && !blockView.has(it.hier)) blockView.set(it.hier, v.id);
+			} else if (it.kind === "device" || it.kind === undefined) {
+				for (const id of it.comps) if (!deviceView.has(id)) deviceView.set(id, v.id);
+			} else if (it.kind !== "port")
+				for (const id of it.comps) if (!drawnView.has(id)) drawnView.set(id, v.id);
+		}
+	const groupBBox = views.get(ROOT_VIEW)?.groupBBox ?? new Map<string, LvsBBox>();
 	const connectionsOut = new Map<string, LvsConnection[]>();
 	const connectionsIn = new Map<string, LvsConnection[]>();
 	for (const cn of manifest.connections) {
@@ -204,6 +277,50 @@ export function buildIndex(manifest: LvsManifest): LvsIndex {
 		}
 		return FALLBACK_SUBSYSTEM_COLOR;
 	};
+	const viewPath = (id: string): LvsViewInfo[] => {
+		const out: LvsViewInfo[] = [];
+		let cur = views.get(id);
+		while (cur && out.length < 64) {
+			out.unshift(cur);
+			cur = cur.parent !== null ? views.get(cur.parent) : undefined;
+		}
+		return out;
+	};
+	const hierHome = (id: string, current?: string): string => {
+		if (current !== undefined && views.has(id) && viewPath(current).some((v) => v.id === id))
+			return current;
+		for (const h of hierPath(id).reverse()) {
+			const v = blockView.get(h.id);
+			if (v !== undefined) return v;
+		}
+		return ROOT_VIEW;
+	};
+	const homeView = (sel: { type: string; key: string } | null, current?: string): string | null => {
+		if (!sel || !sch) return null;
+		if (!hasViews) return ROOT_VIEW;
+		switch (sel.type) {
+			case "comp": {
+				const chain = compChain(sel.key);
+				for (const m of [deviceView, drawnView])
+					for (let i = chain.length - 1; i >= 0; i--) {
+						const v = m.get((chain[i] as LvsComponent).id);
+						if (v !== undefined) return v;
+					}
+				let sub: string | null = null;
+				for (let i = chain.length - 1; i >= 0 && sub === null; i--)
+					sub = (chain[i] as LvsComponent).subsystem;
+				return sub !== null ? hierHome(sub) : null;
+			}
+			case "hier":
+				return hierById.has(sel.key) ? hierHome(sel.key, current) : null;
+			case "subcat": {
+				const h = sel.key.split("|")[0] as string;
+				return h && hierById.has(h) ? hierHome(h, current) : null;
+			}
+			default:
+				return null;
+		}
+	};
 	const resolvePath = (path: string): PathResolution | null => {
 		const anc = pathAncestors(normalizePath(path));
 		for (let i = 0; i < anc.length; i++) {
@@ -233,6 +350,9 @@ export function buildIndex(manifest: LvsManifest): LvsIndex {
 		compsByCategory,
 		itemsByComp,
 		groupBBox,
+		views,
+		hasViews,
+		viewPath,
 		connectionsOut,
 		connectionsIn,
 		pathToComps,
@@ -244,6 +364,7 @@ export function buildIndex(manifest: LvsManifest): LvsIndex {
 		compWithParts,
 		compsUnderHier,
 		hierColor,
+		homeView,
 		resolvePath,
 		isMatched: isMatchedComponent,
 	};
