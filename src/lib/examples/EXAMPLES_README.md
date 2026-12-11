@@ -160,9 +160,9 @@ the Free Software Foundation, either version 3 of the License, or
 **Description**: Receive optical engine on the POET Optical Interposer: 2 AWG demultiplexers, 8 photodiode lanes and an octal TIA on a 15 x 5 mm chiplet, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=poet-800g-2xfr4-rx
 
 #### Files Used:
-- `poet-800g-2xfr4-rx_layout_20261211.gds` - Reconstructed layout (0.44 MB)
-- `poet-800g-2xfr4-rx_layout_20261211.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
-- `poet-800g-2xfr4-rx_layout_20261211.lyp` - KLayout layer properties (`lypUrl`)
+- `poet-800g-2xfr4-rx_layout_20261211r2.gds` - Reconstructed layout (0.44 MB)
+- `poet-800g-2xfr4-rx_layout_20261211r2.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `poet-800g-2xfr4-rx_layout_20261211r2.lyp` - KLayout layer properties (`lypUrl`)
 
 ---
 

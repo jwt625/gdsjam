@@ -9,6 +9,7 @@ import {
 import { loadGDSIIFromBuffer } from "../../lib/utils/gdsLoader";
 import { collaborationStore } from "../../stores/collaborationStore";
 import { gdsStore } from "../../stores/gdsStore";
+import ExampleInfo from "./ExampleInfo.svelte";
 
 // biome-ignore lint/correctness/noUnusedVariables: Used in Svelte class binding
 let isDragging = $state(false);
@@ -218,6 +219,7 @@ function triggerFileInput() {
 											class="example-source-link"
 											onclick={(e) => e.stopPropagation()}
 										>{example.attribution}</a>
+										{#if example.details}<ExampleInfo text={example.details} />{/if}
 									</span>
 								</div>
 								{#if loadingExampleId === example.id}
