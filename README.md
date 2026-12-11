@@ -16,82 +16,119 @@
 
 ## Overview
 
-GDSJam is a GDSII and DXF file viewer available as both a web application and desktop app. Built for academics, chip design newcomers, and the photonics community to promote open-source EDA culture.
-
-**Web Version:** Client-side processing in the browser - your files never leave your device.
-
-**Desktop App:** Native application with file watching and auto-reload capabilities for local development workflows.
-
+GDSJam is a GDSII (`.gds`, `.gds.gz`) and DXF viewer that runs in the browser at [gdsjam.com](https://gdsjam.com), with optional peer-to-peer collaboration sessions, an interactive LVS (layout vs schematic) view for layouts that ship a schematic manifest, and an examples gallery. Files are parsed and rendered client-side; nothing leaves the browser unless you start a collaboration session or run the code editor (see [Privacy](#privacy)). A Tauri desktop build adds file watching. Built for academics, chip design newcomers and the photonics community, to promote open-source EDA culture.
 
 ## Screenshots
 
 <div align="center">
-  <img src="https://github.com/user-attachments/assets/c0d59be0-041d-4304-bdfd-73290eb19fbb" alt="GDSJam Desktop View" height="400">
-  <img src="https://github.com/user-attachments/assets/11b228d6-d98c-46f3-8a74-e3ca1c8e5257" alt="GDSJam Mobile View" height="400">
+  <img src="docs/images/infinera-pic-layers.png" alt="Infinera PIC reconstruction with the Examples tab and the docked layer panel and minimap" width="800">
   <br>
-  <sub>Desktop view (left) and mobile view (right)</sub>
+  <sub>Infinera 1.6 Tb/s PIC reconstruction: Examples tab (left), KLayout layer properties in the docked layer panel, docked minimap</sub>
+  <br><br>
+  <img src="docs/images/awg-lvs-root-view.png" alt="LVS view of the silicon AWG example, root schematic view" width="800">
+  <br>
+  <sub>LVS view, silicon AWG example: component hierarchy, root schematic view with the selected spiral row block, highlighted layout</sub>
+  <br><br>
+  <img src="docs/images/awg-lvs-block-view.png" alt="LVS view of the silicon AWG example, nested block view" width="800">
+  <br>
+  <sub>Nested schematic view of spiral row 5: selecting arm 86 flies the layout to its delay spiral</sub>
+  <br><br>
+  <img src="docs/images/infinera-detail-minimap.png" alt="Zoomed layout detail with the docked minimap" width="800">
+  <br>
+  <sub>Layout detail with KLayout hatch fills; the minimap shows the viewport</sub>
+  <br><br>
+  <img src="docs/images/examples-gallery.png" alt="Examples gallery with hover preview" width="800">
+  <br>
+  <sub>Examples gallery: hover a row for its preview, size, source, credit and license</sub>
 </div>
 
-
-<div align="center">
-<img width="1200" alt="image" src="https://github.com/user-attachments/assets/972d2bff-0e26-4e63-a74a-0d8e0473cac8" />
-  <br>
-  <sub>A collaborative session with comments</sub>
-</div>
+Captured 2026-12-10 from a local production build of `main` at 2a4e71c (web-v0.3.8 plus the AWG r4 example files and the docked-minimap default fix), 1600 x 900, headless Chromium.
 
 ## Features
 
-- **GDSII/DXF viewing** with a WebGL2 renderer: complete layouts, no polygon budget or depth limit
-- **Hierarchy-aware picking**: click to select an instance, choose the hierarchy level, browse and search the cell tree in the Hierarchy tab
-- **Interactive LVS** (layout vs schematic correspondence) for layouts that come with a schematic manifest: component tree, schematic and report on the left, highlighted layout on the right
-- **KLayout layer properties** (`.lyp`): layer names, groups, colors, fill patterns and default-hidden layers
-- **Fill styles**: solid, KLayout dither and hatch patterns, or outline
-- **Layer panel and minimap** docked at the right edge by default (windows at least 1024 px wide, first visit) or floating, with visibility controls and sync option; docked, they minimize to icons on a rail at the right edge; movable menu button
-- **Side panel** with Files and Examples tabs, organized like a file directory
-- **P2P collaboration** via WebRTC + Y.js (shareable sessions, host/viewer model, viewport sync)
-- **Interactive minimap** showing all participants' viewports
-- **Mobile-friendly** with touch controls
-- **Desktop app** with file watching and auto-reload (macOS, Windows, Linux)
+- **Rendering**: hand-written WebGL2 renderer (replaced the Pixi.js renderer in web-v0.3.0; Pixi.js dependency removed in web-v0.3.3), one instanced draw per cell and layer, bounding-box culling, proxy boxes for cells too small to see; complete layouts, no polygon budget or depth limit
+- **Formats**: GDSII, gzipped GDSII, DXF (converted to GDSII on load); open by drag and drop, file picker, the Files tab (local folder), `?url=` or the examples gallery
+- **Hierarchy-aware picking**: click to select an instance, choose the hierarchy level (Auto, 0..n, Polygon), cycle overlapping instances, spotlight; Hierarchy tab with instance tree, search and zoom-to
+- **Interactive LVS** for layouts with an LVS manifest (`.lvs.json`): component tree and correspondence report, schematic, info card and layout side by side; hover or select on either side highlights the other; Component / Category / Subsystem modes; nested schematic views (double-click a block to open the subsystem, view path with Up); selection state in the URL for deep links
+- **KLayout layer properties** (`.lyp`): layer names, groups, colors, fill patterns, default-hidden layers; fill styles solid, KLayout dither and hatch patterns, or outline
+- **Docked panels**: on windows at least 1024 px wide the layer panel docks at the right edge and the minimap docks below it by default; resizable column, minimize to icons on a right rail, or float; left icon rail for the side panel (Files, Examples, Hierarchy, LVS), resizable; foldable header; movable menu button
+- **Examples gallery** (side panel, Examples tab): folders by field, search, hover preview with size, source, credit and license; `SCH` marks examples with an LVS manifest, `GZ` compressed files (table below)
+- **Collaboration**: P2P sessions over WebRTC + Y.js (host/viewer, link and QR code, viewport and layer-visibility broadcast, follow host, participant viewports on the minimap); comments synced in sessions
+- **Tools**: measurement mode with 45-degree snap, comments, grid, scale bar, coordinates, performance and file info panel, keyboard shortcuts (press `H` in the app)
+- **Python code editor** (hold `E`): Monaco editor, loaded on first open; runs gdsfactory scripts on the GDSJam server and loads the resulting GDS
+- **Embedding**: iframe embed mode with URL parameters and a postMessage API, including LVS state (see [Embedding](#embedding-iframe))
+- **Mobile**: touch pan, pinch zoom, tap to select, floating action menu
+- **Desktop app** (Tauri v2): native file picker, file watching with auto-reload; build from source (the desktop v0.1.0 release of 2025-11-30 is a draft, no published installers)
+
+## Examples
+
+Layouts are fetched on demand from the [jwt625/gdsii](https://huggingface.co/datasets/jwt625/gdsii) Hugging Face dataset or from the source repository; list in [`src/lib/examples/examples.ts`](src/lib/examples/examples.ts). Open one with `?example=<id>`.
+
+| Folder | Example | `id` | Size | LVS |
+|---|---|---|---|---|
+| photonics/gdsfactory | Grating Coupler TE (UBC PDK) | `grating-coupler` | 115 KB | |
+| photonics/gdsfactory | Y-Branch Splitter (UBC PDK) | `y-splitter` | 12 KB | |
+| photonics/gdsfactory | PIC Example | `pic-example-20251213` | 0.5 MB | |
+| photonics/gdsfactory | PIC Component Showcase | `pic-component-showcase` | 0.5 MB | |
+| photonics/reconstructions | Infinera 1.6 Tb/s PIC (reconstruction from the siliconpr0n.org micrograph) | `infinera-pic` | 2.15 MB | yes |
+| photonics/reconstructions | TFLN 4-channel WDM transmitter (Liu et al., Light: Advanced Manufacturing 4, 13 (2023)) | `liu2023-tfln-wdm-tx` | 0.27 MB | yes |
+| photonics/reconstructions | Silicon 127-arm AWG spectrometer, passive die (Murakowski et al., IEEE JSTARS 17, 16100 (2024)); nested schematic views | `murakowski2024-si-awg` | 15.17 MB | yes |
+| digital/tinytapeout | FPGA on Chip (TinyTapeout 02) | `tt02-fpga` | 0.7 MB (gz) | |
+| digital/tinytapeout | RISC-V SERV Core (TinyTapeout 02) | `tt02-riscv` | 0.55 MB (gz) | |
+| digital/tinytapeout | Digital Clock (TinyTapeout 02) | `tt02-clock` | 0.3 MB (gz) | |
+| digital/ihp | ASICONE SG13G2 (cell) | `asicone-sg13g2` | 1.5 MB | |
+| demo | Superconducting Dipole Antennas | `superconducting-antennas` | 0.45 MB | |
+
+The reconstructions are hierarchical gdsfactory layouts rebuilt from published die pictures (derived reconstructions, educational use); each ships its LVS manifest and layer properties. Credits and licenses per example are in the hover details and in `examples.ts`.
 
 ## Technology Stack
 
 - **Frontend**: Svelte 5 + TypeScript + Vite
-- **Rendering**: hand-written WebGL2 renderer, one instanced draw per cell and layer
-- **GDSII Parsing**: typed-array binary reader in a Web Worker; [gdsii](https://github.com/TinyTapeout/gdsii) by TinyTapeout for the legacy parser (`VITE_PARSER=legacy` builds)
+- **Rendering**: WebGL2, instanced draws; minimap and overlays (grid, scale bar, coordinates, measurement) on 2D canvas
+- **GDSII parsing**: typed-array binary reader in a Web Worker; [gdsii](https://github.com/TinyTapeout/gdsii) by TinyTapeout for the legacy parser (`VITE_PARSER=legacy` builds)
+- **DXF**: [dxf-parser](https://github.com/gdsestimating/dxf-parser), converted to GDSII
 - **Triangulation**: [earcut](https://github.com/mapbox/earcut), once at load
+- **Collaboration**: [Y.js](https://yjs.dev/) over WebRTC; signaling, TURN credentials, file and Python execution server in [`server/`](server/README.md)
+- **Code editor**: [Monaco](https://github.com/microsoft/monaco-editor), lazy-loaded
 - **Desktop**: [Tauri](https://tauri.app/) v2 (Rust + system WebView)
-- **Collaboration**: [Y.js](https://yjs.dev/) over WebRTC
-- **Tooling**: Biome, Vitest, Playwright, Husky
+- **Tooling**: pnpm, Biome, svelte-check, Vitest, Playwright, Husky + lint-staged
 
 ## Development
 
-### Web Version
+```bash
+pnpm install             # install dependencies
+pnpm dev                 # dev server (Vite)
+pnpm build               # production build to dist/
+pnpm preview             # serve dist/ (add --port <port>)
+pnpm check               # svelte-check + tsc (app, node, e2e configs)
+pnpm lint                # Biome check of src/ (pnpm lint:fix to apply fixes)
+pnpm test -- --run       # unit tests (Vitest), single run
+pnpm test:e2e:install    # once: Playwright Chromium
+pnpm test:e2e            # browser tests; starts a dev server on E2E_PORT (default 4173)
+pnpm test:production-api # production build must not ship the e2e test API
+```
+
+CI (`.github/workflows/ci.yml`) runs Biome, `pnpm check`, unit tests and the build. Environment variables for collaboration (signaling, TURN, file server) and debug flags: [`.env.example`](.env.example). Design notes and change history: [`DevLog/`](DevLog/).
+
+**Releases**: publishing a GitHub release tagged `web-vX.Y.Z` deploys gdsjam.com (`.github/workflows/deploy.yml`); `desktop-v*` tags build the desktop installers (`.github/workflows/release.yml`).
+
+### Desktop app
+
+Requires [Rust](https://www.rust-lang.org/tools/install) and the web dependencies.
 
 ```bash
-# Install dependencies
-pnpm install
-
-# Start dev server
-pnpm dev
-
-# Run type checking
-pnpm check
-
-# Run linter
-pnpm lint
-
-# Run unit tests
-pnpm test
-
-# Run browser tests (Playwright; first run: pnpm test:e2e:install)
-pnpm test:e2e
+pnpm tauri:dev    # development mode with hot reload
+pnpm tauri:build  # production desktop app
 ```
+
+Native file picker with GDS/DXF filters, file watching with auto-reload (500 ms debounce), path persistence across restarts. Details: [src-tauri/README.md](src-tauri/README.md).
 
 ## URL parameters
 
 | Parameter | Effect |
 |---|---|
 | `?url=<GDS_URL>` | Load a remote GDSII file (the host must allow cross-origin fetches) |
+| `?room=<id>` | Join a collaboration session (the shared session link) |
 | `?example=<id>` | Open a built-in example (for example `infinera-pic`) with its layer properties and LVS manifest; with `lvsmode`, `lvssel`, `lvssvb`, `lvsview` the LVS view opens at that selection (the address bar keeps these while the view is open) |
 | `?lvs=<URL>` | Load an LVS manifest (`.lvs.json`) for the layout and enable the LVS view |
 | `?lyp=<URL>` | Apply a KLayout layer properties file (`.lyp`) to the first layout loaded |
@@ -193,28 +230,6 @@ Example parent code:
 </script>
 ```
 
-### Desktop App
-
-**Prerequisites:**
-- [Rust](https://www.rust-lang.org/tools/install) (for Tauri backend)
-- All web dependencies (pnpm install)
-
-```bash
-# Run desktop app in development mode (with hot reload)
-pnpm tauri:dev
-
-# Build production desktop app
-pnpm tauri:build
-```
-
-**Desktop Features:**
-- Native file picker with GDS/DXF filters
-- File watching with auto-reload (500ms debounce)
-- Path persistence across app restarts
-- All web features included
-
-See [src-tauri/README.md](src-tauri/README.md) for detailed desktop app documentation.
-
 ## Architecture
 
 - **Coordinate System**: Database units with Y-up Cartesian convention (typically µm, but depends on file)
@@ -235,7 +250,7 @@ This project uses the following open-source libraries:
 
 ## Privacy
 
-**Without collaboration sessions:** This webapp is entirely client-side — all file processing happens in your browser and your files never leave your device.
+**Without collaboration sessions or the code editor:** This webapp is entirely client-side — all file processing happens in your browser and your files never leave your device.
 
 **With collaboration sessions:** When you host or join a session:
 - **Files you upload** are temporarily stored on our server for sharing with session participants
@@ -243,6 +258,8 @@ This project uses the following open-source libraries:
 - We log **IP addresses** for rate limiting (max 10 uploads/hour) and security purposes
 - **No user accounts** are created — we don't track personal information beyond what's technically necessary
 - Session metadata (file name, size, uploader ID) is synchronized via WebRTC to session participants
+
+**Python code editor:** running a script sends its code to the GDSJam server (gdsfactory, module whitelist, time and rate limits); the resulting GDS is stored there like session uploads.
 
 **Recommendation:** Do not upload files containing sensitive or proprietary designs if you're not comfortable with temporary server-side storage.
 
