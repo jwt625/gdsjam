@@ -106,17 +106,25 @@ export interface MinimapState {
 }
 
 /**
- * Parse the saved `minimap-state`; fields that are absent or malformed get defaults. States saved
- * before the right rail (no `minimized` field) with a docked, collapsed minimap load as minimized
- * to the rail (the docked minimap no longer collapses to a header strip); `collapsed` stays for
- * the floating minimap.
+ * Version written with `minimap-state` (DevLog-008-25). States without it were saved before the
+ * minimap docked by default (most of them floating only because floating was the old default);
+ * they load docked once, and the next dock or undock is saved with this version and kept.
+ */
+export const MINIMAP_STATE_VERSION = 2;
+
+/**
+ * Parse the saved `minimap-state`; fields that are absent or malformed get defaults. Default and
+ * older-version states (no `version`) are docked; an older floating state is also shown (not
+ * minimized). States saved before the right rail (no `minimized` field) with a docked, collapsed
+ * minimap load as minimized to the rail (the docked minimap no longer collapses to a header
+ * strip); `collapsed` stays for the floating minimap.
  */
 export function parseMinimapState(raw: string | null): MinimapState {
 	const state: MinimapState = {
 		position: { x: -1, y: -1 },
 		size: null,
 		collapsed: false,
-		docked: false,
+		docked: true,
 		minimized: false,
 	};
 	if (!raw) return state;
@@ -136,7 +144,10 @@ export function parseMinimapState(raw: string | null): MinimapState {
 		)
 			state.size = { width: s.width as number, height: s.height as number };
 		if (typeof saved.collapsed === "boolean") state.collapsed = saved.collapsed;
-		state.docked = saved.docked === true;
+		const savedDocked = saved.docked === true;
+		state.docked = saved.version === MINIMAP_STATE_VERSION ? savedDocked : true;
+		// An older floating state starts docked and shown (its minimized flag was not in use).
+		if (!savedDocked && state.docked) return state;
 		if (typeof saved.minimized === "boolean") state.minimized = saved.minimized;
 		// `collapsed` is kept: it applies again when the minimap floats (narrow window, undock).
 		else if (state.docked && state.collapsed) state.minimized = true;

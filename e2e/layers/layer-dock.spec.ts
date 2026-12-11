@@ -143,7 +143,7 @@ test("dock, reload, L while docked, undock to the floating position, snap by dra
 		if (!sessionStorage.getItem("dock-test-started")) {
 			sessionStorage.setItem("dock-test-started", "1");
 			localStorage.setItem("layer-panel-state", '{"docked":false}');
-			localStorage.setItem("minimap-state", '{"docked":false}');
+			localStorage.setItem("minimap-state", '{"version":2,"docked":false}');
 		}
 	});
 	await loadSmall(page);
@@ -339,7 +339,7 @@ test("Infinera: picking after docking, LVS split view next to the docked column"
 	});
 	await page.addInitScript(() => {
 		localStorage.setItem("layer-panel-state", '{"docked":false}');
-		localStorage.setItem("minimap-state", '{"docked":false}');
+		localStorage.setItem("minimap-state", '{"version":2,"docked":false}');
 		localStorage.removeItem("gdsjam_lvs_dock_width");
 		localStorage.setItem(
 			"gdsjam_side_panel",

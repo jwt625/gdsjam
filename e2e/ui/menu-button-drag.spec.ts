@@ -171,7 +171,7 @@ test.beforeEach(async ({ page }) => {
 			sessionStorage.setItem("menu-button-test-started", "1");
 			localStorage.removeItem(k);
 			localStorage.setItem("layer-panel-state", '{"docked":false}');
-			localStorage.setItem("minimap-state", '{"docked":false}');
+			localStorage.setItem("minimap-state", '{"version":2,"docked":false}');
 		}
 	}, KEY);
 });
