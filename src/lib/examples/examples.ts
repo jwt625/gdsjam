@@ -95,7 +95,7 @@ export const EXAMPLES: Example[] = [
 		category: "photonics",
 		source: "other",
 		attribution:
-			"Hierarchical gdsfactory reconstruction from the siliconpr0n.org micrograph by evilmonkeyz; component map from outside5sigma.com",
+			"Reconstructed from the siliconpr0n.org micrograph by evilmonkeyz; map from outside5sigma.com",
 		sourceUrl: "https://outside5sigma.com/infinera-pic-map/",
 		license: "derived reconstruction, educational use",
 		url: `${EXAMPLES_BASE_URL}/infinera_pic_layout_20261205.gds`,
@@ -110,12 +110,10 @@ export const EXAMPLES: Example[] = [
 	{
 		id: "liu2023-tfln-wdm-tx",
 		name: "TFLN 4-channel WDM transmitter (reconstruction)",
-		description:
-			"Thin-film lithium niobate transmitter: 4 Fabry-Perot modulators and a grating-filter WDM multiplexer",
+		description: "TFLN transmitter: 4 Fabry-Perot modulators and a grating-filter WDM multiplexer",
 		category: "photonics",
 		source: "other",
-		attribution:
-			"Hierarchical gdsfactory reconstruction from the die picture and design values of Liu et al., Light: Advanced Manufacturing 4, 13 (2023), doi:10.37188/lam.2023.013 (source figure CC BY 4.0)",
+		attribution: "Reconstructed from Liu et al., Light Adv. Manuf. 2023 (CC BY 4.0)",
 		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=liu2023-tfln-wdm-tx",
 		license: "derived reconstruction, educational use; source figure CC BY 4.0",
 		url: `${EXAMPLES_BASE_URL}/liu2023-tfln-wdm-tx_layout_20261210.gds`,
@@ -130,12 +128,11 @@ export const EXAMPLES: Example[] = [
 	{
 		id: "murakowski2024-si-awg",
 		name: "Silicon 127-arm AWG, 1 GHz class (reconstruction)",
-		description:
-			"Passive die of a silicon arrayed-waveguide-grating spectrometer: 127 spiral delay arms, two star couplers, 51 outputs",
+		description: "Silicon AWG spectrometer die: 127 spiral delay arms, 2 star couplers, 51 outputs",
 		category: "photonics",
 		source: "other",
 		attribution:
-			"Hierarchical gdsfactory reconstruction from the die picture (Fig. 8) and design values of Murakowski et al., IEEE JSTARS 17, 16100 (2024), doi:10.1109/JSTARS.2024.3452033 (source figure CC BY 4.0). Logos are trademarks of their owners, drawn as they appear on the pictured die; no endorsement implied",
+			"Reconstructed from Murakowski et al., IEEE JSTARS 2024 (CC BY 4.0); logos: owners' trademarks",
 		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=murakowski2024-si-awg",
 		license: "derived reconstruction, educational use; source figure CC BY 4.0",
 		url: `${EXAMPLES_BASE_URL}/murakowski2024-si-awg_layout_20261210r4.gds`,
@@ -151,11 +148,11 @@ export const EXAMPLES: Example[] = [
 		id: "poet-800g-2xfr4-rx",
 		name: "POET 800G 2x400G-FR4 receive optical engine (reconstruction)",
 		description:
-			"Receive optical engine on the POET Optical Interposer: 2 AWG demultiplexers, 8 photodiode lanes and an octal TIA on a 15 x 5 mm chiplet",
+			"Receive engine on the POET interposer: 2 AWG demultiplexers, 8 photodiode lanes, octal TIA",
 		category: "photonics",
 		source: "other",
 		attribution:
-			"Hierarchical gdsfactory reconstruction from the Super Photonics Xiamen product picture (no source paper); counts and chiplet size from Lightwave 2023. Die outlines, AWG stars and arm arches, lane tracks, couplers, loopbacks, pads, the TIA's eight high-speed output line pairs, alignment crosses and features measured on the picture; waveguide, AWG and coupler dimensions assumed (not stated, not resolved at about 15 um per pixel); the photodiodes under the flip-chip die, the fill pattern and illegible text are not drawn",
+			"Reconstructed from a Super Photonics Xiamen product picture; dimensions partly assumed",
 		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=poet-800g-2xfr4-rx",
 		license: "derived reconstruction, educational use",
 		url: `${EXAMPLES_BASE_URL}/poet-800g-2xfr4-rx_layout_20261211.gds`,
@@ -170,12 +167,10 @@ export const EXAMPLES: Example[] = [
 	{
 		id: "rombouts2024-inp-bs-switch",
 		name: "O-band InP 4 x 4 SOA broadcast-and-select switch (reconstruction)",
-		description:
-			"Monolithic InP 4 x 4 optical space switch with SOA gates in a broadcast-and-select fabric, SMART Photonics O-band generic platform",
+		description: "InP 4 x 4 SOA broadcast-and-select switch, SMART Photonics O-band platform",
 		category: "photonics",
 		source: "other",
-		attribution:
-			"Hierarchical gdsfactory reconstruction from the die photograph (Fig. 2(a)) and the design values stated in Rombouts et al., J. Lightwave Technol. 43(7), 3141 (2025), doi:10.1109/jlt.2024.3521501 (source figure CC BY 4.0); waveguide routing, MMI and pad positions, text and marks and most SOA lengths measured on the photograph or estimated, edge couplers withheld",
+		attribution: "Reconstructed from Rombouts et al., J. Lightwave Technol. 2025 (CC BY 4.0)",
 		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=rombouts2024-inp-bs-switch",
 		license: "derived reconstruction, educational use; source figure CC BY 4.0",
 		url: `${EXAMPLES_BASE_URL}/rombouts2024-inp-bs-switch_layout_20261210.gds`,

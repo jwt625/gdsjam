@@ -200,7 +200,7 @@ To add a new example:
 1. Ensure the file is under a permissive license (MIT, Apache-2.0, BSD, etc.)
 2. Add proper attribution in this file
 3. Upload to the HuggingFace dataset or use the original source URL
-4. Add entry to `examples.ts` with all required metadata
+4. Add entry to `examples.ts` with all required metadata; `description` and `attribution` show on the gallery card and hold at most 15 words each (test `tests/sidepanel/exampleCardText.test.ts`); the full credit goes in this file
 5. Set `folder` (directory in the side-panel example tree, for example `photonics/gdsfactory`) and, when a layout-vs-schematic manifest exists, `lvsUrl`; when a KLayout layer properties file exists, `lypUrl`
 6. Generate the preview with `node scripts/generate-previews.js --only <id>` (see the script header)
 

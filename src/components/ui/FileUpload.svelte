@@ -449,8 +449,6 @@ function triggerFileInput() {
 	.example-meta {
 		font-size: 0.625rem;
 		color: #666;
-		text-transform: uppercase;
-		letter-spacing: 0.02em;
 	}
 
 	.example-source-link {
