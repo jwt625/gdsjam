@@ -99,10 +99,12 @@ describe("example metadata", () => {
 			if (e.lvsUrl) expect(e.lvsUrl, e.id).toMatch(/^https:\/\/.+\.lvs\.json$/);
 		}
 		expect(EXAMPLES.filter((e) => e.lvsUrl).map((e) => e.id)).toEqual([
+			"hu2025a-mems-benes-switch",
 			"infinera-pic",
 			"liu2023-tfln-wdm-tx",
 			"murakowski2024-si-awg",
 			"poet-800g-2xfr4-rx",
+			"rizzo2023-kerr-dwdm-rx",
 			"rombouts2024-inp-bs-switch",
 		]);
 	});

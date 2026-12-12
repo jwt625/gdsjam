@@ -89,6 +89,28 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "hu2025a-mems-benes-switch",
+		name: "Silicon photonic MEMS 64 x 64 Benes switch (reconstruction)",
+		description:
+			"Silicon photonic MEMS 64 x 64 Benes switch: 352 switch cells, 1824 waveguide crossings",
+		category: "photonics",
+		source: "other",
+		attribution: "Reconstructed from Hu et al., Nat. Commun. 2025 (source figure CC BY-NC-ND)",
+		details:
+			"Hierarchical gdsfactory reconstruction from the micrograph (Fig. 4a), the switch-cell and shuffle close-ups and the design values of Hu et al., Nature Communications (2025), doi:10.1038/s41467-024-55528-9 (published article CC BY-NC-ND; arXiv copy under the arXiv non-exclusive license). 352 switch cells, 1824 crossings and 128 grating couplers, all 64 paths connected, per-path bend, crossing and waveguide-width lengths fitted to Supplementary Table 2; stage and lattice positions measured on the picture; grating period and taper lengths assumed; test structures and the die outline beyond the 10 x 5.3 mm switch footprint not drawn",
+		sourceUrl: "https://doi.org/10.1038/s41467-024-55528-9",
+		license:
+			"derived reconstruction, educational use; source figure CC BY-NC-ND (published article)",
+		url: `${EXAMPLES_BASE_URL}/hu2025a-mems-benes-switch_layout_20261211.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/hu2025a-mems-benes-switch_layout_20261211.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/hu2025a-mems-benes-switch_layout_20261211.lyp`,
+		fileSizeMB: 9.33,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/hu2025a-mems-benes-switch.png`,
+	},
+
+	{
 		id: "infinera-pic",
 		name: "Infinera 1.6 Tb/s PIC (reconstruction)",
 		description: "Reconstructed PIC layout with its full cell hierarchy",
@@ -170,6 +192,28 @@ export const EXAMPLES: Example[] = [
 		isCompressed: false,
 		folder: "photonics/reconstructions",
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/poet-800g-2xfr4-rx.png`,
+	},
+
+	{
+		id: "rizzo2023-kerr-dwdm-rx",
+		name: "Kerr comb-driven 32-channel DWDM silicon photonic receiver (reconstruction)",
+		description:
+			"Silicon DWDM receiver: 32 microring filter-photodiode lanes behind a two-stage de-interleaver",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Rizzo et al., Nat. Photon. 2023 (CC BY 4.0); logos: owners' trademarks",
+		details:
+			"Hierarchical gdsfactory reconstruction from the full-die microscope image (Fig. 6a), its insets and the design values of Rizzo et al., Nature Photonics 17, 781-790 (2023), doi:10.1038/s41566-023-01244-7 (source figure CC BY 4.0). All 32 filter-photodiode lanes connected from the input coupler through both de-interleaver stages to their probe pads; d.c. traces, bus monitors, loopback, pads and fill measured on the picture; microring filter, photodiode, monitor splitter tree and comb heaters drawn from the insets; coupler gaps, heater material and the metal stack assumed; the ring of each de-interleaver stage with its heater and the logo emblems not drawn. Logos are trademarks of their owners, drawn as plain text where they appear on the pictured die; no endorsement implied",
+		sourceUrl: "https://doi.org/10.1038/s41566-023-01244-7",
+		license: "derived reconstruction, educational use; source figure CC BY 4.0",
+		url: `${EXAMPLES_BASE_URL}/rizzo2023-kerr-dwdm-rx_layout_20261211.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/rizzo2023-kerr-dwdm-rx_layout_20261211.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/rizzo2023-kerr-dwdm-rx_layout_20261211.lyp`,
+		fileSizeMB: 3.17,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/rizzo2023-kerr-dwdm-rx.png`,
 	},
 
 	{

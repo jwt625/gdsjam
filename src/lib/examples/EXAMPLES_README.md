@@ -110,6 +110,21 @@ the Free Software Foundation, either version 3 of the License, or
 
 ---
 
+### Silicon photonic MEMS 64 x 64 Benes switch (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figure CC BY-NC-ND (published article)
+**Source license as recorded**: published article (Nature Communications, open access): Creative Commons Attribution-NonCommercial-NoDerivatives (CC BY-NC-ND; version not in the record); arXiv copy (arXiv 2305.17366 v3): arXiv non-exclusive license to distribute 1.0. Both from the publisher and arXiv records, not printed in the text.
+**Attribution**: Hierarchical gdsfactory reconstruction from the micrograph (Fig. 4a), the switch-cell and shuffle close-ups and the design values stated in Y. Hu, Y. Sun, Y. Lu, H. Li, L. Liu, Y. Shi, D. Dai, "Silicon photonic MEMS switches based on split waveguide crossings", Nature Communications (2025), doi:10.1038/s41467-024-55528-9. Measured or fitted: 352 switch cells, 1824 crossings and 128 grating couplers, all 64 paths connected, with the per-path bend, crossing and waveguide-width lengths fitted to Supplementary Table 2; the alignment loop of each coupler column with its two outer couplers; the Cr/Au ground field with its openings and a signal and a ground terminal per cell; the through etch of the MEMS and strip guides and the partial etch of the rib routing with their transition tapers; stage and lattice positions measured on the picture. Assumed: grating period and taper lengths. Not drawn: test structures and device variants not located on the pictured array, and the die outline beyond the stated 10 mm x 5.3 mm switch footprint.
+**Description**: 64 x 64 Benes switch array of silicon photonic MEMS switches based on split waveguide crossings on 220 nm SOI, 10 mm x 5.3 mm, with a layout-vs-schematic manifest.
+
+#### Files Used:
+- `hu2025a-mems-benes-switch_layout_20261211.gds` - Reconstructed layout (9.33 MB)
+- `hu2025a-mems-benes-switch_layout_20261211.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`, 11.1 MB)
+- `hu2025a-mems-benes-switch_layout_20261211.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
 ### Infinera 1.6 Tb/s PIC (reconstruction)
 
 **Hosting**: https://huggingface.co/datasets/jwt625/gdsii
@@ -163,6 +178,20 @@ the Free Software Foundation, either version 3 of the License, or
 - `poet-800g-2xfr4-rx_layout_20261211r2.gds` - Reconstructed layout (0.44 MB)
 - `poet-800g-2xfr4-rx_layout_20261211r2.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
 - `poet-800g-2xfr4-rx_layout_20261211r2.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
+### Kerr comb-driven 32-channel DWDM silicon photonic receiver (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figure CC BY 4.0
+**Attribution**: Hierarchical gdsfactory reconstruction from the full-die microscope image (Fig. 6a), its three insets and the design values stated in A. Rizzo, A. Novick, V. Gopal, B. Y. Kim, X. Ji, S. Daudlin, Y. Okawachi, Q. Cheng, M. Lipson, A. L. Gaeta, K. Bergman, "Massively scalable Kerr comb-driven silicon photonic link", Nature Photonics 17, 781-790 (2023), doi:10.1038/s41566-023-01244-7. Measured on the picture: all 32 filter-photodiode lanes connected from the input coupler through both de-interleaver stages to their probe pads, every d.c. trace followed pad to heater, the two-stage de-interleaver, the four bus monitors and the coupler-2 monitor, loopback, pads with their opening dot arrays and the large dummy-fill squares with the fill-free logo windows. Drawn from the insets: the microring filter with its internal heater, leads and contacts, the drop course and the two-contact photodiode (filter inset), the monitor splitter tree (monitor inset), the comb heaters (de-interleaver inset); two fine fill layers at the pitch, size and windows measured on the insets, grid phase fitted at the two inset locations and estimated elsewhere. Assumed (not stated): coupler gaps, heater material and the metal stack. Not drawn: the ring of each de-interleaver stage with its heater, and the logo emblems. The Lightwave Research Laboratory, DARPA and Columbia University logos are trademarks of their owners, drawn as plain text where they appear on the pictured die; no endorsement implied.
+**Description**: 32-channel dense wavelength-division multiplexing (DWDM) receiver on the AIM Photonics 300 mm platform: a two-stage de-interleaver splitting the comb into four groups, four banks of eight cascaded microring filters with Ge photodiodes at the drop ports, 3.1 mm x 1.1 mm die, with a layout-vs-schematic manifest.
+
+#### Files Used:
+- `rizzo2023-kerr-dwdm-rx_layout_20261211.gds` - Reconstructed layout (3.17 MB)
+- `rizzo2023-kerr-dwdm-rx_layout_20261211.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `rizzo2023-kerr-dwdm-rx_layout_20261211.lyp` - KLayout layer properties (`lypUrl`)
 
 ---
 
