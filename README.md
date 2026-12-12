@@ -70,10 +70,12 @@ Layouts are fetched on demand from the [jwt625/gdsii](https://huggingface.co/dat
 | photonics/gdsfactory | Y-Branch Splitter (UBC PDK) | `y-splitter` | 12 KB | |
 | photonics/gdsfactory | PIC Example | `pic-example-20251213` | 0.5 MB | |
 | photonics/gdsfactory | PIC Component Showcase | `pic-component-showcase` | 0.5 MB | |
+| photonics/reconstructions | Silicon photonic MEMS 64 x 64 Benes switch, 352 switch cells (Hu et al., Nature Communications (2025)) | `hu2025a-mems-benes-switch` | 9.33 MB | yes |
 | photonics/reconstructions | Infinera 1.6 Tb/s PIC (reconstruction from the siliconpr0n.org micrograph) | `infinera-pic` | 2.15 MB | yes |
 | photonics/reconstructions | TFLN 4-channel WDM transmitter (Liu et al., Light: Advanced Manufacturing 4, 13 (2023)) | `liu2023-tfln-wdm-tx` | 0.27 MB | yes |
 | photonics/reconstructions | Silicon 127-arm AWG spectrometer, passive die (Murakowski et al., IEEE JSTARS 17, 16100 (2024)); nested schematic views | `murakowski2024-si-awg` | 15.17 MB | yes |
 | photonics/reconstructions | POET 800G 2x400G-FR4 receive optical engine (from a vendor product picture, no paper) | `poet-800g-2xfr4-rx` | 0.44 MB | yes |
+| photonics/reconstructions | Kerr comb-driven 32-channel DWDM silicon photonic receiver (Rizzo et al., Nature Photonics 17, 781-790 (2023)) | `rizzo2023-kerr-dwdm-rx` | 3.17 MB | yes |
 | photonics/reconstructions | O-band InP 4 x 4 SOA broadcast-and-select switch (Rombouts et al., J. Lightwave Technol. 43(7), 3141 (2025)) | `rombouts2024-inp-bs-switch` | 0.55 MB | yes |
 | digital/tinytapeout | FPGA on Chip (TinyTapeout 02) | `tt02-fpga` | 0.7 MB (gz) | |
 | digital/tinytapeout | RISC-V SERV Core (TinyTapeout 02) | `tt02-riscv` | 0.55 MB (gz) | |
