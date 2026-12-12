@@ -119,9 +119,9 @@ the Free Software Foundation, either version 3 of the License, or
 **Description**: 64 x 64 Benes switch array of silicon photonic MEMS switches based on split waveguide crossings on 220 nm SOI, 10 mm x 5.3 mm, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=hu2025a-mems-benes-switch
 
 #### Files Used:
-- `hu2025a-mems-benes-switch_layout_20261211.gds` - Reconstructed layout (9.33 MB)
-- `hu2025a-mems-benes-switch_layout_20261211.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`, 11.1 MB)
-- `hu2025a-mems-benes-switch_layout_20261211.lyp` - KLayout layer properties (`lypUrl`)
+- `hu2025a-mems-benes-switch_layout_20261212.gds` - Reconstructed layout (8.77 MB)
+- `hu2025a-mems-benes-switch_layout_20261212.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`, 11.1 MB)
+- `hu2025a-mems-benes-switch_layout_20261212.lyp` - KLayout layer properties (`lypUrl`)
 
 ---
 
@@ -175,9 +175,9 @@ the Free Software Foundation, either version 3 of the License, or
 **Description**: Receive optical engine on the POET Optical Interposer: 2 AWG demultiplexers, 8 photodiode lanes and an octal TIA on a 15 x 5 mm chiplet, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=poet-800g-2xfr4-rx
 
 #### Files Used:
-- `poet-800g-2xfr4-rx_layout_20261211r2.gds` - Reconstructed layout (0.44 MB)
-- `poet-800g-2xfr4-rx_layout_20261211r2.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
-- `poet-800g-2xfr4-rx_layout_20261211r2.lyp` - KLayout layer properties (`lypUrl`)
+- `poet-800g-2xfr4-rx_layout_20261212.gds` - Reconstructed layout (0.46 MB)
+- `poet-800g-2xfr4-rx_layout_20261212.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `poet-800g-2xfr4-rx_layout_20261212.lyp` - KLayout layer properties (`lypUrl`)
 
 ---
 
@@ -189,9 +189,9 @@ the Free Software Foundation, either version 3 of the License, or
 **Description**: 32-channel dense wavelength-division multiplexing (DWDM) receiver on the AIM Photonics 300 mm platform: a two-stage de-interleaver splitting the comb into four groups, four banks of eight cascaded microring filters with Ge photodiodes at the drop ports, 3.1 mm x 1.1 mm die, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=rizzo2023-kerr-dwdm-rx
 
 #### Files Used:
-- `rizzo2023-kerr-dwdm-rx_layout_20261211.gds` - Reconstructed layout (3.17 MB)
-- `rizzo2023-kerr-dwdm-rx_layout_20261211.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
-- `rizzo2023-kerr-dwdm-rx_layout_20261211.lyp` - KLayout layer properties (`lypUrl`)
+- `rizzo2023-kerr-dwdm-rx_layout_20261212.gds` - Reconstructed layout (3.17 MB)
+- `rizzo2023-kerr-dwdm-rx_layout_20261212.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `rizzo2023-kerr-dwdm-rx_layout_20261212.lyp` - KLayout layer properties (`lypUrl`)
 
 ---
 
@@ -203,9 +203,9 @@ the Free Software Foundation, either version 3 of the License, or
 **Description**: Monolithic InP 4 x 4 optical space switch with SOA gates in a broadcast-and-select fabric, SMART Photonics O-band generic platform, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=rombouts2024-inp-bs-switch
 
 #### Files Used:
-- `rombouts2024-inp-bs-switch_layout_20261210.gds` - Reconstructed layout (0.55 MB)
-- `rombouts2024-inp-bs-switch_layout_20261210.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
-- `rombouts2024-inp-bs-switch_layout_20261210.lyp` - KLayout layer properties (`lypUrl`)
+- `rombouts2024-inp-bs-switch_layout_20261212.gds` - Reconstructed layout (0.55 MB)
+- `rombouts2024-inp-bs-switch_layout_20261212.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `rombouts2024-inp-bs-switch_layout_20261212.lyp` - KLayout layer properties (`lypUrl`)
 
 ---
 
