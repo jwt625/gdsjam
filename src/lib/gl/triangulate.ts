@@ -10,7 +10,12 @@
  * photonic waveguides have thousands of vertices; O(n^2) took ~1.2 s on the
  * Infinera PIC). If no ear is found (self-intersecting input), the
  * remaining ring is fanned and `fallback` is reported.
+ *
+ * A ring whose result is a fallback or does not add up to its area is retried
+ * as a keyhole: outer loop plus holes joined by cut edges (`keyhole.ts`).
  */
+
+import { trianglesDoubleArea, triangulateKeyholeRing } from "../geometry/keyhole";
 
 export interface TriangulationResult {
 	/** Vertex indices (relative to the ring) as triples. */
@@ -38,6 +43,21 @@ export function ringArea2(xy: ArrayLike<number>, start = 0, count = xy.length / 
 const GRID_MIN_VERTICES = 64;
 
 export function triangulateRing(xy: ArrayLike<number>): TriangulationResult {
+	const result = earClipRing(xy);
+	const n = xy.length / 2;
+	if (n < 6) return result;
+	const area2 = Math.abs(ringArea2(xy));
+	const got = trianglesDoubleArea(xy, result.indices);
+	if (!result.fallback && Math.abs(got - area2) <= 1e-7 * area2) return result;
+	const keyhole = triangulateKeyholeRing(xy, n);
+	if (!keyhole) return result;
+	const error = Math.abs(trianglesDoubleArea(xy, keyhole) - area2);
+	const exact = error <= 1e-7 * area2;
+	if (!exact && error >= Math.abs(got - area2)) return result;
+	return { indices: keyhole, fallback: !exact && result.fallback };
+}
+
+function earClipRing(xy: ArrayLike<number>): TriangulationResult {
 	const n = xy.length / 2;
 	const indices: number[] = [];
 	if (n < 3) return { indices, fallback: false };

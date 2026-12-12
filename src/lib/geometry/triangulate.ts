@@ -1,4 +1,5 @@
 import earcut from "earcut";
+import { trianglesDoubleArea, triangulateKeyholeRing } from "./keyhole";
 
 /**
  * Twice the signed shoelace area of ring `coords[2*start .. 2*(start+count))`.
@@ -72,26 +73,27 @@ function fanIndices(count: number): number[] {
 
 /**
  * Triangulate one simple ring given as `count` xy pairs in `coords` (Float64,
- * origin-relative). Strictly convex rings use a fan; everything else uses earcut.
+ * origin-relative). Strictly convex rings use a fan; everything else uses earcut. A ring
+ * whose triangles do not add up to its area is retried as a keyhole (`keyhole.ts`).
  */
 export function triangulateRing(coords: Float64Array, count: number): TriangulationResult {
 	const doubleArea = Math.abs(ringDoubleArea(coords, 0, count));
 	if (count < 3) return { indices: [], doubleArea: 0, triangleDoubleArea: 0 };
-	const indices: ArrayLike<number> =
+	let indices: ArrayLike<number> =
 		count === 3 || isStrictlyConvex(coords, count)
 			? fanIndices(count)
 			: earcut(coords.subarray(0, 2 * count));
-	let triangleDoubleArea = 0;
-	for (let t = 0; t < indices.length; t += 3) {
-		const a = 2 * (indices[t] as number);
-		const b = 2 * (indices[t + 1] as number);
-		const c = 2 * (indices[t + 2] as number);
-		const ax = coords[a] as number;
-		const ay = coords[a + 1] as number;
-		triangleDoubleArea += Math.abs(
-			((coords[b] as number) - ax) * ((coords[c + 1] as number) - ay) -
-				((coords[c] as number) - ax) * ((coords[b + 1] as number) - ay),
-		);
+	let triangleDoubleArea = trianglesDoubleArea(coords, indices);
+	// Area mismatch: try the ring as a keyhole (outer loop plus holes joined by cut edges).
+	if (Math.abs(triangleDoubleArea - doubleArea) > 1e-7 * doubleArea) {
+		const keyhole = triangulateKeyholeRing(coords, count);
+		if (keyhole) {
+			const area = trianglesDoubleArea(coords, keyhole);
+			if (Math.abs(area - doubleArea) < Math.abs(triangleDoubleArea - doubleArea)) {
+				indices = keyhole;
+				triangleDoubleArea = area;
+			}
+		}
 	}
 	return { indices, doubleArea, triangleDoubleArea };
 }

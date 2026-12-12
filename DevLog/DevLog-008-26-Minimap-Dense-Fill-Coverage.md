@@ -59,3 +59,30 @@ The thumbnail is drawn twice per load (layout, then layer styles) and only on so
 ## Notes
 
 - Outline mode still draws filled polygons in the minimap (pre-existing; not changed here).
+
+## Part 2: keyhole rings filled solid (same PR)
+
+Request (coordinator, 2026-12-12): polygons stored as a keyhole (a ring stored as one outline that runs in along a cut, around the hole in the opposite orientation, and back out) sometimes render filled solid. Seen on the hu2025a crossing trench (layer 2/6, a ring around a 4-arm crossing).
+
+Findings:
+
+| Item | Value |
+|---|---|
+| Polygon | `crossing_varied_width`, layer 2/6, 951 vertices, one cut edge pair (y = 4.483 um, x = -7.737 to 3.635 um), shoelace area 153.63 um2; 1824 placements in hu2025a |
+| Production path (`geometry/triangulate.ts`, earcut) | triangles 232.58 um2: the hole (the crossing) filled; the reader already flagged it as `self-intersecting-polygon` and kept it |
+| Legacy path (`gl/triangulate.ts`, ear clipping, fan on no ear) | correct on this polygon; its fan fallback is the other way a keyhole can fill |
+| Simple square and diamond keyhole rings | correct in both paths before the change |
+
+Change:
+
+- `src/lib/geometry/keyhole.ts` (new): `splitKeyholeLoops` removes edge pairs traversed once in each direction (the cut) and traces the remaining loops; `triangulateKeyholeRing` classifies loops by orientation (outer = ring orientation, holes = opposite; each hole assigned to the smallest outer containing it), runs earcut with holes per outer and maps indices back to the ring; `trianglesDoubleArea`.
+- `geometry/triangulate.ts`: when the triangles do not add up to the shoelace area (relative 1e-7), retry as a keyhole and keep the result closer to the area. Rings whose triangulation already matches (all other polygons) take no extra work.
+- `gl/triangulate.ts`: same retry when the ear clipper reports a fallback or an area mismatch.
+
+Tests: `tests/geometry/keyhole.test.ts` with fixture `tests/fixtures/devlog-008/hu2025a_crossing_trench_keyhole.json` (the trench outline, DBU 1 nm): loop split; square ring, diamond ring and trench in both triangulators (area equals the ring area, centre not covered, no fallback); a GDS with the three keyhole rings read by `readGDSGeometry` (no area-mismatch flag, centres empty). The trench and GDS cases fail without the change.
+
+Verification:
+
+- [x] Screenshot of a hu2025a crossing (world box x 1515-1567 um, y 2752-2785 um): before, the 2/6 trench fills the crossing centre; after, the centre shows the 1/0 crossing core inside the trench ring.
+- [x] Load to render idle after the change (3 runs): rizzo2023 2952-3077 ms, murakowski2024 7358-7375 ms (parse 2630-2666 ms), poet 682-701 ms; hu2025a (2 runs) 26.1-26.3 s, parse 236-238 ms (before: 235-240 ms). Unchanged.
+- [x] `pnpm lint` 0 errors (72 pre-existing warnings); `pnpm check` 0 errors; `pnpm test -- --run` 83 files passed, 1 skipped, 692 tests passed, 3 skipped; `pnpm build` ok.
