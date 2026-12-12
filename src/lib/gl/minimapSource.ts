@@ -13,8 +13,20 @@ import {
 } from "../layers/patterns";
 import { type LayerStyleArrays, rgbToHex } from "./layerStyle";
 import { type PreparedScene, visibilityMask } from "./prepareScene";
+import {
+	CoverageRaster,
+	isAxisAlignedQuad,
+	paintCoverage,
+	scratchContextFor,
+} from "./proxyCoverage";
 import { layerKeyOf, type RenderBatch } from "./renderSource";
-import { type Camera, FrameBuilder, INSTANCE_STRIDE, PROXY_STRIDE } from "./traversal";
+import {
+	type Camera,
+	DEFAULT_MAX_FRAME_ITEMS,
+	FrameBuilder,
+	INSTANCE_STRIDE,
+	PROXY_STRIDE,
+} from "./traversal";
 
 export interface MinimapSource {
 	/**
@@ -60,6 +72,9 @@ export function createMinimapSource(
 	options: MinimapSourceOptions = {},
 ): MinimapSource {
 	const frame = new FrameBuilder();
+	const quad = new Float64Array(PROXY_STRIDE);
+	const coverageRaster = new CoverageRaster();
+	let scratchCtx: ReturnType<typeof scratchContextFor> = null;
 	const patternCache = new Map<string, CanvasPattern | null>();
 	let patternCacheVersion = -1;
 	const canvasPattern = (
@@ -108,7 +123,7 @@ export function createMinimapSource(
 				camera,
 				{
 					proxyPx: options.proxyPx ?? 2,
-					maxFrameItems: options.maxFrameItems ?? 20_000,
+					maxFrameItems: options.maxFrameItems ?? DEFAULT_MAX_FRAME_ITEMS,
 					visible,
 				},
 			);
@@ -116,6 +131,9 @@ export function createMinimapSource(
 			const unitBatches = scene.unitBatches;
 			const style = options.getStyle?.() ?? null;
 			const patternMode = style?.mode === "pattern";
+			scratchCtx = scratchContextFor(ctx, scratchCtx, width, height);
+			const scratch = scratchCtx;
+			const raster = scratch ? coverageRaster : null;
 			ctx.save();
 			ctx.globalAlpha = alpha;
 			const drawOrder = style?.drawOrder ?? scene.layerDrawOrder;
@@ -174,22 +192,58 @@ export function createMinimapSource(
 					}
 				}
 				ctx.setTransform(1, 0, 0, 1, 0, 0);
+				// Proxies stand for geometry below the proxy size (small cells, collapsed
+				// AREF lattices such as dummy fill). Axis-aligned ones are painted as
+				// per-pixel area coverage in the layer fill, without frames: a 1 px frame
+				// around each sub-pixel proxy would paint dense fill as an opaque blanket
+				// over the layers below it. Hollow layers keep frames on proxies of 2 px
+				// and more; the rest (and every proxy without a scratch canvas) is a path.
+				const p = frame.proxyData;
+				let pathCount = 0;
+				if (raster) raster.reset(width, height);
 				for (let r = 0; r < frame.proxyRunCount; r++) {
 					if (frame.proxyRuns[3 * r] !== layerId) continue;
 					const first = frame.proxyRuns[3 * r + 1] as number;
 					const count = frame.proxyRuns[3 * r + 2] as number;
-					const p = frame.proxyData;
-					ctx.beginPath();
 					for (let i = first; i < first + count; i++) {
 						const o = i * PROXY_STRIDE;
 						for (let c = 0; c < PROXY_STRIDE; c += 2) {
-							const x = width / 2 + scale * (p[o + c] as number);
-							const y = height / 2 - scale * (p[o + c + 1] as number);
-							if (c === 0) ctx.moveTo(x, y);
-							else ctx.lineTo(x, y);
+							quad[c] = width / 2 + scale * (p[o + c] as number);
+							quad[c + 1] = height / 2 - scale * (p[o + c + 1] as number);
 						}
+						if (raster && isAxisAlignedQuad(quad)) {
+							const x0 = Math.min(quad[0] as number, quad[4] as number);
+							const x1 = Math.max(quad[0] as number, quad[4] as number);
+							const y0 = Math.min(quad[1] as number, quad[5] as number);
+							const y1 = Math.max(quad[1] as number, quad[5] as number);
+							if (fillLayer || Math.min(x1 - x0, y1 - y0) < 2) {
+								raster.addBox(x0, y0, x1, y1);
+								continue;
+							}
+						}
+						if (pathCount === 0) ctx.beginPath();
+						pathCount++;
+						ctx.moveTo(quad[0] as number, quad[1] as number);
+						for (let c = 2; c < PROXY_STRIDE; c += 2)
+							ctx.lineTo(quad[c] as number, quad[c + 1] as number);
 						ctx.closePath();
 					}
+				}
+				if (raster && scratch && !raster.isEmpty()) {
+					const paint = !patternMode
+						? fillColor
+						: fillLayer
+							? (layerPattern ?? fillColor)
+							: (frameColor ?? fillColor);
+					paintCoverage(
+						ctx,
+						scratch,
+						raster,
+						paint,
+						patternMode ? (fillLayer ? layerAlpha : 1) : alpha,
+					);
+				}
+				if (pathCount > 0) {
 					if (!patternMode) {
 						ctx.fill("nonzero");
 					} else {
@@ -197,9 +251,10 @@ export function createMinimapSource(
 							ctx.globalAlpha = layerAlpha;
 							ctx.fillStyle = layerPattern ?? fillColor;
 							ctx.fill("nonzero");
+						} else {
+							ctx.globalAlpha = 1;
+							ctx.stroke();
 						}
-						ctx.globalAlpha = 1;
-						ctx.stroke();
 						ctx.globalAlpha = alpha;
 					}
 				}
