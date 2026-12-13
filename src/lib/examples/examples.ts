@@ -112,6 +112,29 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "gehl2017-si-awg-1ghz",
+		name: "11-channel 1 GHz silicon AWG with 35 thermal phase shifters (reconstruction)",
+		description:
+			"Silicon 11-channel 1 GHz AWG: 35 switchback arms, longest 17.4 cm, 35 thermal phase shifters",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Gehl et al., Opt. Express 2017 (source figure (C) OSA, open access)",
+		details:
+			"Hierarchical gdsfactory reconstruction from the die photograph (Fig. 1a), its four insets (Fig. 1b-e) and the design values stated in Gehl et al., Optics Express 25(6), 6320-6334 (2017), doi:10.1364/OE.25.006320 (source figure (C) 2017 Optical Society of America, Optics Express open access). Measured and drawn: both star couplers, all 35 arms, each one continuous waveguide from star to star with equal length increments (longest 17.4 cm, increment 4636 um), two 16-turn switchbacks per arm with 6 um bends and 400 nm bend tapers, the rib section and the doped-silicon phase shifter with its contacts and leads, the 40 pads with their risers and the four metal wedges, and each phase shifter's signal and ground runs along its row. Scale from the stated 17.4 cm longest path (the 2 mm scale bar reads 6 % lower). Assumed: the split of the row metal into signal and ground runs, the split of each wedge into one sector per pad, the pad order, the lane pitch, trace widths and layer numbers. Not drawn, because the pictures do not show them: the metal paths from the row runs to the pad wedges, the joints from the phase-shifter leads to the row runs, the two common ground traces and the 22 edge couplers with their waveguides to the facets; the netlist and the layout-vs-schematic manifest still connect every heater to its pad and ground. Wire bonds and the breakout board are off chip",
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=gehl2017-si-awg-1ghz",
+		license:
+			"derived reconstruction, educational use; source figure (C) 2017 Optical Society of America (Optics Express, open access)",
+		url: `${EXAMPLES_BASE_URL}/gehl2017-si-awg-1ghz_layout_20261213.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/gehl2017-si-awg-1ghz_layout_20261213.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/gehl2017-si-awg-1ghz_layout_20261213.lyp`,
+		fileSizeMB: 2.76,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/gehl2017-si-awg-1ghz.png`,
+	},
+
+	{
 		id: "hu2025a-mems-benes-switch",
 		name: "Silicon photonic MEMS 64 x 64 Benes switch (reconstruction)",
 		description:

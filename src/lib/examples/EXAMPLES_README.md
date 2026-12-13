@@ -125,6 +125,21 @@ the Free Software Foundation, either version 3 of the License, or
 
 ---
 
+### 11-channel 1 GHz silicon AWG with 35 thermal phase shifters (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figure (C) 2017 Optical Society of America (Optics Express, open access)
+**Source license as printed**: "(C) 2017 Optical Society of America" (p.1); Optics Express is open access.
+**Attribution**: Hierarchical gdsfactory reconstruction from the die photograph (Fig. 1(a)), its four insets (Fig. 1(b)-(e)) and the design values stated in M. Gehl, D. Trotter, A. Starbuck, A. Pomerene, A. L. Lentine, C. DeRose, "Active phase correction of high resolution silicon photonic arrayed waveguide gratings", Optics Express 25(6), 6320-6334 (2017), doi:10.1364/OE.25.006320. Measured and drawn: both star couplers (inset (c)); all 35 arms, each one continuous waveguide from star to star with equal length increments (longest 17.4 cm, increment 4636 um); two 16-turn switchbacks per arm with 6 um bends and 400 nm bend tapers (insets (d), (e)); the rib section and the doped-silicon phase shifter with its contacts, return trace and leads (inset (b)), placed on the measured rows, switchback staircases, column edges and phase-shifter steps; the 40 pads, their pad-width risers and the four metal wedges; each phase shifter's signal and ground runs along its row. Scale from the stated 17.4 cm longest path; the 2 mm scale bar of Fig. 1(a) reads 6 % lower. Assumed: the split of the row metal into signal and ground runs, the shorter leads of the first and last rows next to a wedge base, the split of each wedge into one sector per pad, the pad order, the lane pitch, trace widths and layer numbers. Not drawn, because the pictures do not show them: the joints from the phase-shifter leads to the row runs, the metal paths from the row runs to the pad wedges, the two common ground traces (all kept as connections in the netlist and the layout-vs-schematic manifest, so every heater is still connected to its pad and ground), the 22 edge couplers with their waveguides to the facets, and the dashed pad-row outlines. Wire bonds and the breakout board are off chip.
+**Description**: 11-channel arrayed waveguide grating (AWG) with 1 GHz channel spacing on the Sandia MESA silicon photonics platform (250 nm Si on 3 um buried oxide): 35 arms, each folded into two 16-turn switchbacks, longest path 17.4 cm, one n+ doped-silicon thermo-optic phase shifter per arm for active phase correction, footprint about 9 mm x 12 mm, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=gehl2017-si-awg-1ghz
+
+#### Files Used:
+- `gehl2017-si-awg-1ghz_layout_20261213.gds` - Reconstructed layout (2.76 MB)
+- `gehl2017-si-awg-1ghz_layout_20261213.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `gehl2017-si-awg-1ghz_layout_20261213.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
 ### Silicon photonic MEMS 64 x 64 Benes switch (reconstruction)
 
 **Hosting**: https://huggingface.co/datasets/jwt625/gdsii
