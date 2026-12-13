@@ -89,6 +89,29 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "chen2012a-si-8x8-switch",
+		name: "8 x 8 broadband silicon switch-and-select optical switch (reconstruction)",
+		description:
+			"Silicon 8 x 8 switch-and-select switch: 112 MZI cells, 784 waveguide crossings, 224 heaters",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Chen and Chen, Opt. Express 2012 (source figure (C) OSA, open access)",
+		details:
+			"Hierarchical gdsfactory reconstruction from the chip photograph (Fig. 2a), the close-ups of a 1x8 unit, a switch cell, the crossover network and two waveguide joints (Fig. 2b-f) and the design values stated in Chen and Chen, Optics Express 20(17), 18977-18985 (2012), doi:10.1364/OE.20.018977 (source figure (C) 2012 Optical Society of America, Optics Express open access). 112 Mach-Zehnder interferometer (MZI) switch cells in sixteen 1x8 and 8x1 units, a crossover network of 6 um ridges at 80 um pitch with 784 crossings (0 to 49 per path) and 256 ridge-to-narrow transitions, all 64 paths connected; 224 heaters with their leads, bus fan-outs and probe pads on two shared ground pads. Measured on the photograph: unit, joint and pad positions, heater-lead, pad-lead and ground-route widths and the bus pitch; scale from the 80 um network pitch (the photograph has no scale bar). Assumed (not stated): coupler gap, narrow-waveguide width, inverse-taper tip, bundle-wire width and the metal stack. Not drawn: the bright film over both unit arrays and the bright strip along the left facet, which the paper does not name",
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=chen2012a-si-8x8-switch",
+		license:
+			"derived reconstruction, educational use; source figure (C) 2012 Optical Society of America (Optics Express, open access)",
+		url: `${EXAMPLES_BASE_URL}/chen2012a-si-8x8-switch_layout_20261213.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/chen2012a-si-8x8-switch_layout_20261213.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/chen2012a-si-8x8-switch_layout_20261213.lyp`,
+		fileSizeMB: 0.85,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/chen2012a-si-8x8-switch.png`,
+	},
+
+	{
 		id: "hu2025a-mems-benes-switch",
 		name: "Silicon photonic MEMS 64 x 64 Benes switch (reconstruction)",
 		description:

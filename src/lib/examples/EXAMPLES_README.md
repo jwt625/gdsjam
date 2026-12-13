@@ -110,6 +110,21 @@ the Free Software Foundation, either version 3 of the License, or
 
 ---
 
+### 8 x 8 broadband silicon switch-and-select optical switch (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figure (C) 2012 Optical Society of America (Optics Express, open access)
+**Source license as printed**: "(C) 2012 Optical Society of America" (p.1), "(C) 2012 OSA" (page footers); Optics Express is open access.
+**Attribution**: Hierarchical gdsfactory reconstruction from the chip photograph (Fig. 2(a)), the close-ups of a 1x8 unit, a switch cell, the crossover network and two waveguide joints (Fig. 2(b)-(f)) and the design values stated in L. Chen, Y.-K. Chen, "Compact, low-loss and low-power 8x8 broadband silicon optical switch", Optics Express 20(17), 18977-18985 (2012), doi:10.1364/OE.20.018977. Drawn: 112 Mach-Zehnder interferometer (MZI) switch cells in sixteen 1x8 and 8x1 units, a crossover network of 6 um ridges at 80 um pitch with 784 crossings (0 to 49 per path) and 256 ridge-to-narrow transitions, all 64 paths connected; 224 heaters with their leads, bus fan-outs and probe pads on two shared ground pads. Measured on the photograph: unit, joint and pad positions, heater-lead, pad-lead and ground-route widths and the bus pitch; scale from the stated 80 um network pitch (the photograph has no scale bar). Assumed (not stated): coupler gap, narrow-waveguide width, inverse-taper tip, bundle-wire width and the metal stack. Not drawn: the bright film over both unit arrays and the bright strip along the left facet, which the paper does not name.
+**Description**: 8 x 8 silicon optical switch in a switch-and-select architecture: sixteen 1x8 and 8x1 units of 112 thermo-optic MZI switch cells, a passive crossover network of shallow-etched 6 um ridge waveguides with 784 crossings, 224 TiN heaters, 8 mm x 8 mm on 220 nm silicon, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=chen2012a-si-8x8-switch
+
+#### Files Used:
+- `chen2012a-si-8x8-switch_layout_20261213.gds` - Reconstructed layout (0.85 MB)
+- `chen2012a-si-8x8-switch_layout_20261213.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `chen2012a-si-8x8-switch_layout_20261213.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
 ### Silicon photonic MEMS 64 x 64 Benes switch (reconstruction)
 
 **Hosting**: https://huggingface.co/datasets/jwt625/gdsii
