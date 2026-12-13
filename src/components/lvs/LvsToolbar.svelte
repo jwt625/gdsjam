@@ -12,6 +12,7 @@ export interface LvsToggles {
  * counts (with the layout highlight capability) and the manifest details as hover popovers;
  * optional apply-manifest icon. A badge shows only when the layout cannot be highlighted.
  */
+import { scorecardForManifestUrl } from "../../lib/examples/scorecard";
 import type { CorrespondenceReport } from "../../lib/lvs/report";
 import type { LvsMode } from "../../lib/lvs/selection";
 import type { LvsSource } from "../../lib/lvs/session";
@@ -66,6 +67,8 @@ const credits = $derived.by(() => {
 	if (a && a !== c) out.push(a);
 	return out;
 });
+/** Reconstruction confidence scorecard of the example this manifest belongs to (matched by file name). */
+const scorecard = $derived(scorecardForManifestUrl(source?.url));
 /** Upload-to-tray icon (24x24 stroke). */
 const APPLY_ICON = "M12 15V4M7 9l5-5 5 5M4 15v5h16v-5";
 
@@ -135,6 +138,18 @@ const TOGGLES: [keyof LvsToggles, string, string][] = [
 				{#if manifest.provenance.generatedAt}<div><span class="k">Generated</span> {manifest.provenance.generatedAt}</div>{/if}
 				{#if manifest.provenance.source}<div class="muted">{manifest.provenance.source}</div>{/if}
 				{#each credits as c}<div>{c}</div>{/each}
+				{#if scorecard}
+					<div class="sc" data-testid="lvs-scorecard">
+						<div class="sc-head">
+							<span>Confidence <b>{scorecard.overall.toFixed(1)}</b> / 5</span>
+							<span class="k">scored {scorecard.date}, <a href={scorecard.rubric_url} target="_blank" rel="noopener noreferrer">rubric</a></span>
+						</div>
+						{#each scorecard.items as it (it.key)}
+							<div class="sc-row"><span>{it.label}</span><span class="sc-n">{it.score}/5</span></div>
+							<div class="sc-note">{it.note}</div>
+						{/each}
+					</div>
+				{/if}
 				<div class="muted">Correspondence check: schematic components vs layout instance paths. No devices or nets are extracted from polygons.</div>
 			</div>
 		</LvsHoverInfo>
@@ -255,5 +270,31 @@ const TOGGLES: [keyof LvsToggles, string, string][] = [
 	}
 	.about a:hover {
 		text-decoration: underline;
+	}
+	.sc {
+		margin-top: 3px;
+		padding-top: 4px;
+		border-top: 1px solid #23272e;
+	}
+	.sc-head {
+		display: flex;
+		justify-content: space-between;
+		gap: 8px;
+		margin-bottom: 2px;
+	}
+	.sc-head b {
+		color: #ddd;
+	}
+	.sc-row {
+		display: flex;
+		justify-content: space-between;
+		margin-top: 3px;
+	}
+	.sc-n {
+		font-variant-numeric: tabular-nums;
+	}
+	.sc-note {
+		color: #8a929e;
+		font-size: 11px;
 	}
 </style>

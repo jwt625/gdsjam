@@ -54,6 +54,19 @@ export interface Example {
 }
 
 /**
+ * Confidence scorecard of a reconstructed layout (photonics-atlas rubric, linked by `rubric_url`): seven aspects
+ * scored 1-5 with a one-line note each, overall = mean. Shown in the LVS "i" popover.
+ */
+export interface ExampleScorecard {
+	rubric: number;
+	rubric_url: string;
+	/** Date of scoring, YYYY-MM-DD */
+	date: string;
+	overall: number;
+	items: { key: string; label: string; score: number; note: string }[];
+}
+
+/**
  * State for tracking example loading
  */
 export interface ExampleLoadingState {
