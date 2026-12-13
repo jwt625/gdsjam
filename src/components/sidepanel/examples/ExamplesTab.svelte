@@ -5,7 +5,9 @@ import {
 	exampleLoadingId,
 	openExampleInViewer,
 } from "../../../lib/examples/openInViewer";
+import { SCORECARDS } from "../../../lib/examples/scorecards";
 import type { Example } from "../../../lib/examples/types";
+import ScoreRadar from "../../ui/ScoreRadar.svelte";
 import { ICONS } from "../icons";
 import type { SidePanelTabProps } from "../sidePanelRegistry";
 import { buildExampleTree, flattenExampleTree, formatExampleSize } from "./exampleTree";
@@ -152,6 +154,7 @@ $effect(() => {
 
 {#if hovered}
 	{@const ex = hovered.example}
+	{@const sc = SCORECARDS[ex.id]}
 	<div
 		class="hover-card"
 		style="top: {cardTop}px; left: {hovered.left}px"
@@ -171,6 +174,7 @@ $effect(() => {
 		<div class="card-body">
 			<div class="card-title">{ex.name}</div>
 			<div class="card-desc">{ex.description}</div>
+			{#if sc}<div class="card-radar"><ScoreRadar card={sc} size={250} /></div>{/if}
 			<dl>
 				<dt>Size</dt><dd>{formatExampleSize(ex.fileSizeMB)}{ex.isCompressed ? " (gzip)" : ""}</dd>
 				<dt>Source</dt><dd>{sourceHost(ex.sourceUrl)}</dd>
@@ -188,6 +192,10 @@ $effect(() => {
 {/if}
 
 <style>
+	.card-radar {
+		margin: 4px 0 2px;
+	}
+
 	.examples-tab {
 		display: flex;
 		flex-direction: column;
