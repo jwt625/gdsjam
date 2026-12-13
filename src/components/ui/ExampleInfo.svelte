@@ -1,49 +1,117 @@
 <script lang="ts">
-// Gallery card "i" icon: the example's full credit in a popover, same look as the footer info button.
-// Opens on hover and keyboard focus; fixed position so the card's overflow clipping does not cut it.
-// Lives inside the card <button>, so it is a focusable span and swallows clicks (no example load).
+// Gallery card "i" icon: the example's confidence radar (reconstructions) and full credit in a popover, same look as
+// the footer info button. Opens on hover and keyboard focus; a click keeps it open (pinned) until a click outside or
+// Escape. The popover is moved to <body> (the icon sits inside the card <button>, which must not contain the popover's
+// links and controls), fixed position so the card's overflow clipping does not cut it. The icon is a focusable span
+// that swallows clicks (no example load).
+import type { ExampleScorecard } from "../../lib/examples/types";
+import ScoreRadar from "./ScoreRadar.svelte";
+
 const tooltipId = $props.id();
-let { text }: { text: string } = $props();
+let { text, card = null }: { text: string; card?: ExampleScorecard | null } = $props();
 
 let icon: HTMLSpanElement | undefined = $state();
-let open = $state(false);
-let pos = $state({ left: 0, top: 0, below: false });
+let pop: HTMLDivElement | undefined = $state();
+let hovered = $state(false);
+let focused = $state(false);
+let pinned = $state(false);
+const open = $derived(hovered || focused || pinned);
+let pos = $state({ left: 0, top: 0, below: false, maxH: 400 });
+let leaveTimer: ReturnType<typeof setTimeout> | null = null;
 
-function show() {
+function place() {
 	if (!icon) return;
 	const r = icon.getBoundingClientRect();
-	const below = r.top < 240;
+	const above = r.top - 12;
+	const belowSpace = window.innerHeight - r.bottom - 12;
+	const below = belowSpace > above;
+	const w = card ? 352 : 336;
 	pos = {
-		left: Math.min(r.left, window.innerWidth - 336),
+		left: Math.max(4, Math.min(r.left, window.innerWidth - w)),
 		top: below ? r.bottom + 6 : r.top - 6,
 		below,
+		maxH: Math.max(160, below ? belowSpace : above),
 	};
-	open = true;
 }
-function hide() {
-	open = false;
+function enter() {
+	if (leaveTimer) clearTimeout(leaveTimer);
+	leaveTimer = null;
+	if (!open) place();
+	hovered = true;
+}
+function leave() {
+	// a short grace period lets the pointer move from the icon into the popover
+	if (leaveTimer) clearTimeout(leaveTimer);
+	leaveTimer = setTimeout(() => {
+		hovered = false;
+	}, 180);
 }
 function stop(e: Event) {
 	e.stopPropagation();
 	e.preventDefault();
 }
+function togglePin(e: Event) {
+	stop(e);
+	if (!open) place();
+	pinned = !pinned;
+}
+function close() {
+	pinned = false;
+	hovered = false;
+	focused = false;
+}
+
+/** Moves the node to <body> so it is not inside the card button. */
+function portal(node: HTMLElement) {
+	document.body.appendChild(node);
+	return { destroy: () => node.remove() };
+}
+
+$effect(() => {
+	if (!pinned) return;
+	const down = (e: PointerEvent) => {
+		const t = e.target as Node;
+		if (!pop?.contains(t) && !icon?.contains(t)) pinned = false;
+	};
+	const key = (e: KeyboardEvent) => {
+		if (e.key === "Escape") close();
+	};
+	document.addEventListener("pointerdown", down, true);
+	document.addEventListener("keydown", key);
+	return () => {
+		document.removeEventListener("pointerdown", down, true);
+		document.removeEventListener("keydown", key);
+	};
+});
+$effect(() => () => {
+	if (leaveTimer) clearTimeout(leaveTimer);
+});
 </script>
 
 <span
 	class="example-info-icon"
+	class:pinned
 	role="button"
 	tabindex="0"
-	aria-label="Full credit"
+	aria-label={card ? "Confidence and full credit" : "Full credit"}
 	aria-describedby={tooltipId}
+	aria-expanded={open}
+	title={pinned ? "Click to close" : "Click to keep open"}
+	data-testid="example-info-icon"
 	bind:this={icon}
-	onpointerenter={show}
-	onpointerleave={hide}
-	onfocus={show}
-	onblur={hide}
-	onclick={stop}
+	onpointerenter={enter}
+	onpointerleave={leave}
+	onfocus={() => {
+		place();
+		focused = true;
+	}}
+	onblur={() => {
+		focused = false;
+	}}
+	onclick={togglePin}
 	onkeydown={(e) => {
-		if (e.key === "Escape") hide();
-		else if (e.key === "Enter" || e.key === " ") stop(e);
+		if (e.key === "Escape") close();
+		else if (e.key === "Enter" || e.key === " ") togglePin(e);
 	}}
 >
 	<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">
@@ -52,15 +120,25 @@ function stop(e: Event) {
 		<rect x="7.25" y="6.4" width="1.5" height="6" fill="currentColor" />
 	</svg>
 </span>
-<span
+<div
+	use:portal
 	id={tooltipId}
 	class="example-info-popover"
 	class:below={pos.below}
+	class:wide={!!card}
 	role="tooltip"
 	hidden={!open}
+	data-testid="example-info-popover"
+	bind:this={pop}
+	onpointerenter={enter}
+	onpointerleave={leave}
 	style:left="{pos.left}px"
-	style:top="{pos.top}px">{text}</span
+	style:top="{pos.top}px"
+	style:max-height="{pos.maxH}px"
 >
+	{#if card}<ScoreRadar {card} size={326} />{/if}
+	<div class="text" class:sep={!!card}>{text}</div>
+</div>
 
 <style>
 	.example-info-icon {
@@ -70,12 +148,13 @@ function stop(e: Event) {
 		margin-left: 0.25rem;
 		padding: 1px;
 		color: #888;
-		cursor: help;
+		cursor: pointer;
 		line-height: 0;
 	}
 
 	.example-info-icon:hover,
-	.example-info-icon:focus-visible {
+	.example-info-icon:focus-visible,
+	.example-info-icon.pinned {
 		color: #ddd;
 		outline: none;
 	}
@@ -87,6 +166,7 @@ function stop(e: Event) {
 		box-sizing: border-box;
 		width: 20rem;
 		max-width: calc(100vw - 1rem);
+		overflow-y: auto;
 		padding: 0.5rem 0.625rem;
 		background: #141414;
 		border: 1px solid #333;
@@ -97,7 +177,11 @@ function stop(e: Event) {
 		color: #ccc;
 		text-align: left;
 		white-space: normal;
-		pointer-events: none;
+		cursor: auto;
+	}
+
+	.example-info-popover.wide {
+		width: 22rem;
 	}
 
 	.example-info-popover.below {
@@ -106,5 +190,11 @@ function stop(e: Event) {
 
 	.example-info-popover[hidden] {
 		display: none;
+	}
+
+	.text.sep {
+		margin-top: 0.375rem;
+		padding-top: 0.375rem;
+		border-top: 1px solid #2a2f38;
 	}
 </style>

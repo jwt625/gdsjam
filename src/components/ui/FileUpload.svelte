@@ -4,6 +4,7 @@ import {
 	EXAMPLES,
 	exampleLoadingId,
 	openExampleInViewer,
+	SCORECARDS,
 	syncFileToCollaboration,
 } from "../../lib/examples";
 import { loadGDSIIFromBuffer } from "../../lib/utils/gdsLoader";
@@ -219,7 +220,7 @@ function triggerFileInput() {
 											class="example-source-link"
 											onclick={(e) => e.stopPropagation()}
 										>{example.attribution}</a>
-										{#if example.details}<ExampleInfo text={example.details} />{/if}
+										{#if example.details}<ExampleInfo text={example.details} card={SCORECARDS[example.id] ?? null} />{/if}
 									</span>
 								</div>
 								{#if loadingExampleId === example.id}
