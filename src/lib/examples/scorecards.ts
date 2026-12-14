@@ -61,7 +61,7 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 		rubric: 1,
 		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
 		date: "2026-12-13",
-		overall: 3.4,
+		overall: 3.6,
 		items: [
 			{
 				key: "scale",
@@ -91,19 +91,19 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 				key: "electrical",
 				label: "Electrical",
 				score: 4,
-				note: "29 of 29 nets traced pad to device; laser section strips, lead dots withheld; RF arm order assumed",
+				note: "29 of 29 nets traced pad to device; laser contacts on the ridge; 2 gold marks withheld; RF arm order assumed",
 			},
 			{
 				key: "completeness",
 				label: "Completeness",
 				score: 4,
-				note: "178 of 194 components drawn (92 %); 16 withheld: facet converters, unresolved marks, substrate return",
+				note: "178 of 192 components drawn (93 %); 14 withheld: facet converters, a stub end, marks, substrate return",
 			},
 			{
 				key: "review",
 				label: "Review",
-				score: 3,
-				note: "Fidelity, structure and final audits passed after two fix passes; not yet reviewed live",
+				score: 4,
+				note: "Three audits and a post-fix audit; owner's laser contact report fixed; live chip not re-reviewed",
 			},
 		],
 	},
