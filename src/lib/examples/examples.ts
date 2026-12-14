@@ -112,6 +112,27 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "fandino2016-inp-mwp-filter",
+		name: "Monolithic InP microwave photonic filter (reconstruction)",
+		description:
+			"Monolithic InP microwave photonic filter: 2 tunable lasers, MZM, 4-ring RAMZI filter, 4 photodiodes",
+		category: "photonics",
+		source: "other",
+		attribution: "Reconstructed from Fandino et al., Nat. Photon. 2016, die photograph Fig. 1(d)",
+		details:
+			"Hierarchical gdsfactory reconstruction from the die photograph (Fig. 1(d), 6 x 4 mm2 die) and the design values stated in Fandino et al., Nature Photonics (2016), doi:10.1038/nphoton.2016.233, read from the arXiv copy 1612.06999 (no license printed there). Stated and drawn: two tunable DBR lasers, a dual-drive MZM, a phase modulator, a 4th-order Chebyshev type II ring-assisted MZI filter with four equal rings (20 GHz FSR) and six heaters, a 3 dB coupler, a 2 x 3 MZI and four photodiodes, on 1.5 um deep-etched InP waveguides with 150 um bends. Measured on the photograph or estimated: waveguide routing, MMI, ring coupler, laser, heater, photodiode and pad positions, leads, RF lines and text. Scale: no scale bar; 7.81 um/px (7.74-7.83) from the stated die size, whose right and bottom edges are photo cuts. Assumed or estimated: MMI and ring-coupler widths, heater strips and contacts, the run positions of the four-guide bundles along the north and south edges, and the RF pad order of the MZM arms. Not drawn: the spot-size converters at both facets (plan view not resolved), the substrate return and a few metal features whose identity is not resolved (strips between laser sections, an MZM gold segment, lead dots); they are listed in the netlist and the layout-vs-schematic manifest",
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=fandino2016-inp-mwp-filter",
+		license: "derived reconstruction, educational use",
+		url: `${EXAMPLES_BASE_URL}/fandino2016-inp-mwp-filter_layout_20261213.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/fandino2016-inp-mwp-filter_layout_20261213.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/fandino2016-inp-mwp-filter_layout_20261213.lyp`,
+		fileSizeMB: 0.94,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/fandino2016-inp-mwp-filter.png`,
+	},
+
+	{
 		id: "gehl2017-si-awg-1ghz",
 		name: "11-channel 1 GHz silicon AWG with 35 thermal phase shifters (reconstruction)",
 		description:
@@ -154,6 +175,29 @@ export const EXAMPLES: Example[] = [
 		isCompressed: false,
 		folder: "photonics/reconstructions",
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/hu2025a-mems-benes-switch.png`,
+	},
+
+	{
+		id: "ikeda2020-si-wss-16ch",
+		name: "2 x 2 16-channel silicon wavelength-selective switch with contra-directional couplers (reconstruction)",
+		description:
+			"Silicon 2 x 2 16-channel WSS: 32 contra-directional couplers, 16 thermo-optic MZ switches",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Ikeda et al., Opt. Express 2020 (source figure (C) OSA, open access)",
+		details:
+			"Hierarchical gdsfactory reconstruction from the circuit micrograph (Fig. 2), the single-channel micrograph with its 70 um scale bar (Fig. 1) and the design values stated in Ikeda et al., Optics Express 28(18), 26861-26869 (2020), doi:10.1364/OE.402546 (source figure (C) 2020 Optical Society of America, OSA Open Access Publishing Agreement). Drawn: sixteen cells, each two Gaussian-apodized sidewall-corrugated contra-directional couplers (350 / 450 nm guides, 250 nm gap, grating periods 351-386 nm read from Fig. 5) and one thermo-optic MZ switch with a heater on each arm, cascaded along a three-row serpentine of the two buses, and the polarizers at the ports; both inputs connect to both outputs through every cell. Measured on the micrographs: cell geometry, row and route positions, polarizer legs, column metal strips, the heater leads and one class of dummy fill squares. Scale 4.35 um/px (4.33-4.37), carried from the Fig. 1 bar through one unit cell. Assumed or estimated: routing width, bend radii, coupler gaps, apodization width, heater width and the widths and order of leads that run side by side in one band. Not drawn, because the micrograph does not show them: the edge couplers, the 40 bond pads in the pad rows along the die edges (Fig. 3) with the strip lines to them, and one lead part (channel 2, lower arm); they are listed in the netlist and the layout-vs-schematic manifest. The die size is not stated; the layout covers the circuit on the micrograph",
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=ikeda2020-si-wss-16ch",
+		license:
+			"derived reconstruction, educational use; source figure (C) 2020 Optical Society of America under the terms of the OSA Open Access Publishing Agreement",
+		url: `${EXAMPLES_BASE_URL}/ikeda2020-si-wss-16ch_layout_20261213.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/ikeda2020-si-wss-16ch_layout_20261213.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/ikeda2020-si-wss-16ch_layout_20261213.lyp`,
+		fileSizeMB: 2.89,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/ikeda2020-si-wss-16ch.png`,
 	},
 
 	{
