@@ -100,8 +100,10 @@ describe("example metadata", () => {
 		}
 		expect(EXAMPLES.filter((e) => e.lvsUrl).map((e) => e.id)).toEqual([
 			"chen2012a-si-8x8-switch",
+			"fandino2016-inp-mwp-filter",
 			"gehl2017-si-awg-1ghz",
 			"hu2025a-mems-benes-switch",
+			"ikeda2020-si-wss-16ch",
 			"infinera-pic",
 			"liu2023-tfln-wdm-tx",
 			"murakowski2024-si-awg",

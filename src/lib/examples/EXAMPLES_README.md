@@ -125,6 +125,21 @@ the Free Software Foundation, either version 3 of the License, or
 
 ---
 
+### Monolithic InP microwave photonic filter (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use
+**Source license as printed**: none printed in the arXiv copy (1612.06999) the die photograph was read from.
+**Attribution**: Hierarchical gdsfactory reconstruction from the die photograph (Fig. 1(d)) and the design values stated in J. S. Fandino, P. Munoz, D. Domenech, J. Capmany, "A monolithic integrated photonic microwave filter", Nature Photonics (2016), doi:10.1038/nphoton.2016.233. Measured on the photograph or estimated: waveguide routing, MMI, ring coupler, laser, heater, photodiode and pad positions, leads, RF lines and text. Scale: no scale bar; 7.81 um/px (7.74-7.83) from the stated 6 x 4 mm2 die, whose right and bottom edges are photo cuts; clean routing corners fit the stated 150 um bend radius. Assumed or estimated: MMI and ring-coupler widths, heater strips and contacts, the run positions of the four-guide bundles along the north and south edges, and the RF pad order of the MZM arms. Not drawn: the spot-size converters at both facets (plan view not resolved), the substrate return and a few metal features whose identity is not resolved (strips between laser sections, an MZM gold segment, lead dots); they are listed in the netlist and the layout-vs-schematic manifest.
+**Description**: Monolithic microwave photonic filter on a non-insulating InP generic platform (Oclaro multi-project wafer run, 1.5 um deep-etched InGaAsP multi-quantum-well waveguides, 150 um bend radius): two tunable DBR lasers, a dual-drive MZM, a phase modulator, a 4th-order Chebyshev type II ring-assisted MZI (RAMZI) filter with four equal rings (20 GHz FSR) and six heaters, a 3 dB coupler, a 2 x 3 MZI and four photodiodes on a 6 x 4 mm die, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=fandino2016-inp-mwp-filter
+
+#### Files Used:
+- `fandino2016-inp-mwp-filter_layout_20261213.gds` - Reconstructed layout (0.94 MB)
+- `fandino2016-inp-mwp-filter_layout_20261213.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `fandino2016-inp-mwp-filter_layout_20261213.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
 ### 11-channel 1 GHz silicon AWG with 35 thermal phase shifters (reconstruction)
 
 **Hosting**: https://huggingface.co/datasets/jwt625/gdsii
@@ -152,6 +167,21 @@ the Free Software Foundation, either version 3 of the License, or
 - `hu2025a-mems-benes-switch_layout_20261212.gds` - Reconstructed layout (8.77 MB)
 - `hu2025a-mems-benes-switch_layout_20261212.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`, 11.1 MB)
 - `hu2025a-mems-benes-switch_layout_20261212.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
+### 2 x 2 16-channel silicon wavelength-selective switch with contra-directional couplers (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figure (C) 2020 Optical Society of America under the terms of the OSA Open Access Publishing Agreement
+**Source license as printed**: "(C) 2020 Optical Society of America under the terms of the OSA Open Access Publishing Agreement" (p.1).
+**Attribution**: Hierarchical gdsfactory reconstruction from the circuit micrograph (Fig. 2), the single-channel micrograph with its 70 um scale bar (Fig. 1) and the design values stated in K. Ikeda, R. Konoike, K. Suzuki and H. Kawashima, "2 x 2 16-ch silicon photonics wavelength-selective switch based on waveguide gratings", Optics Express 28(18), 26861-26869 (2020), doi:10.1364/OE.402546. Drawn: sixteen cells, each two Gaussian-apodized sidewall-corrugated contra-directional couplers (350 / 450 nm guides, 250 nm gap, grating periods 351-386 nm read from Fig. 5) and one thermo-optic MZ switch with a heater on each arm, cascaded along a three-row serpentine of the two buses, and the polarizers at the ports; both inputs connect to both outputs through every cell. Measured on the micrographs: cell geometry, row and route positions, polarizer legs, column metal strips, the heater leads and one class of dummy fill squares on a staggered grid. Scale 4.35 um/px (4.33-4.37), carried from the Fig. 1 bar through one unit cell by the bus pitch and the U-turn span. Assumed or estimated: routing width, bend radii, coupler gaps, apodization width, heater width and the widths and order of leads that run side by side in one band. Not drawn, because the micrograph does not show them: the edge couplers, the 40 bond pads in the pad rows along the die edges of the packaged chip (Fig. 3) with the strip lines to them, and one lead part (channel 2, lower arm, beyond its segment on the guide); they are listed in the netlist and the layout-vs-schematic manifest.
+**Description**: 2 x 2 wavelength-selective switch (WSS) with 16 channels, silicon waveguides from a 300 mm CMOS R&D foundry (45 nm ArF immersion lithography): 16 cascaded cells of two sidewall-corrugated contra-directional couplers and one thermo-optic MZ switch, directional-coupler polarizers at the ports, with a layout-vs-schematic manifest. The die size is not stated; the layout covers the circuit on the micrograph. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=ikeda2020-si-wss-16ch
+
+#### Files Used:
+- `ikeda2020-si-wss-16ch_layout_20261213.gds` - Reconstructed layout (2.89 MB)
+- `ikeda2020-si-wss-16ch_layout_20261213.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `ikeda2020-si-wss-16ch_layout_20261213.lyp` - KLayout layer properties (`lypUrl`)
 
 ---
 
