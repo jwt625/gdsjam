@@ -70,6 +70,7 @@ Layouts are fetched on demand from the [jwt625/gdsii](https://huggingface.co/dat
 | photonics/gdsfactory | Y-Branch Splitter (UBC PDK) | `y-splitter` | 12 KB | |
 | photonics/gdsfactory | PIC Example | `pic-example-20251213` | 0.5 MB | |
 | photonics/gdsfactory | PIC Component Showcase | `pic-component-showcase` | 0.5 MB | |
+| photonics/reconstructions | Barium titanate field-programmable photonic gate array, 58 unit cells (Catala-Lahoz et al., Nature Photonics (2026)) | `catalalahoz2026-bto-fppga` | 0.75 MB | yes |
 | photonics/reconstructions | 8 x 8 broadband silicon switch-and-select optical switch (Chen and Chen, Optics Express 20(17), 18977 (2012)) | `chen2012a-si-8x8-switch` | 0.85 MB | yes |
 | photonics/reconstructions | Monolithic InP microwave photonic filter (Fandino et al., Nature Photonics (2016)) | `fandino2016-inp-mwp-filter` | 0.94 MB | yes |
 | photonics/reconstructions | 11-channel 1 GHz silicon AWG with 35 thermal phase shifters (Gehl et al., Optics Express 25(6), 6320 (2017)) | `gehl2017-si-awg-1ghz` | 2.76 MB | yes |
@@ -81,6 +82,7 @@ Layouts are fetched on demand from the [jwt625/gdsii](https://huggingface.co/dat
 | photonics/reconstructions | POET 800G 2x400G-FR4 receive optical engine (from a vendor product picture, no paper) | `poet-800g-2xfr4-rx` | 0.46 MB | yes |
 | photonics/reconstructions | Kerr comb-driven 32-channel DWDM silicon photonic receiver (Rizzo et al., Nature Photonics 17, 781-790 (2023)) | `rizzo2023-kerr-dwdm-rx` | 3.17 MB | yes |
 | photonics/reconstructions | O-band InP 4 x 4 SOA broadcast-and-select switch (Rombouts et al., J. Lightwave Technol. 43(7), 3141 (2025)) | `rombouts2024-inp-bs-switch` | 0.55 MB | yes |
+| photonics/reconstructions | O-band InP 8 x 8 SOA broadcast-and-select switch (Rombouts et al., J. Lightwave Technol. 43(22), 10079 (2025)) | `rombouts2025-inp-8x8-bs-switch` | 2.28 MB | yes |
 | digital/tinytapeout | FPGA on Chip (TinyTapeout 02) | `tt02-fpga` | 0.7 MB (gz) | |
 | digital/tinytapeout | RISC-V SERV Core (TinyTapeout 02) | `tt02-riscv` | 0.55 MB (gz) | |
 | digital/tinytapeout | Digital Clock (TinyTapeout 02) | `tt02-clock` | 0.3 MB (gz) | |

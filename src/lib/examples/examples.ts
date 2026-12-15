@@ -89,6 +89,29 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "catalalahoz2026-bto-fppga",
+		name: "Barium titanate field-programmable photonic gate array with 58 unit cells (reconstruction)",
+		description:
+			"Barium titanate programmable photonic mesh: 58 unit cells, 116 phase shifters, 34 optical ports",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Catala-Lahoz et al., Nat. Photon. 2026, microscope image Fig. 1(e) (CC BY-NC-ND)",
+		details:
+			"Hierarchical gdsfactory reconstruction from the microscope image of the mesh (Fig. 1(e)), the close-up of one unit cell (Fig. 1(d)), the packaged-chip photograph (Fig. 1(c)) and the values stated in Catala-Lahoz et al., Nature Photonics (2026), doi:10.1038/s41566-026-01934-y (CC BY-NC-ND), read from the preprint arXiv:2601.07456. Drawn: 58 programmable unit cells in nine columns, each a balanced interferometer of two 50:50 multimode couplers with a barium titanate phase shifter 350 um long on each arm (116 in all), the guides between the cells and 34 optical ports, 116 drive leads, 26 bond pads, nine ground strips, 27 test couplers and the dummy fill; cell and port numbers as in Fig. S3 and Fig. 4(b) of the paper. Measured on the pictures: positions of cells, guides, leads, pads, ground strips, test couplers and dummy fill, and the electrode, lead and pad sizes. Scale: no scale bar; 3.77 um/px (3.73-3.82) from the stated phase-shifter length, the stated 10 mm footprint between the two sawn edges and the bond-pad pitch against the fibre array (standard 127 um fibre pitch assumed). Estimated: coupler width, bend radii, grating details and the width of the broad guide section inside each barium titanate window. Assumed: the order of the metal levels, contact openings and coupler access guides. Not drawn: the grating couplers of the 34 ports, the bond pads of 90 leads, the far ends of the ground strips and the rest of the test structures, which lie outside the image (listed in the netlist and the layout-vs-schematic manifest), and the silicon taper at the two ends of each barium titanate section, whose widths the paper does not give. The layout covers the mesh between the left and right die edges; the die runs on above and below the image, so no die size is given",
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=catalalahoz2026-bto-fppga",
+		license:
+			"derived reconstruction, educational use; source figure from Catala-Lahoz et al. 2026 (Nature Photonics, CC BY-NC-ND; preprint under the arXiv non-exclusive license to distribute 1.0)",
+		url: `${EXAMPLES_BASE_URL}/catalalahoz2026-bto-fppga_layout_20261215.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/catalalahoz2026-bto-fppga_layout_20261215.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/catalalahoz2026-bto-fppga_layout_20261215.lyp`,
+		fileSizeMB: 0.75,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/catalalahoz2026-bto-fppga.png`,
+	},
+
+	{
 		id: "chen2012a-si-8x8-switch",
 		name: "8 x 8 broadband silicon switch-and-select optical switch (reconstruction)",
 		description:
@@ -324,6 +347,29 @@ export const EXAMPLES: Example[] = [
 		isCompressed: false,
 		folder: "photonics/reconstructions",
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/rombouts2024-inp-bs-switch.png`,
+	},
+
+	{
+		id: "rombouts2025-inp-8x8-bs-switch",
+		name: "O-band InP 8 x 8 SOA broadcast-and-select switch (reconstruction)",
+		description:
+			"InP 8 x 8 SOA broadcast-and-select switch: 48 drawn paths, 42 with a gate amplifier",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Rombouts et al., J. Lightwave Technol. 2025, Fig. 2 (figure (C) IEEE)",
+		details:
+			"Hierarchical gdsfactory reconstruction from the die photograph (Fig. 2) and the design values stated in Rombouts et al., J. Lightwave Technol. 43(22), 10079 (2025), doi:10.1109/jlt.2025.3608833 (source figure (C) 2025 IEEE). Drawn: 8 inputs, 8 outputs and every guide followed from input to output on the photograph; 48 of the 64 switch paths are connected, 42 of them with a gate amplifier (SOA), and the other 6 (4 to 2, 4 to 3, 5 to 1, 5 to 4, 6 to 2, 6 to 3) have none and cannot be switched off one by one. 46 gate SOAs (4 of them on no path), 8 booster SOAs, 98 1 x 2 MMI couplers (42 splitters, 56 combiners), 519 waveguide crossings (counted from the drawn guides, not stated in the paper), 59 bond pads and 54 leads; 1364 cells, 2095 components, 2628 connections. Stated: die size 4.6 x 4.0 mm, 60 um SOA spacing, gate SOAs 500 um long with some between 340 and 700 um. Measured on the photograph or estimated: guide routes and bend radii, SOA, MMI, pad and lead positions, the SOA lengths that differ from 500 um, lead and pad sizes, text. Scale: no scale bar; 4.0 um/px (3.90-4.03) from the stated die size and SOA spacing. Assumed: waveguide width (2 um), MMI output spacing and crossing shapes. Not drawn: couplers at the 16 facets, terminations of 26 guide ends on the die (16 unconnected combiner inputs, 2 splitter outputs, 8 stubs beside the 4 unconnected SOAs) and two pieces of lettering that cannot be read, all listed in the layout-vs-schematic manifest; and the ground contact, which is neither stated nor seen",
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=rombouts2025-inp-8x8-bs-switch",
+		license:
+			"derived reconstruction, educational use; source figure (C) 2025 IEEE, all rights reserved (publisher PDF); open copy in the TU/e Research Portal listed as CC BY by OpenAlex",
+		url: `${EXAMPLES_BASE_URL}/rombouts2025-inp-8x8-bs-switch_layout_20261215.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/rombouts2025-inp-8x8-bs-switch_layout_20261215.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/rombouts2025-inp-8x8-bs-switch_layout_20261215.lyp`,
+		fileSizeMB: 2.28,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/rombouts2025-inp-8x8-bs-switch.png`,
 	},
 
 	// ============================================

@@ -7,6 +7,56 @@
 import type { ExampleScorecard } from "./types";
 
 export const SCORECARDS: Record<string, ExampleScorecard> = {
+	"catalalahoz2026-bto-fppga": {
+		rubric: 1,
+		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
+		date: "2026-12-15",
+		overall: 3.6,
+		items: [
+			{
+				key: "scale",
+				label: "Scale",
+				score: 5,
+				note: "No scale bar; stated 350 um shifter and 10 mm die width agree: 3.77 um/px (3.73-3.82, +-1.2 %)",
+			},
+			{
+				key: "placement",
+				label: "Placement",
+				score: 4,
+				note: "Leads within 0.8 px (3 um), cells within 0.83 px of an even grid; a 1-2 px offset in one column fixed",
+			},
+			{
+				key: "geometry",
+				label: "Device geometry",
+				score: 3,
+				note: "Shifter length and core width stated; electrodes, coupler length measured; coupler width estimated",
+			},
+			{
+				key: "optical",
+				label: "Optical connectivity",
+				score: 4,
+				note: "58 cells, 99 links, 34 ports match the paper; strict checks clean; the 34 port couplers withheld",
+			},
+			{
+				key: "electrical",
+				label: "Electrical",
+				score: 3,
+				note: "All 116 leads drawn, 25 of them to a pad; the other 91 leave the picture, 90 pads withheld",
+			},
+			{
+				key: "completeness",
+				label: "Completeness",
+				score: 3,
+				note: "924 of 1060 netlist components drawn (87 %); 136 withheld, all outside the picture",
+			},
+			{
+				key: "review",
+				label: "Review",
+				score: 3,
+				note: "Three audits passed, the last one after the fixes; not yet reviewed live",
+			},
+		],
+	},
 	"chen2012a-si-8x8-switch": {
 		rubric: 1,
 		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
@@ -554,6 +604,56 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 				label: "Review",
 				score: 3,
 				note: "Fidelity and structure audits passed after a fix pass; no final audit; not reviewed live; die size open",
+			},
+		],
+	},
+	"rombouts2025-inp-8x8-bs-switch": {
+		rubric: 1,
+		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
+		date: "2026-12-15",
+		overall: 3.9,
+		items: [
+			{
+				key: "scale",
+				label: "Scale",
+				score: 5,
+				note: "No scale bar; stated 4 x 4.6 mm die (4.00) and 60 um SOA spacing (3.95) agree: 4.00 um/px, +-1.6 %",
+			},
+			{
+				key: "placement",
+				label: "Placement",
+				score: 3,
+				note: "Shuffle guides mostly within 1 px, largest found 3.9 px (16 um); dense bundles spread by even pitch",
+			},
+			{
+				key: "geometry",
+				label: "Device geometry",
+				score: 3,
+				note: "SOA length and spacing stated; bends, pads measured; MMI size estimated; guide width, crossing assumed",
+			},
+			{
+				key: "optical",
+				label: "Optical connectivity",
+				score: 4,
+				note: "All 48 paths seen on the die connect (of 64 possible); checks clean; facet couplers, guide ends withheld",
+			},
+			{
+				key: "electrical",
+				label: "Electrical",
+				score: 5,
+				note: "54 of 54 SOA nets traced pad to contact and drawn; lead width estimated; ground contact not seen",
+			},
+			{
+				key: "completeness",
+				label: "Completeness",
+				score: 4,
+				note: "2051 of 2095 netlist components drawn (97.9 %); 44 withheld: facet couplers, guide ends, two texts",
+			},
+			{
+				key: "review",
+				label: "Review",
+				score: 3,
+				note: "Three audits; three wrongly drawn guides found last were fixed and checked; not yet reviewed live",
 			},
 		],
 	},
