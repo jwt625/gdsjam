@@ -99,6 +99,7 @@ describe("example metadata", () => {
 			if (e.lvsUrl) expect(e.lvsUrl, e.id).toMatch(/^https:\/\/.+\.lvs\.json$/);
 		}
 		expect(EXAMPLES.filter((e) => e.lvsUrl).map((e) => e.id)).toEqual([
+			"catalalahoz2026-bto-fppga",
 			"chen2012a-si-8x8-switch",
 			"fandino2016-inp-mwp-filter",
 			"gehl2017-si-awg-1ghz",

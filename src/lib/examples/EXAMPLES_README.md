@@ -110,6 +110,21 @@ the Free Software Foundation, either version 3 of the License, or
 
 ---
 
+### Barium titanate field-programmable photonic gate array (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figure from Catala-Lahoz et al. 2026 (Nature Photonics, CC BY-NC-ND; preprint under the arXiv non-exclusive license to distribute 1.0)
+**Source license as printed**: none printed in the preprint (arXiv:2601.07456) the figures were read from; the licenses above are from the publisher and arXiv records.
+**Attribution**: Hierarchical gdsfactory reconstruction from the microscope image of the mesh (Fig. 1(e)), the close-up of one unit cell (Fig. 1(d)), the packaged-chip photograph (Fig. 1(c)) and the values stated in C. Catala-Lahoz, J. R. Rausell-Campo, D. Perez-Lopez et al., "High-speed non-volatile barium titanate field-programmable photonic gate array", Nature Photonics (2026), doi:10.1038/s41566-026-01934-y. Drawn: 58 programmable unit cells in nine columns, each a balanced interferometer of two 50:50 multimode couplers with a barium titanate phase shifter 350 um long on each arm (116 in all), the guides between the cells and 34 optical ports, 116 drive leads, 26 bond pads, nine ground strips, 27 test couplers and the dummy fill; cell and port numbers as in Fig. S3 and Fig. 4(b) of the paper. Measured on the pictures: positions of cells, guides, leads, pads, ground strips, test couplers and dummy fill, and the electrode, lead and pad sizes. Scale: no scale bar; 3.77 um/px (3.73-3.82) from the stated phase-shifter length, the stated 10 mm footprint between the two sawn edges and the bond-pad pitch against the fibre array (standard 127 um fibre pitch assumed). Estimated: coupler width, bend radii, grating details and the width of the broad guide section inside each barium titanate window. Assumed: the order of the metal levels, contact openings and coupler access guides. Not drawn: the grating couplers of the 34 ports, the bond pads of 90 leads, the far ends of the ground strips and the rest of the test structures, which lie outside the image (listed in the netlist and the layout-vs-schematic manifest), and the silicon taper at the two ends of each barium titanate section, whose widths the paper does not give.
+**Description**: Programmable photonic mesh (field-programmable photonic gate array) on 220 nm silicon-on-insulator with a transferred barium titanate film: 58 Mach-Zehnder unit cells in a flattened hexagonal mesh, a ferroelectric electro-optic phase shifter on each arm (116) and 34 optical ports, with a layout-vs-schematic manifest. The layout covers the mesh between the left and right die edges; the die runs on above and below the image, so no die size is given. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=catalalahoz2026-bto-fppga
+
+#### Files Used:
+- `catalalahoz2026-bto-fppga_layout_20261215.gds` - Reconstructed layout (0.75 MB)
+- `catalalahoz2026-bto-fppga_layout_20261215.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `catalalahoz2026-bto-fppga_layout_20261215.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
 ### 8 x 8 broadband silicon switch-and-select optical switch (reconstruction)
 
 **Hosting**: https://huggingface.co/datasets/jwt625/gdsii
