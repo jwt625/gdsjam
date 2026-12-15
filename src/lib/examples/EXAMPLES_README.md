@@ -284,6 +284,21 @@ the Free Software Foundation, either version 3 of the License, or
 
 ---
 
+### O-band InP 8 x 8 SOA broadcast-and-select switch (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figure (C) 2025 IEEE, all rights reserved (publisher PDF); open copy in the TU/e Research Portal listed as CC BY by OpenAlex
+**Source license as printed**: "0733-8724 (C) 2025 IEEE. All rights reserved, including rights for text and data mining, and training of artificial intelligence and similar technologies. Personal use is permitted, but republication/redistribution requires IEEE permission." (p.1)
+**Attribution**: Hierarchical gdsfactory reconstruction from the die photograph (Fig. 2) and the design values stated in M. Rombouts, A. Rasoulzadeh Zali, S. Andreou, L. Augustin, N. Calabretta, "Densely Integrated Photonic 8x8 Broadcast & Select Space Switch for High-Capacity Interconnects", J. Lightwave Technol. 43(22), 10079 (2025), doi:10.1109/jlt.2025.3608833. Drawn: 8 inputs, 8 outputs and every guide followed from input to output on the photograph; 48 of the 64 switch paths are connected, 42 of them with a gate amplifier (SOA), and the other 6 (4 to 2, 4 to 3, 5 to 1, 5 to 4, 6 to 2, 6 to 3) have none and cannot be switched off one by one. 46 gate SOAs (4 of them on no path), 8 booster SOAs, 98 1 x 2 MMI couplers (42 splitters, 56 combiners), 519 waveguide crossings (counted from the drawn guides, not stated in the paper), 59 bond pads and 54 leads; 1364 cells, 2095 components, 2628 connections. Stated: die size 4.6 x 4.0 mm, 60 um SOA spacing, gate SOAs 500 um long with some between 340 and 700 um. Measured on the photograph or estimated: guide routes and bend radii, SOA, MMI, pad and lead positions, the SOA lengths that differ from 500 um, lead and pad sizes, text. Scale: no scale bar; 4.0 um/px (3.95-4.05) from the stated die size. Assumed: waveguide width (2 um), MMI output spacing and crossing shapes. Not drawn: couplers at the 16 facets, terminations of 26 guide ends on the die (16 unconnected combiner inputs, 2 splitter outputs, 8 stubs beside the 4 unconnected SOAs) and two pieces of lettering that cannot be read, all listed in the layout-vs-schematic manifest; and the ground contact, which is neither stated nor seen.
+**Description**: Monolithic InP 8 x 8 optical space switch with SOA gates in a broadcast-and-select fabric, SMART Photonics O-band active/passive platform, 4.6 x 4.0 mm die, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=rombouts2025-inp-8x8-bs-switch
+
+#### Files Used:
+- `rombouts2025-inp-8x8-bs-switch_layout_20261215.gds` - Reconstructed layout (2.28 MB)
+- `rombouts2025-inp-8x8-bs-switch_layout_20261215.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `rombouts2025-inp-8x8-bs-switch_layout_20261215.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
 ## Hosting
 
 Example files are loaded from their original GitHub repositories or from the Hugging Face dataset at:

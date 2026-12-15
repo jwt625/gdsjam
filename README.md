@@ -82,6 +82,7 @@ Layouts are fetched on demand from the [jwt625/gdsii](https://huggingface.co/dat
 | photonics/reconstructions | POET 800G 2x400G-FR4 receive optical engine (from a vendor product picture, no paper) | `poet-800g-2xfr4-rx` | 0.46 MB | yes |
 | photonics/reconstructions | Kerr comb-driven 32-channel DWDM silicon photonic receiver (Rizzo et al., Nature Photonics 17, 781-790 (2023)) | `rizzo2023-kerr-dwdm-rx` | 3.17 MB | yes |
 | photonics/reconstructions | O-band InP 4 x 4 SOA broadcast-and-select switch (Rombouts et al., J. Lightwave Technol. 43(7), 3141 (2025)) | `rombouts2024-inp-bs-switch` | 0.55 MB | yes |
+| photonics/reconstructions | O-band InP 8 x 8 SOA broadcast-and-select switch (Rombouts et al., J. Lightwave Technol. 43(22), 10079 (2025)) | `rombouts2025-inp-8x8-bs-switch` | 2.28 MB | yes |
 | digital/tinytapeout | FPGA on Chip (TinyTapeout 02) | `tt02-fpga` | 0.7 MB (gz) | |
 | digital/tinytapeout | RISC-V SERV Core (TinyTapeout 02) | `tt02-riscv` | 0.55 MB (gz) | |
 | digital/tinytapeout | Digital Clock (TinyTapeout 02) | `tt02-clock` | 0.3 MB (gz) | |

@@ -111,6 +111,7 @@ describe("example metadata", () => {
 			"poet-800g-2xfr4-rx",
 			"rizzo2023-kerr-dwdm-rx",
 			"rombouts2024-inp-bs-switch",
+			"rombouts2025-inp-8x8-bs-switch",
 		]);
 	});
 
