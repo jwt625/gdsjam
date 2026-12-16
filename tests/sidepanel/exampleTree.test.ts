@@ -111,6 +111,7 @@ describe("example metadata", () => {
 			"murakowski2024-si-awg",
 			"poet-800g-2xfr4-rx",
 			"rizzo2023-kerr-dwdm-rx",
+			"rizzo2023-kerr-dwdm-tx",
 			"rombouts2024-inp-bs-switch",
 			"rombouts2025-inp-8x8-bs-switch",
 		]);

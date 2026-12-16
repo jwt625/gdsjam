@@ -149,9 +149,9 @@ the Free Software Foundation, either version 3 of the License, or
 **Description**: Monolithic silicon receiver for polarization-division-multiplexed differential quadrature phase-shift keying (PDM-DQPSK): a 2-D grating coupler, a thermo-optic polarization controller, two delay interferometers with 10.7 GHz free spectral range and eight germanium p-i-n photodiodes on a 4.2 x 2.0 mm chip, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=doerr2015-si-dqpsk-rx
 
 #### Files Used:
-- `doerr2015-si-dqpsk-rx_layout_20261215.gds` - Reconstructed layout (0.16 MB)
-- `doerr2015-si-dqpsk-rx_layout_20261215.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
-- `doerr2015-si-dqpsk-rx_layout_20261215.lyp` - KLayout layer properties (`lypUrl`)
+- `doerr2015-si-dqpsk-rx_layout_20261216.gds` - Reconstructed layout (0.16 MB)
+- `doerr2015-si-dqpsk-rx_layout_20261216.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `doerr2015-si-dqpsk-rx_layout_20261216.lyp` - KLayout layer properties (`lypUrl`)
 
 ---
 
@@ -282,6 +282,20 @@ the Free Software Foundation, either version 3 of the License, or
 - `rizzo2023-kerr-dwdm-rx_layout_20261212.gds` - Reconstructed layout (3.17 MB)
 - `rizzo2023-kerr-dwdm-rx_layout_20261212.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
 - `rizzo2023-kerr-dwdm-rx_layout_20261212.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
+### DWDM transmitter with 32 microdisk modulators, Kerr comb-driven (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figure CC BY 4.0
+**Attribution**: Hierarchical gdsfactory reconstruction from the full-die microscope image of the transmitter (Fig. 3d), its six close-ups and the design values stated in A. Rizzo, A. Novick, V. Gopal, B. Y. Kim, X. Ji, S. Daudlin, Y. Okawachi, Q. Cheng, M. Lipson, A. L. Gaeta, K. Bergman, "Massively scalable Kerr comb-driven silicon photonic link", Nature Photonics 17, 781-790 (2023), doi:10.1038/s41566-023-01244-7. Drawn: all 32 microdisk modulator lanes in four banks of eight, connected from the input coupler through both de-interleaver stages, the four buses, the loops around the left side and both interleaver stages to the output coupler; 6 (de)interleaver cells with 12 phase shifters, 8 edge couplers (one input, one output, six ancillary), 86 d.c. traces, 64 RF probe pads and 88 d.c. pads; 223 cells, 422 components, 432 connections. The paper states 96 d.c. wirebonds, but both of its pictures show 88 pads, so 88 are drawn. Stated: die size 4.15 x 1.1 mm, waveguide width 480 nm. Only the right die edge is on the picture, so the layout covers the picture extent, 4131 x 1142 um. Scale: 2.718 um/px (2.704-2.730) from the stated 100 um pad pitch and 127 um edge-coupler pitch. Drawn from the close-ups: modulator, phase shifter, splitters, crossing and (de)interleaver cell. Fill: large squares at their measured positions, two finer classes at the measured pitch and size with their grid position estimated. Estimated: the gap between bus and disk (0.2-0.5 um). Assumed (not stated): heater course, 10 % tap couplers, edge-coupler tapers and the metal stack. Not drawn: the traces of modulator 3 in the third bank (none visible on the picture), the crown emblem of the logo, the p-n junctions and doping. The Columbia University logo is a trademark of its owner, drawn as plain text where it appears on the pictured die; no endorsement implied.
+**Description**: 32-channel dense wavelength-division multiplexing (DWDM) transmitter on the AIM Photonics 300 mm platform: a two-stage de-interleaver splitting the comb into four groups, four banks of eight cascaded microdisk modulators and a two-stage interleaver recombining the groups onto one fibre, 4.15 mm x 1.1 mm die, with a layout-vs-schematic manifest. The receiver chip of the same link is the separate example `rizzo2023-kerr-dwdm-rx`. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=rizzo2023-kerr-dwdm-tx
+
+#### Files Used:
+- `rizzo2023-kerr-dwdm-tx_layout_20261216.gds` - Reconstructed layout (2.59 MB)
+- `rizzo2023-kerr-dwdm-tx_layout_20261216.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `rizzo2023-kerr-dwdm-tx_layout_20261216.lyp` - KLayout layer properties (`lypUrl`)
 
 ---
 
