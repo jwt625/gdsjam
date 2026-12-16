@@ -72,6 +72,7 @@ Layouts are fetched on demand from the [jwt625/gdsii](https://huggingface.co/dat
 | photonics/gdsfactory | PIC Component Showcase | `pic-component-showcase` | 0.5 MB | |
 | photonics/reconstructions | Barium titanate field-programmable photonic gate array, 58 unit cells (Catala-Lahoz et al., Nature Photonics (2026)) | `catalalahoz2026-bto-fppga` | 0.75 MB | yes |
 | photonics/reconstructions | 8 x 8 broadband silicon switch-and-select optical switch (Chen and Chen, Optics Express 20(17), 18977 (2012)) | `chen2012a-si-8x8-switch` | 0.85 MB | yes |
+| photonics/reconstructions | Silicon dual-polarization DQPSK receiver (Doerr, Frontiers in Physics 3:37 (2015); chip: Doerr and Chen, ECOC 2010) | `doerr2015-si-dqpsk-rx` | 0.16 MB | yes |
 | photonics/reconstructions | Monolithic InP microwave photonic filter (Fandino et al., Nature Photonics (2016)) | `fandino2016-inp-mwp-filter` | 0.94 MB | yes |
 | photonics/reconstructions | 11-channel 1 GHz silicon AWG with 35 thermal phase shifters (Gehl et al., Optics Express 25(6), 6320 (2017)) | `gehl2017-si-awg-1ghz` | 2.76 MB | yes |
 | photonics/reconstructions | Silicon photonic MEMS 64 x 64 Benes switch, 352 switch cells (Hu et al., Nature Communications (2025)) | `hu2025a-mems-benes-switch` | 8.77 MB | yes |

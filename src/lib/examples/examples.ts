@@ -135,6 +135,28 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "doerr2015-si-dqpsk-rx",
+		name: "Silicon dual-polarization DQPSK receiver (reconstruction)",
+		description:
+			"Dual-polarization DQPSK receiver: 2 delay interferometers, 8 germanium photodiodes, 14 heaters",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Doerr, Front. Phys. 2015 (CC BY); chip: Doerr and Chen, ECOC 2010",
+		details:
+			"Hierarchical gdsfactory reconstruction from the chip photograph (Fig. 18, lower panel) in Doerr, Frontiers in Physics 3:37 (2015), doi:10.3389/fphy.2015.00037 (CC BY 4.0), and the block diagram, layout plot and values stated in the paper that first reported the chip, Doerr and Chen, ECOC 2010, doi:10.1109/ECOC.2010.5621418. DQPSK: differential quadrature phase-shift keying. Drawn: one 2-D grating coupler whose four arms are combined in pairs, a polarization controller of four 2 x 2 couplers and four phase-shifter pairs, two delay interferometers with 2 x 4 couplers as 90 degree hybrids, eight germanium photodiodes in four series pairs, 14 heaters, 32 pads with their leads, and the capacitor plates; 57 cells, 142 components, 148 connections. Stated: chip size 4.2 x 2.0 mm, 220 nm silicon on 2 um oxide, photodiodes 8 x 35 um. Measured on the photograph: waveguides, bends, couplers, heaters, pads and leads in the upper half; the lower half is drawn as its mirror image, so the photodiode pads there lie up to 2 px (3.5 um) off. Scale: no scale bar; 1.75 um/px (1.73-1.76) from the stated chip size; the 4.2 mm arrow of the review figure would give 1.66. Assumed: waveguide width (0.5 um; the stated 10.7 GHz free spectral range suggests a wider delay guide), grating lattice, polarization clean-up filter gap, crossing, vias and photodiode contacts. Inferred: bias and ground roles of the photodiode pads, from the pad order and the published bias pad label. Not drawn: a waveguide corner of the neighbouring die at the top edge of the photograph (listed in the layout-vs-schematic manifest) and debris",
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=doerr2015-si-dqpsk-rx",
+		license: "derived reconstruction, educational use; source figure CC BY 4.0",
+		url: `${EXAMPLES_BASE_URL}/doerr2015-si-dqpsk-rx_layout_20261215.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/doerr2015-si-dqpsk-rx_layout_20261215.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/doerr2015-si-dqpsk-rx_layout_20261215.lyp`,
+		fileSizeMB: 0.16,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/doerr2015-si-dqpsk-rx.png`,
+	},
+
+	{
 		id: "fandino2016-inp-mwp-filter",
 		name: "Monolithic InP microwave photonic filter (reconstruction)",
 		description:

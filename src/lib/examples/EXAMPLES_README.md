@@ -140,6 +140,21 @@ the Free Software Foundation, either version 3 of the License, or
 
 ---
 
+### Silicon dual-polarization DQPSK receiver (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figure CC BY 4.0
+**Source license as printed**: "Creative Commons Attribution License (CC BY)" (p.16), linked to version 4.0
+**Attribution**: Hierarchical gdsfactory reconstruction from the chip photograph (Fig. 18, lower panel) in C. R. Doerr, "Silicon photonic integration in telecommunications", Frontiers in Physics 3:37 (2015), doi:10.3389/fphy.2015.00037, and the block diagram, layout plot and values stated in the paper that first reported the chip, C. R. Doerr and L. Chen, "Monolithic PDM-DQPSK receiver in silicon", ECOC 2010, doi:10.1109/ECOC.2010.5621418. Drawn: one 2-D grating coupler whose four arms are combined in pairs, a polarization controller of four 2 x 2 couplers and four phase-shifter pairs, two delay interferometers with 2 x 4 couplers as 90 degree hybrids, eight germanium photodiodes in four series pairs, 14 heaters, 32 pads with their leads, and the capacitor plates; 57 cells, 142 components, 148 connections. Stated: chip size 4.2 x 2.0 mm, 220 nm silicon on 2 um oxide, photodiodes 8 x 35 um. Measured on the photograph: waveguides, bends, couplers, heaters, pads and leads in the upper half; the lower half is drawn as its mirror image, so the photodiode pads there lie up to 2 px (3.5 um) off. Scale: no scale bar; 1.75 um/px (1.73-1.76) from the stated chip size; the 4.2 mm arrow of the review figure would give 1.66. Assumed: waveguide width (0.5 um; the stated 10.7 GHz free spectral range suggests a wider delay guide), grating lattice, polarization clean-up filter gap, crossing, vias and photodiode contacts. Inferred: bias and ground roles of the photodiode pads, from the pad order and the published bias pad label. Not drawn: a waveguide corner of the neighbouring die at the top edge of the photograph (listed in the layout-vs-schematic manifest) and debris.
+**Description**: Monolithic silicon receiver for polarization-division-multiplexed differential quadrature phase-shift keying (PDM-DQPSK): a 2-D grating coupler, a thermo-optic polarization controller, two delay interferometers with 10.7 GHz free spectral range and eight germanium p-i-n photodiodes on a 4.2 x 2.0 mm chip, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=doerr2015-si-dqpsk-rx
+
+#### Files Used:
+- `doerr2015-si-dqpsk-rx_layout_20261215.gds` - Reconstructed layout (0.16 MB)
+- `doerr2015-si-dqpsk-rx_layout_20261215.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `doerr2015-si-dqpsk-rx_layout_20261215.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
 ### Monolithic InP microwave photonic filter (reconstruction)
 
 **Hosting**: https://huggingface.co/datasets/jwt625/gdsii

@@ -107,6 +107,56 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 			},
 		],
 	},
+	"doerr2015-si-dqpsk-rx": {
+		rubric: 1,
+		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
+		date: "2026-12-16",
+		overall: 3.7,
+		items: [
+			{
+				key: "scale",
+				label: "Scale",
+				score: 3,
+				note: "No scale bar; 1.75 um/px from the stated 4.2 x 2.0 mm size; the width arrow of the review gives 1.66",
+			},
+			{
+				key: "placement",
+				label: "Placement",
+				score: 3,
+				note: "Upper half within about 1.4 px; lower half is its mirror image, photodiode pads there up to 2 px off",
+			},
+			{
+				key: "geometry",
+				label: "Device geometry",
+				score: 3,
+				note: "Photodiode size stated; couplers, heaters measured; grating holes, guide width (likely wider) assumed",
+			},
+			{
+				key: "optical",
+				label: "Optical connectivity",
+				score: 5,
+				note: "Grating to all 8 photodiodes connects as in the paper's diagram; strict checks clean; none withheld",
+			},
+			{
+				key: "electrical",
+				label: "Electrical",
+				score: 4,
+				note: "All 32 pads, 14 heaters, 8 photodiodes wired; diode contacts assumed; bias and ground roles inferred",
+			},
+			{
+				key: "completeness",
+				label: "Completeness",
+				score: 5,
+				note: "141 of 142 netlist components drawn (99.3 %); the one left out belongs to the neighbouring die",
+			},
+			{
+				key: "review",
+				label: "Review",
+				score: 3,
+				note: "Three audits; wrong bias wiring and cut waveguides fixed and checked; not yet reviewed by the owner",
+			},
+		],
+	},
 	"fandino2016-inp-mwp-filter": {
 		rubric: 1,
 		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
