@@ -107,6 +107,56 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 			},
 		],
 	},
+	"doerr2015-si-dqpsk-rx": {
+		rubric: 1,
+		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
+		date: "2026-12-16",
+		overall: 3.7,
+		items: [
+			{
+				key: "scale",
+				label: "Scale",
+				score: 3,
+				note: "No scale bar; 1.75 um/px from the stated 4.2 x 2.0 mm size; the width arrow of the review gives 1.66",
+			},
+			{
+				key: "placement",
+				label: "Placement",
+				score: 3,
+				note: "Upper half within about 1.4 px; lower half is its mirror image, photodiode pads there up to 2 px off",
+			},
+			{
+				key: "geometry",
+				label: "Device geometry",
+				score: 3,
+				note: "Photodiode size stated; couplers, heaters measured; grating holes, guide width (likely wider) assumed",
+			},
+			{
+				key: "optical",
+				label: "Optical connectivity",
+				score: 5,
+				note: "Grating to all 8 photodiodes connects as in the paper's diagram; strict checks clean; none withheld",
+			},
+			{
+				key: "electrical",
+				label: "Electrical",
+				score: 4,
+				note: "All 32 pads, 14 heaters, 8 photodiodes wired; diode contacts assumed; bias and ground roles inferred",
+			},
+			{
+				key: "completeness",
+				label: "Completeness",
+				score: 5,
+				note: "141 of 142 netlist components drawn (99.3 %); the one left out belongs to the neighbouring die",
+			},
+			{
+				key: "review",
+				label: "Review",
+				score: 3,
+				note: "Three audits; wrong bias wiring and cut waveguides fixed and checked; not yet reviewed by the owner",
+			},
+		],
+	},
 	"fandino2016-inp-mwp-filter": {
 		rubric: 1,
 		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
@@ -510,14 +560,14 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 	"rizzo2023-kerr-dwdm-rx": {
 		rubric: 1,
 		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
-		date: "2026-12-13",
+		date: "2026-12-16",
 		overall: 3.9,
 		items: [
 			{
 				key: "scale",
 				label: "Scale",
 				score: 5,
-				note: "Stated 100 um pad pitch and 127 um coupler pitch agree: 1.594 um/px, range 1.590-1.598",
+				note: "Stated 100 um pad and 127 um coupler pitches agree: 1.594 um/px (1.590-1.598); size arrows read 2-7 % high",
 			},
 			{
 				key: "placement",
@@ -554,6 +604,56 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 				label: "Review",
 				score: 4,
 				note: "Three audits, findings fixed; reviewer's inset and fill reports fixed; live chip not yet re-reviewed",
+			},
+		],
+	},
+	"rizzo2023-kerr-dwdm-tx": {
+		rubric: 1,
+		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
+		date: "2026-12-16",
+		overall: 4.0,
+		items: [
+			{
+				key: "scale",
+				label: "Scale",
+				score: 5,
+				note: "Stated 100 um pad and 127 um coupler pitch agree: 2.718 um/px, +-0.5 %; the drawn height arrow reads 7 % low",
+			},
+			{
+				key: "placement",
+				label: "Placement",
+				score: 3,
+				note: "Devices, traces mostly within 1 px; bottom pad row up to 1.1 px off at its ends; fine fill phase estimated",
+			},
+			{
+				key: "geometry",
+				label: "Device geometry",
+				score: 3,
+				note: "Only guide width stated; most parts measured on close-ups; disk gap estimated; heater course, taps assumed",
+			},
+			{
+				key: "optical",
+				label: "Optical connectivity",
+				score: 5,
+				note: "All 32 modulator lanes connect input to output, all 6 ancillary ports to their taps; checks clean",
+			},
+			{
+				key: "electrical",
+				label: "Electrical",
+				score: 4,
+				note: "86 d.c. traces, 64 RF pads drawn; one modulator heater has no visible trace; some contact metal assumed",
+			},
+			{
+				key: "completeness",
+				label: "Completeness",
+				score: 5,
+				note: "421 of 422 netlist components drawn (99.8 %), only a logo emblem left out; 88 pads seen, 96 bonds stated",
+			},
+			{
+				key: "review",
+				label: "Review",
+				score: 3,
+				note: "Three audits passed, no high finding; last four were low; not yet reviewed by the owner",
 			},
 		],
 	},

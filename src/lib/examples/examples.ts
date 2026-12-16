@@ -135,6 +135,28 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "doerr2015-si-dqpsk-rx",
+		name: "Silicon dual-polarization DQPSK receiver (reconstruction)",
+		description:
+			"Dual-polarization DQPSK receiver: 2 delay interferometers, 8 germanium photodiodes, 14 heaters",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Doerr, Front. Phys. 2015 (CC BY); chip: Doerr and Chen, ECOC 2010",
+		details:
+			"Hierarchical gdsfactory reconstruction from the chip photograph (Fig. 18, lower panel) in Doerr, Frontiers in Physics 3:37 (2015), doi:10.3389/fphy.2015.00037 (CC BY 4.0), and the block diagram, layout plot and values stated in the paper that first reported the chip, Doerr and Chen, ECOC 2010, doi:10.1109/ECOC.2010.5621418. DQPSK: differential quadrature phase-shift keying. Drawn: one 2-D grating coupler whose four arms are combined in pairs, a polarization controller of four 2 x 2 couplers and four phase-shifter pairs, two delay interferometers with 2 x 4 couplers as 90 degree hybrids, eight germanium photodiodes in four series pairs, 14 heaters, 32 pads with their leads, and the capacitor plates; 57 cells, 142 components, 148 connections. Stated: chip size 4.2 x 2.0 mm, 220 nm silicon on 2 um oxide, photodiodes 8 x 35 um. Measured on the photograph: waveguides, bends, couplers, heaters, pads and leads in the upper half; the lower half is drawn as its mirror image, so the photodiode pads there lie up to 2 px (3.5 um) off. Scale: no scale bar; 1.75 um/px (1.73-1.76) from the stated chip size; the 4.2 mm arrow of the review figure would give 1.66. Assumed: waveguide width (0.5 um; the stated 10.7 GHz free spectral range suggests a wider delay guide), grating lattice, polarization clean-up filter gap, crossing, vias and photodiode contacts. Inferred: bias and ground roles of the photodiode pads, from the pad order and the published bias pad label. Not drawn: a waveguide corner of the neighbouring die at the top edge of the photograph (listed in the layout-vs-schematic manifest) and debris",
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=doerr2015-si-dqpsk-rx",
+		license: "derived reconstruction, educational use; source figure CC BY 4.0",
+		url: `${EXAMPLES_BASE_URL}/doerr2015-si-dqpsk-rx_layout_20261216.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/doerr2015-si-dqpsk-rx_layout_20261216.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/doerr2015-si-dqpsk-rx_layout_20261216.lyp`,
+		fileSizeMB: 0.16,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/doerr2015-si-dqpsk-rx.png`,
+	},
+
+	{
 		id: "fandino2016-inp-mwp-filter",
 		name: "Monolithic InP microwave photonic filter (reconstruction)",
 		description:
@@ -327,6 +349,28 @@ export const EXAMPLES: Example[] = [
 		isCompressed: false,
 		folder: "photonics/reconstructions",
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/rizzo2023-kerr-dwdm-rx.png`,
+	},
+
+	{
+		id: "rizzo2023-kerr-dwdm-tx",
+		name: "DWDM transmitter with 32 microdisk modulators, Kerr comb-driven (reconstruction)",
+		description:
+			"Silicon DWDM transmitter: 32 microdisk modulators between two-stage de-interleavers and interleavers",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Rizzo et al., Nat. Photon. 2023 (CC BY 4.0); logo: owner's trademark",
+		details:
+			"Hierarchical gdsfactory reconstruction from the full-die microscope image of the transmitter (Fig. 3d), its six close-ups and the design values stated in Rizzo et al., Nature Photonics 17, 781-790 (2023), doi:10.1038/s41566-023-01244-7 (source figure CC BY 4.0); the receiver chip of the same link is a separate example. Drawn: all 32 microdisk modulator lanes in four banks of eight, connected from the input coupler through both de-interleaver stages, the four buses, the loops around the left side and both interleaver stages to the output coupler; 6 (de)interleaver cells with 12 phase shifters, 8 edge couplers (one input, one output, six ancillary), 86 d.c. traces, 64 RF probe pads and 88 d.c. pads; 223 cells, 422 components, 432 connections. The paper states 96 d.c. wirebonds, but both of its pictures show 88 pads, so 88 are drawn. Stated: die size 4.15 x 1.1 mm, waveguide width 480 nm. Only the right die edge is on the picture, so the layout covers the picture extent, 4131 x 1142 um. Scale: 2.718 um/px (2.704-2.730) from the stated 100 um pad pitch and 127 um edge-coupler pitch. Drawn from the close-ups: modulator, phase shifter, splitters, crossing and (de)interleaver cell. Fill: large squares at their measured positions, two finer classes at the measured pitch and size with their grid position estimated. Estimated: the gap between bus and disk (0.2-0.5 um). Assumed (not stated): heater course, 10 % tap couplers, edge-coupler tapers and the metal stack. Not drawn: the traces of modulator 3 in the third bank (none visible on the picture), the crown emblem of the logo, the p-n junctions and doping. The Columbia University logo is a trademark of its owner, drawn as plain text where it appears on the pictured die; no endorsement implied",
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=rizzo2023-kerr-dwdm-tx",
+		license: "derived reconstruction, educational use; source figure CC BY 4.0",
+		url: `${EXAMPLES_BASE_URL}/rizzo2023-kerr-dwdm-tx_layout_20261216.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/rizzo2023-kerr-dwdm-tx_layout_20261216.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/rizzo2023-kerr-dwdm-tx_layout_20261216.lyp`,
+		fileSizeMB: 2.59,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/rizzo2023-kerr-dwdm-tx.png`,
 	},
 
 	{
