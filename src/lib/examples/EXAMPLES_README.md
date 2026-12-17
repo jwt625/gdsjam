@@ -110,6 +110,20 @@ the Free Software Foundation, either version 3 of the License, or
 
 ---
 
+### 4 x 4 silicon programmable circuit with InGaAsP membrane phase shifters (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figures under the arXiv nonexclusive license
+**Attribution**: Hierarchical gdsfactory reconstruction from the microscope picture of the circuit (Fig. 3(a)), the close-up of one phase-shifter end (Fig. 2(a)), the electron micrograph of the cross-section (Fig. 2(b)) and the values stated in T. Akazawa et al., "Ultralow-power, high-speed programmable Si photonic circuits with InGaAsP membrane", arXiv:2609.24611 (2026), arXiv nonexclusive license. Drawn: an input layer of four interferometers (8 phase shifters), a Clements mesh of six (24) and four more interferometers on the outer modes 1 and 4 (12), together 44 phase shifters with 28 directional couplers, 24 filter couplers, 14 edge couplers and 68 pads with their leads; 97 cells, 397 components, 436 connections. Stated: phase-shifter length 600 um, guides from a 300 mm silicon-on-insulator wafer. Scale: 1.324 um/px (1.314-1.328) from the stated phase-shifter length, taken as that of the electrodes, and the 127 um pitch of the edge guides; the printed 500 um bar reads 1.314. The lower part of the picture sits up to about 6 px (8 um) to the left of the upper part; the layout is drawn without this step. Measured on the pictures: positions, 20 um bends, electrodes, leads, pads and the outlines of silicon, membrane and contacts. Estimated or assumed: guide width (0.52 um), taper tips, coupler gaps (0.2 um). Listed but not drawn: the dummy fill between the guides, not resolved on the picture, and the thin contact layers on the membrane. The picture shows one circuit of a larger chip, so no die size is given.
+**Description**: 4 x 4 programmable photonic circuit on silicon rib waveguides with 44 hybrid metal-oxide-semiconductor phase shifters, each 600 um long, made with a bonded n-InGaAsP membrane: input layer, Clements mesh and four extra interferometers on the outer modes, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=akazawa2026-ingaasp-si-mesh
+
+#### Files Used:
+- `akazawa2026-ingaasp-si-mesh_layout_20261217.gds` - Reconstructed layout (0.22 MB)
+- `akazawa2026-ingaasp-si-mesh_layout_20261217.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `akazawa2026-ingaasp-si-mesh_layout_20261217.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
 ### Barium titanate field-programmable photonic gate array (reconstruction)
 
 **Hosting**: https://huggingface.co/datasets/jwt625/gdsii
@@ -182,6 +196,20 @@ the Free Software Foundation, either version 3 of the License, or
 - `gehl2017-si-awg-1ghz_layout_20261213.gds` - Reconstructed layout (2.76 MB)
 - `gehl2017-si-awg-1ghz_layout_20261213.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
 - `gehl2017-si-awg-1ghz_layout_20261213.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
+### Silicon I/Q transmitter with four microring modulators (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figure CC BY 4.0
+**Attribution**: Hierarchical gdsfactory reconstruction from the chip micrograph (Fig. 4(b)), its three close-ups and the ring dimensions stated in A. Geravand, Z. Zheng, F. Shateri, S. Levasseur, L. A. Rusch, W. Shi, "Ultrafast coherent dynamics of microring modulators", Nature Photonics 19, 740-750 (2025), doi:10.1038/s41566-025-01686-1, read from arXiv:2412.17986 (CC BY 4.0). I/Q: in-phase and quadrature. Drawn: two nested interferometers behind three tunable couplers, one add-drop ring modulator with germanium photodetector and ground-signal-ground probe pads in every arm, three combiners, 12 grating couplers, 8 edge couplers, all 22 d.c. pads with every lead followed from pad to device, the trenches and two classes of dummy fill; 109 cells, 189 components, 174 connections. Stated: ring radius 10 um, coupler length 600 nm, gap 200 nm, 220 nm silicon, Advanced Micro Foundry multi-project wafer. The paper names three phase heaters for the interferometers; the picture shows five and five are drawn. Scale: 1.922 um/px (1.917-1.930) from the printed 100 um bar, the 100 um wide active-area band and the eight grating couplers at an assumed 127 um pitch. Drawn from the close-ups: ring, photodetector and tunable-coupler cells. Estimated: the position of the combiners, which lie under the lines the authors drew over the micrograph (4 um). Assumed (not stated): guide width, grating teeth, edge-coupler tapers, hidden lower metal. The layout covers the picture extent, 3967 x 1092 um; the left and lower picture edges cut the chip.
+**Description**: Coherent in-phase / quadrature (I/Q) transmitter on the Advanced Micro Foundry 220 nm silicon platform: two nested Mach-Zehnder interferometers with one add-drop microring modulator per arm, tunable-coupler splitting, thermal phase shifters and germanium monitor photodetectors, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=geravand2025-si-mrm-iq-tx
+
+#### Files Used:
+- `geravand2025-si-mrm-iq-tx_layout_20261217.gds` - Reconstructed layout (0.53 MB)
+- `geravand2025-si-mrm-iq-tx_layout_20261217.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `geravand2025-si-mrm-iq-tx_layout_20261217.lyp` - KLayout layer properties (`lypUrl`)
 
 ---
 

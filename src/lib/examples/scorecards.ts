@@ -7,6 +7,56 @@
 import type { ExampleScorecard } from "./types";
 
 export const SCORECARDS: Record<string, ExampleScorecard> = {
+	"akazawa2026-ingaasp-si-mesh": {
+		rubric: 1,
+		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
+		date: "2026-12-17",
+		overall: 4.0,
+		items: [
+			{
+				key: "scale",
+				label: "Scale",
+				score: 4,
+				note: "500 um bar reads 1.314 um/px, 600 um phase shifter (extent assumed) 1.324; 1.324 used (1.314-1.328)",
+			},
+			{
+				key: "placement",
+				label: "Placement",
+				score: 4,
+				note: "Mostly within 1 px after taking out a 5 px stitch in the picture; up to 4.6 px off at the seam",
+			},
+			{
+				key: "geometry",
+				label: "Device geometry",
+				score: 3,
+				note: "Phase-shifter length stated; outlines and bends measured; guide width estimated, coupler gaps assumed",
+			},
+			{
+				key: "optical",
+				label: "Optical connectivity",
+				score: 5,
+				note: "All 4 inputs reach all 4 outputs as in the paper; checks clean; edge couplers end at the picture edge",
+			},
+			{
+				key: "electrical",
+				label: "Electrical",
+				score: 4,
+				note: "All 44 gates and 9 common lines traced to 62 pads; inner edges of the contact openings assumed",
+			},
+			{
+				key: "completeness",
+				label: "Completeness",
+				score: 5,
+				note: "395 of 397 components drawn (99.5 %); left out: dummy fill, contact layers of all 44 phase shifters",
+			},
+			{
+				key: "review",
+				label: "Review",
+				score: 3,
+				note: "Three audits passed, no high finding, last one only low; not yet reviewed by the owner",
+			},
+		],
+	},
 	"catalalahoz2026-bto-fppga": {
 		rubric: 1,
 		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
@@ -254,6 +304,56 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 				label: "Review",
 				score: 3,
 				note: "Fidelity, structure and final audits passed after fixes; not yet reviewed live",
+			},
+		],
+	},
+	"geravand2025-si-mrm-iq-tx": {
+		rubric: 1,
+		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
+		date: "2026-12-17",
+		overall: 4.0,
+		items: [
+			{
+				key: "scale",
+				label: "Scale",
+				score: 5,
+				note: "100 um bar and 100 um wide active area agree: 1.922 um/px (1.917-1.930); arrow on a side picture 17 % low",
+			},
+			{
+				key: "placement",
+				label: "Placement",
+				score: 3,
+				note: "Devices, pads, leads within about 1 px; hidden combiners estimated to 2 px, part of the fill by pitch",
+			},
+			{
+				key: "geometry",
+				label: "Device geometry",
+				score: 3,
+				note: "Ring radius, gap, coupler length stated; other parts measured on close-ups; guide width, tapers assumed",
+			},
+			{
+				key: "optical",
+				label: "Optical connectivity",
+				score: 5,
+				note: "Input to four rings to output connects as in the paper's circuit drawing; checks clean; none withheld",
+			},
+			{
+				key: "electrical",
+				label: "Electrical",
+				score: 4,
+				note: "All 22 d.c. and 12 RF pads wired to their devices; hidden lower metal at the rings assumed",
+			},
+			{
+				key: "completeness",
+				label: "Completeness",
+				score: 5,
+				note: "189 of 189 netlist components drawn and matched exactly; none withheld",
+			},
+			{
+				key: "review",
+				label: "Review",
+				score: 3,
+				note: "Three audits passed, no high finding; last corrections not audited again; not yet reviewed by the owner",
 			},
 		],
 	},

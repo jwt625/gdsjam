@@ -99,11 +99,13 @@ describe("example metadata", () => {
 			if (e.lvsUrl) expect(e.lvsUrl, e.id).toMatch(/^https:\/\/.+\.lvs\.json$/);
 		}
 		expect(EXAMPLES.filter((e) => e.lvsUrl).map((e) => e.id)).toEqual([
+			"akazawa2026-ingaasp-si-mesh",
 			"catalalahoz2026-bto-fppga",
 			"chen2012a-si-8x8-switch",
 			"doerr2015-si-dqpsk-rx",
 			"fandino2016-inp-mwp-filter",
 			"gehl2017-si-awg-1ghz",
+			"geravand2025-si-mrm-iq-tx",
 			"hu2025a-mems-benes-switch",
 			"ikeda2020-si-wss-16ch",
 			"infinera-pic",
