@@ -158,6 +158,28 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "doerr2011b-si-mcf-diversity-rx",
+		name: "Silicon seven-core fiber, two-wavelength, polarization-diversity receiver (reconstruction)",
+		description:
+			"Silicon seven-core fiber receiver: 7 polarization-diversity gratings, 14 MZI demultiplexers, 14 germanium photodiodes",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Doerr and Taunay, IEEE Photon. Technol. Lett. 2011, Figs. 3-4 (figure (C) IEEE)",
+		details:
+			'Hierarchical gdsfactory reconstruction from the die photograph (Fig. 4), the waveguide layout drawing (Fig. 3) and the design values stated in C. R. Doerr, T. F. Taunay, "Silicon Photonics Core-, Wavelength-, and Polarization-Diversity Receiver", IEEE Photonics Technology Letters 23(9), 597-599 (2011), doi:10.1109/LPT.2011.2118748 (source figures (C) 2011 IEEE); chip fabricated by the Institute of Microelectronics. MZI: Mach-Zehnder interferometer; MMI: multimode interference coupler; GSG: ground-signal-ground. Drawn: 7 polarization-diversity 1-D grating couplers, one per fiber core, each feeding a TE (left) and a TM (right) two-channel MZI demultiplexer with a thermo-optic heater, 14 demultiplexers in all, and 14 germanium photodiodes, each fed TE light from the left and TM light from the right; every path connected from grating to the GSG pads; 45 pads (29 GSG, 14 heater, 2 photodiode bias), the heater leads and return bars, and the bias-tee capacitor (upper-metal bar over the bias plate); 130 cells, 227 components, 274 connections. Stated: chip size 4.0 x 1.5 mm, 220 nm silicon, 15 grating grooves at 770 nm pitch, guides 11 um wide with a 1.4 um gap at the gratings, 1.3 um elsewhere and 0.6 um at the MMI couplers, channels 1491 and 1511 nm, photodiodes 8 x 21 um, GSG pads at 125 um pitch. Measured on the photograph: pads, leads, bars, capacitor, demultiplexer rows, fans and output lanes; on the layout drawing: arm shapes, coupler lengths, grating positions, groove duty and photodiode tapers. Traced: the heater returns and the photodiode bias share one net through the two corner pads. Scale: no scale bar; 4.028 um/px (4.01-4.05) from the stated 125 um pad pitch; the 4.0 mm arrow of Fig. 3 agrees (3.99-4.09); the photograph outline reads 4.09 x 1.54 mm, 2.3-2.7 percent over the stated chip size. Estimated: the lower-arm offsets, set from the stated 20 nm channel spacing (drawn path differences 14.96 um TE, 13.59 um TM). Assumed (not stated): MMI widths (6 um), heater width (8 um), pad openings, vias, photodiode silicon body and contacts. Not drawn: the text on the die, not legible at 4 um/px (listed in the layout-vs-schematic manifest), and a bright spot beyond each photodiode end whose identity is not resolved',
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=doerr2011b-si-mcf-diversity-rx",
+		license: "derived reconstruction, educational use; source figures (C) 2011 IEEE",
+		url: `${EXAMPLES_BASE_URL}/doerr2011b-si-mcf-diversity-rx_layout_20261218.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/doerr2011b-si-mcf-diversity-rx_layout_20261218.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/doerr2011b-si-mcf-diversity-rx_layout_20261218.lyp`,
+		fileSizeMB: 0.48,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/doerr2011b-si-mcf-diversity-rx.png`,
+	},
+
+	{
 		id: "doerr2015-si-dqpsk-rx",
 		name: "Silicon dual-polarization DQPSK receiver (reconstruction)",
 		description:
@@ -309,6 +331,30 @@ export const EXAMPLES: Example[] = [
 		isCompressed: false,
 		folder: "photonics/reconstructions",
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/infinera-pic.png`,
+	},
+
+	{
+		id: "jayatilleka2019-si-16x16-ring-switch",
+		name: "16 x 16 silicon microring crossbar switch with photoconductive heaters (reconstruction)",
+		description:
+			"Silicon 16 x 16 ring switch: 256 microrings with photoconductive heaters, 256 crossings, 256 pads",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Jayatilleka et al., Optica 2019, micrograph Fig. 5 (OSA Open Access)",
+		details:
+			'Hierarchical gdsfactory reconstruction from the microscope picture of the switch and its unit-cell close-up (Fig. 5) and the values stated in H. Jayatilleka, H. Shoman, L. Chrostowski, S. Shekhar, "Photoconductive heaters enable control of large-scale silicon photonic ring resonator circuits", Optica 6(1), 84-91 (2019), doi:10.1364/OPTICA.6.000084, read from arXiv:1812.09317v2 (source figure (C) 2019 Optical Society of America under the terms of the OSA Open Access Publishing Agreement). Drawn: one unit cell (add-drop ring, waveguide crossing, photoconductive heater with its inner and outer contacts, signal lead to its pad, ground tap) drawn from the close-up and placed 256 times on the pad lattice measured on the picture, including the cells under the light paths and boxes the authors drew over it; the 16 column and 16 row guides to the picture edges, 16 row ground strips and the ground bus at the right edge; each pad traced to the centre contact of its ring and every outer contact to ground; 111 cells, 2417 components, 2624 connections. Stated: 256 unit cells, ring radius 8 um, heater an n-doped quarter of the ring 12.55 um long, 80 x 80 um pads, 2.35 x 2.6 mm printed on the figure (6.11 mm2), foundry process without changes (Advanced Micro Foundry). The routes L1, L16 (one ring each) and the diagonal (31 rings, 30 crossings) run through the drawn netlist. Scale: no scale bar; 1.934 um/px (1.928-1.940) from the printed 2.35 mm height; the printed 2.6 mm width gives 1.956 and the 80 um pads 1.937. Lattice: pitch 148.3 x 148.4 um, fitted on 255 cells (rms 0.8 px). Measured on the close-up (0.12 um/px): guide slab band, crossing outline, contacts, lead, vias, ground tap, light squares. Estimated or assumed: guide core width (0.5 um), ring gap (0.2 um), crossing core, heater position on the ring and the outer doped region. Drawn but not identified: the row of light squares beside each pad and the dark rectangles east of the last pad column. Not drawn: the couplers of the 16 inputs, 16 bar outputs and 16 cross outputs, which are off the picture and of unstated type (48 components, listed in the layout-vs-schematic manifest), the marks at the row-guide ends in both edge bands and the sub-micron dots inside the light squares',
+		sourceUrl:
+			"https://outside5sigma.com/photonics-atlas/chips?id=jayatilleka2019-si-16x16-ring-switch",
+		license:
+			"derived reconstruction, educational use; source figure (C) 2019 Optical Society of America, OSA Open Access Publishing Agreement",
+		url: `${EXAMPLES_BASE_URL}/jayatilleka2019-si-16x16-ring-switch_layout_20261218.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/jayatilleka2019-si-16x16-ring-switch_layout_20261218.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/jayatilleka2019-si-16x16-ring-switch_layout_20261218.lyp`,
+		fileSizeMB: 0.34,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/jayatilleka2019-si-16x16-ring-switch.png`,
 	},
 
 	{

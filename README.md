@@ -73,6 +73,7 @@ Layouts are fetched on demand from the [jwt625/gdsii](https://huggingface.co/dat
 | photonics/reconstructions | 4 x 4 silicon programmable circuit with InGaAsP membrane phase shifters (Akazawa et al., arXiv:2609.24611 (2026)) | `akazawa2026-ingaasp-si-mesh` | 0.22 MB | yes |
 | photonics/reconstructions | Barium titanate field-programmable photonic gate array, 58 unit cells (Catala-Lahoz et al., Nature Photonics (2026)) | `catalalahoz2026-bto-fppga` | 0.75 MB | yes |
 | photonics/reconstructions | 8 x 8 broadband silicon switch-and-select optical switch (Chen and Chen, Optics Express 20(17), 18977 (2012)) | `chen2012a-si-8x8-switch` | 0.85 MB | yes |
+| photonics/reconstructions | Silicon seven-core fiber, two-wavelength, polarization-diversity receiver (Doerr and Taunay, IEEE Photonics Technology Letters 23(9), 597 (2011)) | `doerr2011b-si-mcf-diversity-rx` | 0.48 MB | yes |
 | photonics/reconstructions | Silicon dual-polarization DQPSK receiver (Doerr, Frontiers in Physics 3:37 (2015); chip: Doerr and Chen, ECOC 2010) | `doerr2015-si-dqpsk-rx` | 0.16 MB | yes |
 | photonics/reconstructions | Monolithic InP microwave photonic filter (Fandino et al., Nature Photonics (2016)) | `fandino2016-inp-mwp-filter` | 0.94 MB | yes |
 | photonics/reconstructions | 11-channel 1 GHz silicon AWG with 35 thermal phase shifters (Gehl et al., Optics Express 25(6), 6320 (2017)) | `gehl2017-si-awg-1ghz` | 2.76 MB | yes |
@@ -80,6 +81,7 @@ Layouts are fetched on demand from the [jwt625/gdsii](https://huggingface.co/dat
 | photonics/reconstructions | Silicon photonic MEMS 64 x 64 Benes switch, 352 switch cells (Hu et al., Nature Communications (2025)) | `hu2025a-mems-benes-switch` | 8.77 MB | yes |
 | photonics/reconstructions | 2 x 2 16-channel silicon wavelength-selective switch with contra-directional couplers (Ikeda et al., Optics Express 28(18), 26861 (2020)) | `ikeda2020-si-wss-16ch` | 2.89 MB | yes |
 | photonics/reconstructions | Infinera 1.6 Tb/s PIC (reconstruction from the siliconpr0n.org micrograph) | `infinera-pic` | 2.15 MB | yes |
+| photonics/reconstructions | 16 x 16 silicon microring crossbar switch with photoconductive heaters (Jayatilleka et al., Optica 6(1), 84 (2019)) | `jayatilleka2019-si-16x16-ring-switch` | 0.34 MB | yes |
 | photonics/reconstructions | TFLN 4-channel WDM transmitter (Liu et al., Light: Advanced Manufacturing 4, 13 (2023)) | `liu2023-tfln-wdm-tx` | 0.27 MB | yes |
 | photonics/reconstructions | Silicon 127-arm AWG spectrometer, passive die (Murakowski et al., IEEE JSTARS 17, 16100 (2024)); nested schematic views | `murakowski2024-si-awg` | 15.17 MB | yes |
 | photonics/reconstructions | POET 800G 2x400G-FR4 receive optical engine (from a vendor product picture, no paper) | `poet-800g-2xfr4-rx` | 0.46 MB | yes |
