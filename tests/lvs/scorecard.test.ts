@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { EXAMPLES } from "../../src/lib/examples/examples";
-import { scorecardForManifestUrl } from "../../src/lib/examples/scorecard";
+import {
+	reviewedTitle,
+	scorecardForManifestUrl,
+	versionTitle,
+} from "../../src/lib/examples/scorecard";
 import { SCORECARDS } from "../../src/lib/examples/scorecards";
 
 const KEYS = ["scale", "placement", "geometry", "optical", "electrical", "completeness", "review"];
@@ -46,5 +50,31 @@ describe("reconstruction scorecards", () => {
 		expect(scorecardForManifestUrl(undefined)).toBeNull();
 		expect(scorecardForManifestUrl("https://example.org/other_layout.lvs.json")).toBeNull();
 		expect(scorecardForManifestUrl("https://example.org/dir/")).toBeNull();
+	});
+
+	it("carry a version (published layout count), its date and an optional hand-review date", () => {
+		for (const [id, sc] of Object.entries(SCORECARDS)) {
+			expect(Number.isInteger(sc.version) && sc.version >= 1, id).toBe(true);
+			expect(sc.version_date, id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+			// the last published layout is the one the example opens (file name `<name>_layout_YYYYMMDD[rN]`)
+			const ex = EXAMPLES.find((e) => e.id === id);
+			const m = /_layout_(\d{4})(\d{2})(\d{2})(?:r\d+)?\.gds/.exec(ex?.url ?? "");
+			expect(m && `${m[1]}-${m[2]}-${m[3]}`, id).toBe(sc.version_date);
+			if (sc.reviewed !== undefined) expect(sc.reviewed, id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+		}
+	});
+
+	it("format the version and review hover texts with unbroken dates", () => {
+		const nb = (s: string) => s.replaceAll("\u2011", "-");
+		expect(nb(versionTitle(3, "2026-12-12"))).toBe(
+			"Version 3: the third published layout (2026-12-12)",
+		);
+		expect(versionTitle(3, "2026-12-12")).not.toContain("2026-12");
+		expect(versionTitle(1)).toBe("Version 1: the first published layout");
+		expect(versionTitle(11)).toBe("Version 11: the 11th published layout");
+		expect(versionTitle(22)).toBe("Version 22: the 22nd published layout");
+		expect(nb(reviewedTitle("2026-12-11"))).toBe(
+			"Checked by hand by the site author against the source, last on 2026-12-11",
+		);
 	});
 });
