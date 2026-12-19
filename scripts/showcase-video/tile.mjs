@@ -3,7 +3,7 @@
 // first view with a device whose click flies the layout (at most 3 levels). Flat schematics click devices instead.
 
 import { flyViewport } from "./director.mjs";
-import { blk, center, nextFrame, scaled, toScreen, UP } from "./common.mjs";
+import { blk, center, nextFrame, panSweep, scaled, toScreen, UP } from "./common.mjs";
 
 const T = 15;
 const SKIP = /pad|gnd|ground|field|fill|trench|edge|align|loop|unused|label|lead|bond|dummy|test|floorplan|text|mark/i;
@@ -184,14 +184,18 @@ export const TILE = {
 
 		await d.wait(0.5);
 		// browse: zoom onto the first target, pan to the second when there is room
-		d.camTo(vA, 1.3);
+		// the glide is set first, so it also takes the opening wait (the cursor moves from frame 0)
 		d.glide(toScreen(rect, vA, center(targets[0])), 1.3);
+		await d.camTo(vA, 1.3);
 		await d.wait(1.4);
 		if (pan || !blocks.length) {
-			d.camTo(vB, 1.4);
-			await d.wait(1.5);
+			// the cursor sweeps toward the second target and comes back with it as the camera pans
+			const t1 = targets[targets.length > 1 ? 1 : 0];
+			const rest = await panSweep(d, d.cursor, toScreen(rect, vA, center(t1)), toScreen(rect, vB, center(t1)), 1.5);
+			await d.camTo(vB, 1.4);
+			await rest();
 		}
-		d.camTo(home, 1.0);
+		await d.camTo(home, 1.0);
 		await d.wait(0.2);
 
 		const find = async (kind, id) => {
@@ -242,7 +246,7 @@ export const TILE = {
 		await d.key("Escape");
 		await page.evaluate(() => document.querySelector("[data-testid='lvs-tree'] .tiers button:nth-child(2)")?.click());
 		const dur = Math.min(2.2, Math.max(1.1, T - d.t - 0.4));
-		d.camTo(home, dur);
+		await d.camTo(home, dur);
 		d.glide(start, dur);
 		await d.padTo(T);
 	},

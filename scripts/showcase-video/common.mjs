@@ -39,6 +39,25 @@ export function scaled(v, k) {
 	return { minX: cx - w, maxX: cx + w, minY: cy - h, maxY: cy + h };
 }
 
+/**
+ * Pan sweep (owner, 2026-12-19: the cursor never parks). A camera pan keeps its target at screen centre, so a plain
+ * glide would not move the cursor: sweep toward where the next target is in the current view (at most `reach` px),
+ * then come back to centre as the camera brings it there.
+ */
+export async function panSweep(d, cur, toward, back, dur, reach = 180) {
+	const dx = toward.x - cur.x;
+	const dy = toward.y - cur.y;
+	const L = Math.hypot(dx, dy);
+	const k = L > 10 ? Math.min(L * 0.6, reach) / L : 0;
+	const mid = k ? { x: cur.x + dx * k, y: cur.y + dy * k } : { x: cur.x + reach * 0.5, y: cur.y - reach * 0.3 };
+	d.glide(mid, dur * 0.45);
+	return async () => {
+		await d.wait(dur * 0.45);
+		d.glide(back, dur * 0.55);
+		await d.wait(dur * 0.55);
+	};
+}
+
 export const center = (b) => ({ x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 });
 
 /** Screen point of world point `p` under viewport `v`, given the layout canvas rect. */

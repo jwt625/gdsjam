@@ -1,6 +1,6 @@
 // Interaction scripts for the showcase capture (DevLog-009-00): the hero clip.
 
-import { blk, center, dev, flyBoxOf, nextFrame, scaled, toScreen, UP, union } from "./common.mjs";
+import { blk, center, dev, flyBoxOf, nextFrame, panSweep, scaled, toScreen, UP, union } from "./common.mjs";
 import { TILE } from "./tile.mjs";
 
 export const SCRIPTS = {
@@ -58,19 +58,27 @@ export const SCRIPTS = {
 			const vRing1 = scaled(flyViewport(boxes.mrm1_mod, d.aspect), 1.6);
 			const vRing4 = scaled(flyViewport(boxes.mrm4_mod, d.aspect), 1.6);
 			// settle on the wider fit, cursor back onto the layout
-			d.camTo(homeWide, 0.8);
+			await d.camTo(homeWide, 0.8);
 			await d.glideTo(toScreen(rect, homeWide, center(boxes.mrm1)), 0.8, 0.2);
 			// browse the layout: into the ring row, onto ring 1, pan to ring 4
-			d.camTo(vRings, 1.5);
+			await d.camTo(vRings, 1.5);
 			d.glide(toScreen(rect, vRings, center(boxes.mrm1_mod)), 1.5);
 			await d.wait(1.6);
-			d.camTo(vRing1, 1.3);
+			await d.camTo(vRing1, 1.3);
 			d.glide(toScreen(rect, vRing1, center(boxes.mrm1_mod)), 1.3);
 			await d.wait(1.6);
-			d.camTo(vRing4, 2.0);
-			await d.wait(2.2);
+			// the cursor sweeps toward ring 4 and comes back with it as the camera pans
+			const rest = await panSweep(
+				d,
+				d.cursor,
+				toScreen(rect, vRing1, center(boxes.mrm4_mod)),
+				toScreen(rect, vRing4, center(boxes.mrm4_mod)),
+				2.2,
+			);
+			await d.camTo(vRing4, 2.0);
+			await rest();
 			// back out while the cursor moves to the schematic
-			d.camTo(homeWide, 1.4);
+			await d.camTo(homeWide, 1.4);
 			await d.wait(0.3);
 			await d.glideTo(await d.el(blk("mrm1")), 1.0, 0.7);
 			// click Ring 1: layout flies to it
@@ -109,7 +117,7 @@ export const SCRIPTS = {
 			await d.key("Escape");
 			// tree back to its opening state (tier 1), a DOM click so the pointer stays put
 			await page.evaluate(() => document.querySelector("[data-testid='lvs-tree'] .tiers button:nth-child(2)")?.click());
-			d.camTo(homeWide, 1.4);
+			await d.camTo(homeWide, 1.4);
 			await d.glideTo(toScreen(rect, homeWide, center(boxes.mrm1)), 1.4, 0.5);
 		},
 	},
