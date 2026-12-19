@@ -32,7 +32,7 @@ W, H = 1920, 1080
 BG = (0x38, 0x38, 0x38)
 SRC = Path("artifacts/showcase-video")
 HERO = "geravand2025-si-mrm-iq-tx"
-HERO_CLIP = SRC / "hero_geravand2025_v0.4.mp4"
+HERO_CLIP = SRC / "hero_geravand2025_v0.5.mp4"
 PIC2 = "jayatilleka2019-si-16x16-ring-switch"
 PIC3 = "infinera-pic"
 

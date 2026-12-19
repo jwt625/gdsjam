@@ -3,6 +3,7 @@
 // Layout camera: test API setWorldViewport per frame. App fly: patched to record its target only.
 
 import { spawn } from "node:child_process";
+import { writeFileSync } from "node:fs";
 
 const EPS = 1e-9;
 
@@ -99,6 +100,10 @@ export class Director {
 		this.cursor = { x: width * 0.78, y: height * 0.55 };
 		this.cursorTween = null;
 		this.camTween = null;
+		this.owed = 0; // idle frames not yet rendered (see wait)
+		this.out = out;
+		this.trace = []; // drawn cursor position per frame, written next to the clip (motion checks)
+		this.lastV = { x: 0.6, y: 0.8 }; // last cursor motion direction (settle direction)
 		this.cam = null;
 		this.lastCam = "";
 		this.lastPtr = "";
@@ -145,8 +150,9 @@ export class Director {
 		this.clip = { x: 0, y: 0, width, height };
 	}
 
+	/** Script time (s), including frames owed but not yet rendered (see wait). */
 	get t() {
-		return this.f / this.fps;
+		return (this.f + this.owed) / this.fps;
 	}
 
 	async viewport() {
@@ -160,6 +166,7 @@ export class Director {
 
 	/** Re-read the camera after the layout canvas changed size (layer panel hidden). */
 	async resync() {
+		await this.flush();
 		await this.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
 		this.cam = await this.viewport();
 		this.aspect = (this.cam.maxX - this.cam.minX) / (this.cam.maxY - this.cam.minY);
@@ -183,40 +190,52 @@ export class Director {
 		};
 	}
 
+	/**
+	 * Cursor glide. Idle frames owed since the last action are folded in: the glide starts right after that action and
+	 * takes the idle time too, so the cursor drifts on to its next target instead of parking (owner, 2026-12-19).
+	 */
 	glide(to, dur) {
 		const from = { ...this.cursor };
-		this.cursorTween = { from, to, f0: this.f, n: Math.max(1, Math.round(dur * this.fps)) };
+		this.cursorTween = { from, to, f0: this.f, n: Math.max(1, this.owed + Math.round(dur * this.fps)) };
 	}
 
-	camTo(target, dur, rho) {
+	/** Camera move; owed frames are rendered first, so the move starts at the current script time. */
+	async camTo(target, dur, rho) {
+		await this.flush();
 		const path = zoomPath(this.cam, target, rho);
 		this.camTween = { path, f0: this.f, n: Math.max(1, Math.round(dur * this.fps)) };
 	}
 
+	/** Glide and wait; a hold before the next action is folded into the glide (the cursor arrives as it clicks). */
 	async glideTo(to, dur, hold = 0) {
-		// a short hold before a click is folded into the glide: the cursor is still arriving when it clicks
-		if (hold > 0 && hold < 0.3) {
-			dur += hold;
-			hold = 0;
-		}
-		this.glide(to, dur);
-		await this.wait(dur);
-		if (hold > 0) await this.wait(hold);
+		this.glide(to, dur + hold);
+		await this.wait(dur + hold);
+	}
+
+	/** After a real input event, let the app settle (view changes, transitions) before the script reads the DOM. */
+	async settle() {
+		await this.page.waitForTimeout(250);
 	}
 
 	async click() {
+		await this.flush();
 		await this.page.mouse.click(this.cursor.x, this.cursor.y);
 		this.log?.(`t=${this.t.toFixed(2)} click ${this.cursor.x.toFixed(0)},${this.cursor.y.toFixed(0)}`);
+		await this.settle();
 	}
 
 	async dblclick() {
+		await this.flush();
 		await this.page.mouse.dblclick(this.cursor.x, this.cursor.y);
 		this.log?.(`t=${this.t.toFixed(2)} dblclick ${this.cursor.x.toFixed(0)},${this.cursor.y.toFixed(0)}`);
+		await this.settle();
 	}
 
 	async key(k) {
+		await this.flush();
 		await this.page.keyboard.press(k);
 		this.log?.(`t=${this.t.toFixed(2)} key ${k}`);
+		await this.settle();
 	}
 
 	/** The fly target the app asked for since the last call (viewport), or null. */
@@ -238,7 +257,7 @@ export class Director {
 		else await this.click();
 		await this.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())));
 		const vp = await this.takeFly();
-		if (vp) this.camTo(vp, dur, rho);
+		if (vp) await this.camTo(vp, dur, rho);
 		else this.log?.(`t=${this.t.toFixed(2)} no fly target`);
 		return vp;
 	}
@@ -248,38 +267,47 @@ export class Director {
 	}
 
 	/**
-	 * Render `sec` of frames. The cursor never parks (owner, 2026-12-19): with no glide running, it traces a figure-eight
-	 * around its spot and is back on the spot when the wait ends, so the next click lands where it was aimed.
+	 * Advance `sec`. Frames render while a cursor glide runs; frames with an idle cursor are owed, not rendered yet: the
+	 * next glide takes them over (it starts now and ends where it was going to end), and any other action renders them
+	 * first with a slow lean (flush). The cursor never parks and never jitters (owner, 2026-12-19).
 	 */
 	async wait(sec) {
-		const end = this.f + Math.round(sec * this.fps);
-		// a glide that would end a few frames before the wait does is stretched to fill it (no idle tail)
-		const tw = this.cursorTween;
-		if (tw && tw.f0 === this.f && tw.f0 + tw.n < end && end - (tw.f0 + tw.n) < 6) tw.n = end - tw.f0;
-		while (this.f < end) {
-			const left = end - this.f;
-			if (!this.cursorTween && !this.orbit && left >= 4) {
-				this.orbits = (this.orbits ?? 0) + 1;
-				const R = Math.min(26, 6 + (10 * left) / this.fps + (left >= 6 ? 4 : 0));
-				this.orbit = { at: { ...this.cursor }, f0: this.f, n: left, R, flip: this.orbits % 2 ? 1 : -1 };
-			}
+		this.owed += Math.round(sec * this.fps);
+		while (this.owed > 0 && this.cursorTween) {
+			this.owed--;
 			await this.frame();
 		}
-		if (this.orbit) {
-			this.cursor = { ...this.orbit.at };
-			this.orbit = null;
+	}
+
+	/**
+	 * Render the owed frames. With no glide to take them, an idle of 8 frames or more gets one slow settle: the cursor
+	 * carries on a little in the direction it last moved and comes back (sin^2 bump, at most 6 px), like a hand
+	 * settling; shorter idles rest. No oscillation (owner, 2026-12-19: no shaking).
+	 */
+	async flush() {
+		const m = this.owed;
+		if (!m) return;
+		this.owed = 0;
+		if (!this.cursorTween && m >= 8) {
+			const n = Math.hypot(this.lastV.x, this.lastV.y) || 1;
+			const dir = { x: this.lastV.x / n, y: this.lastV.y / n };
+			this.lean = { at: { ...this.cursor }, f0: this.f, n: m, A: Math.min(6, 1.5 + (3 * m) / this.fps), dir };
+		}
+		for (let i = 0; i < m; i++) await this.frame();
+		if (this.lean) {
+			this.cursor = { ...this.lean.at };
+			this.lean = null;
 		}
 	}
 
 	/** Render frames until the clip is exactly `sec` long (loop length); throws if already past it. */
 	async padTo(sec) {
 		const n = Math.round(sec * this.fps);
-		if (this.f > n) throw new Error(`script ran ${this.f} frames, loop is ${n}`);
-		this.log?.(`pad ${n - this.f} frames to ${sec} s`);
-		while (this.f < n) {
-			if (this.cursorTween) await this.frame();
-			else await this.wait((n - this.f) / this.fps);
-		}
+		const at = this.f + this.owed;
+		if (at > n) throw new Error(`script ran ${at} frames, loop is ${n}`);
+		this.log?.(`pad ${n - at} frames to ${sec} s`);
+		await this.wait((n - at) / this.fps);
+		await this.flush();
 	}
 
 	async frame() {
@@ -301,14 +329,10 @@ export class Director {
 			const k = ease.sine((this.f - f0 + 1) / n);
 			this.cursor = { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
 			if (this.f - f0 + 1 >= n) this.cursorTween = null;
-		} else if (this.orbit) {
-			// figure-eight through the spot (x: one period, y: two), eased so it leaves and returns smoothly
-			const { at, f0, n, R, flip } = this.orbit;
-			const u = ease.sine((this.f - f0 + 1) / n);
-			this.cursor = {
-				x: at.x + flip * R * Math.sin(2 * Math.PI * u),
-				y: at.y + 0.55 * R * Math.sin(4 * Math.PI * u),
-			};
+		} else if (this.lean) {
+			const { at, f0, n, A, dir } = this.lean;
+			const b = A * Math.sin((Math.PI * (this.f - f0 + 1)) / (n + 1)) ** 2;
+			this.cursor = { x: at.x + dir.x * b, y: at.y + dir.y * b };
 		}
 		const ptr = `${this.cursor.x.toFixed(2)},${this.cursor.y.toFixed(2)}`;
 		if (ptr !== this.lastPtr || camMoved) {
@@ -330,6 +354,12 @@ export class Director {
 				}),
 			this.cursor,
 		);
+		const prev = this.trace.at(-1);
+		if (prev && !this.lean) {
+			const v = { x: this.cursor.x - prev[0], y: this.cursor.y - prev[1] };
+			if (Math.hypot(v.x, v.y) > 0.3) this.lastV = v;
+		}
+		this.trace.push([+this.cursor.x.toFixed(2), +this.cursor.y.toFixed(2)]);
 		const buf = await this.page.screenshot({ type: "jpeg", quality: 92, clip: this.clip });
 		if (!this.ff.stdin.write(buf)) await new Promise((r) => this.ff.stdin.once("drain", r));
 		this.timings.push(Date.now() - a);
@@ -337,6 +367,8 @@ export class Director {
 	}
 
 	async finish() {
+		await this.flush();
+		writeFileSync(this.out.replace(/\.mp4$/, ".cursor.json"), JSON.stringify(this.trace));
 		this.ff.stdin.end();
 		await this.done;
 		const ms = this.timings.reduce((s, x) => s + x, 0);

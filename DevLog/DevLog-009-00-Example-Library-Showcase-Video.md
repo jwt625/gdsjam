@@ -259,6 +259,30 @@ rombouts2024 25.5, murakowski2024 27.0, doerr2015 28.0.
     full-grid hold 1.5 s, zoom in onto the live hero cell 5 s, cut to the start. No frozen run of 3+ frames in the
     whole video; segment boundaries smooth; the loop cut changes 10 grey levels (allowed). Removed v4, hero v0.3,
     scratch backups, unpacked frames; dev server stopped.
+- 2026-12-19: owner on v5: "why is v5 mouse vibrating/shaking so much? i did not mean literally shaking ... Fix it and
+  replace v5". Cause: the figure-eight idle motion squeezed into short waits (a full loop in 4-10 frames). Learning:
+  "never pause" means the cursor keeps travelling purposefully, not that it wiggles in place. Fix in `director.mjs`:
+  - idle frames are owed instead of rendered (`wait`); the next `glide` takes them over (it starts right after the last
+    action and ends where it was going to end), so the cursor drifts on to its next target while the camera flies;
+  - anything else (click, key, camera move, end of clip) first renders the owed frames: idles of 8 frames or more get
+    one slow settle along the last motion direction and back (sin^2, at most 6 px), shorter ones rest; no oscillation;
+  - holds before a click are folded into the glide; `camTo` is async (renders owed frames first; call sites await it);
+    input events wait 250 ms of wall time so DOM reads after them see the settled view;
+  - camera pans with no cursor move now carry a glide onto the new target (hero ring 4 pan, tile second-target pan);
+  - every capture writes `<clip>.cursor.json` (drawn cursor per frame) for motion checks.
+  Pilot (doerr2011b tile): no back-and-forth over 2 px within 4 frames except the turn at each click; no stop over
+  8 frames. Hero pilot: all clicks flew, 884 frames, interactions unchanged.
+  - Full batch then showed 48-frame stops (75 in the hero) during camera pans: a pan keeps its target at screen centre,
+    so the glide from centre to centre did not move. `panSweep` (common.mjs): the cursor sweeps toward where the next
+    target is in the current view (at most 180 px) and comes back to centre as the camera brings it there. Re-captured
+    the hero (v0.5) and the 7 tiles that pan.
+  - Final clips (cursor traces): longest stop 9 frames (0.3 s source, 0.2 s at 1.5x) in 3 tiles, 4 frames or less
+    elsewhere; no oscillation; 1-6 single turns per clip (at clicks and pan sweeps). v5 replaced in place:
+    51.17 s, 1535 frames, BT.709 tagged, 81.3 MB. Removed hero v0.4, cursor traces, unpacked frames; dev server
+    stopped. The owner's `gdsjam_examples_grid_v5_soundtrack.mp4` (12:32) predates this and was left untouched.
+  - Learning: this took about 40 min because the cursor is part of the captured page (it also drives hover), so any
+    cursor change means re-capturing every clip; pilot on one tile and the hero with a numeric cursor check before the
+    full batch, which this round did.
 
 ## Handoff
 
