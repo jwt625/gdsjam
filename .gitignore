@@ -38,3 +38,6 @@ src-tauri/gen
 
 # DevLog-008 raw benchmark/test logs and download cache (reviewed summaries live in DevLog/benchmarks)
 artifacts/devlog-008/
+
+# DevLog-009 showcase video frames, clips and logs
+artifacts/showcase-video/
