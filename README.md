@@ -73,6 +73,7 @@ Layouts are fetched on demand from the [jwt625/gdsii](https://huggingface.co/dat
 | photonics/reconstructions | 4 x 4 silicon programmable circuit with InGaAsP membrane phase shifters (Akazawa et al., arXiv:2609.24611 (2026)) | `akazawa2026-ingaasp-si-mesh` | 0.22 MB | yes |
 | photonics/reconstructions | Barium titanate field-programmable photonic gate array, 58 unit cells (Catala-Lahoz et al., Nature Photonics (2026)) | `catalalahoz2026-bto-fppga` | 0.75 MB | yes |
 | photonics/reconstructions | 8 x 8 broadband silicon switch-and-select optical switch (Chen and Chen, Optics Express 20(17), 18977 (2012)) | `chen2012a-si-8x8-switch` | 0.85 MB | yes |
+| photonics/reconstructions | InGaAsP/InP 4 x 4 dilated Benes hybrid MZI-SOA switch (Ding et al., IEEE J. Sel. Topics Quantum Electron. 24(1), 3600108 (2018)) | `ding2017-inp-4x4-mzi-soa-switch` | 0.66 MB | yes |
 | photonics/reconstructions | Silicon seven-core fiber, two-wavelength, polarization-diversity receiver (Doerr and Taunay, IEEE Photonics Technology Letters 23(9), 597 (2011)) | `doerr2011b-si-mcf-diversity-rx` | 0.48 MB | yes |
 | photonics/reconstructions | Silicon dual-polarization DQPSK receiver (Doerr, Frontiers in Physics 3:37 (2015); chip: Doerr and Chen, ECOC 2010) | `doerr2015-si-dqpsk-rx` | 0.16 MB | yes |
 | photonics/reconstructions | Monolithic InP microwave photonic filter (Fandino et al., Nature Photonics (2016)) | `fandino2016-inp-mwp-filter` | 0.94 MB | yes |
@@ -89,6 +90,7 @@ Layouts are fetched on demand from the [jwt625/gdsii](https://huggingface.co/dat
 | photonics/reconstructions | DWDM transmitter with 32 microdisk modulators, Kerr comb-driven (Rizzo et al., Nature Photonics 17, 781-790 (2023)) | `rizzo2023-kerr-dwdm-tx` | 2.59 MB | yes |
 | photonics/reconstructions | O-band InP 4 x 4 SOA broadcast-and-select switch (Rombouts et al., J. Lightwave Technol. 43(7), 3141 (2025)) | `rombouts2024-inp-bs-switch` | 0.55 MB | yes |
 | photonics/reconstructions | O-band InP 8 x 8 SOA broadcast-and-select switch (Rombouts et al., J. Lightwave Technol. 43(22), 10079 (2025)) | `rombouts2025-inp-8x8-bs-switch` | 2.28 MB | yes |
+| photonics/reconstructions | InP 4 x 4 crosspoint switch matrix of third-order ring resonators (Stabile et al., IEEE Photonics Technology Letters 28(24), 2874 (2016)) | `stabile2016-inp-4x4-ring-switch` | 0.46 MB | yes |
 | digital/tinytapeout | FPGA on Chip (TinyTapeout 02) | `tt02-fpga` | 0.7 MB (gz) | |
 | digital/tinytapeout | RISC-V SERV Core (TinyTapeout 02) | `tt02-riscv` | 0.55 MB (gz) | |
 | digital/tinytapeout | Digital Clock (TinyTapeout 02) | `tt02-clock` | 0.3 MB (gz) | |
