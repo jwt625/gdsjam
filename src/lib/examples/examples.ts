@@ -158,6 +158,26 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "ding2017-inp-4x4-mzi-soa-switch",
+		name: "InGaAsP/InP 4 x 4 dilated Benes hybrid MZI-SOA switch (reconstruction)",
+		description: "InP 4 x 4 dilated Benes switch: 16 MZIs, 32 SOAs, folded shuffle, one-edge ports",
+		category: "photonics",
+		source: "other",
+		attribution: "Reconstructed from Ding et al., IEEE JSTQE 2018, Fig. 3 (figure (C) IEEE)",
+		details:
+			'Hierarchical gdsfactory reconstruction from the die photograph (Fig. 3(b)), the layout drawing (Fig. 3(a)) and the design values stated in M. Ding, A. Wonfor, Q. Cheng, R. V. Penty, I. H. White, "Hybrid MZI-SOA InGaAs/InP Photonic Integrated Switches", IEEE Journal of Selected Topics in Quantum Electronics 24(1), 3600108 (2018), doi:10.1109/JSTQE.2017.2759278 (source figure (C) 2017 IEEE); made in an open-access generic InGaAsP/InP foundry (EU FP7 PARADIGM multi-project wafer). MZI: Mach-Zehnder interferometer; SOA: semiconductor optical amplifier; MMI: multimode interference coupler; QCSE: quantum-confined Stark effect. Drawn: four 2 x 2 dilated blocks of four MZI switches each (16 MZIs: 2 x 2 MMI couplers, QCSE phase modulators on both arms) with an SOA on each MZI output (32 SOAs, with strong-to-weak transitions to the deep-etched guides); 64 round pads, one at each end of each arm electrode (terminations omitted, as stated), with their leads; 32 L-shaped SOA pads; the in-block crossings and the folded shuffle network with its eight crossings; every path from the west facet back to the west facet; 263 cells, 446 components, 480 connections. Stated: 4 x 6 mm sector, folded so that the 4 inputs and 4 outputs share one edge; modulators 1000 um long, or 900 um where needed to fit; SOAs 230 um after each MZI and 250 um at the shuffle. Measured on the photograph: pads, leads, L pads, SOA transitions, lanes, crossings, shuffle routes and corner radii. Scale: no scale bar; 3.448 um/px (3.44-3.49) from the 6 mm arrow over the die outline; the stated 1000 and 900 um modulator lengths agree; the printed panel reads squeezed vertically and is stretched to the stated 4 mm, so the vertical scale is right to about +-4 percent. Estimated: arm pitch, electrode and lead widths, and 4 of the 16 shuffle positions, hidden under an annotation line or merged with a neighboring guide. Assumed (not stated): guide width (2 um), MMI size, crossing shape, SOA contact strips, pad-opening insets and contact windows, facet stubs. Not drawn: two illegible die marks (listed in the layout-vs-schematic manifest) and the common substrate contact, which is neither stated nor seen',
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=ding2017-inp-4x4-mzi-soa-switch",
+		license: "derived reconstruction, educational use; source figure (C) 2017 IEEE",
+		url: `${EXAMPLES_BASE_URL}/ding2017-inp-4x4-mzi-soa-switch_layout_20261218.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/ding2017-inp-4x4-mzi-soa-switch_layout_20261218.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/ding2017-inp-4x4-mzi-soa-switch_layout_20261218.lyp`,
+		fileSizeMB: 0.66,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/ding2017-inp-4x4-mzi-soa-switch.png`,
+	},
+
+	{
 		id: "doerr2011b-si-mcf-diversity-rx",
 		name: "Silicon seven-core fiber, two-wavelength, polarization-diversity receiver (reconstruction)",
 		description:
@@ -505,6 +525,27 @@ export const EXAMPLES: Example[] = [
 		isCompressed: false,
 		folder: "photonics/reconstructions",
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/rombouts2025-inp-8x8-bs-switch.png`,
+	},
+
+	{
+		id: "stabile2016-inp-4x4-ring-switch",
+		name: "InP 4 x 4 crosspoint switch matrix of third-order ring resonators (reconstruction)",
+		description: "InP 4 x 4 crosspoint switch: 16 elements of three racetrack rings, 8 SOAs",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Stabile et al., IEEE Photon. Technol. Lett. 2016, Fig. 2 (figure (C) IEEE)",
+		details:
+			'Hierarchical gdsfactory reconstruction from the mask drawing (Fig. 2(a)), the element drawings (Fig. 1) and the design values stated in R. Stabile, P. DasMahapatra, K. A. Williams, "4 x 4 InP Switch Matrix With Electro-Optically Actuated Higher Order Micro-Ring Resonators", IEEE Photonics Technology Letters 28(24), 2874-2877 (2016), doi:10.1109/LPT.2016.2625746 (source figures (C) 2016 IEEE); made on a SMART Photonics multi-project wafer in the generic InP active-passive platform. SOA: semiconductor optical amplifier. Drawn: 16 switch elements on a 4 x 4 crosspoint grid, each three coupled racetrack rings (1305 um around, 450 um directional couplers, 20 um deep-etched whispering-gallery bends) with three electro-optic electrodes, 48 electrodes in all; 8 SOAs, one after each input and before each output; 16 PIN photodiodes (4 on monitor taps of the outputs, 4 at the through ports, 8 on the calibration circuits); the four calibration circuits of one racetrack ring each, read from enlarged crops; 72 pads with their tracks, the fan tracks fitted to the drawn ones; every lane connected from the input SOA through the elements to the output SOA; 162 cells, 345 components, 320 connections. Stated: 850 um column and 250 um row pitch, 4 x 4.6 mm generic cell, 450 um couplers of 2 um guides with 1.1 and 1.56 um gaps, 20 um bends, 500 um SOAs. Scale: no scale bar; 8.695 um/px (8.68-8.71) from the stated element pitches; the 4.6 mm cell width agrees; the photograph (Fig. 2(b)) is a consistency check only. Measured on the drawings: tapers, S-bends and bend walls of the rings, deep-etch windows, electrode extents, element, pad, SOA and photodiode positions, track width and routes. Estimated: the five electrode lanes beside column 4. Assumed (not stated): crossing arm length, tap gaps, SOA active width, photodiode bodies and contacts, pad openings, guide width outside the couplers (2 um). Not drawn: the facets of the eight ports, whose plan view is not resolved (guides drawn to the cell edge), and the cell label text, both listed in the layout-vs-schematic manifest',
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=stabile2016-inp-4x4-ring-switch",
+		license: "derived reconstruction, educational use; source figures (C) 2016 IEEE",
+		url: `${EXAMPLES_BASE_URL}/stabile2016-inp-4x4-ring-switch_layout_20261218.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/stabile2016-inp-4x4-ring-switch_layout_20261218.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/stabile2016-inp-4x4-ring-switch_layout_20261218.lyp`,
+		fileSizeMB: 0.46,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/stabile2016-inp-4x4-ring-switch.png`,
 	},
 
 	// ============================================

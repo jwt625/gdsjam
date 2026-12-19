@@ -157,6 +157,56 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 			},
 		],
 	},
+	"ding2017-inp-4x4-mzi-soa-switch": {
+		rubric: 1,
+		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
+		date: "2026-12-18",
+		overall: 3.9,
+		items: [
+			{
+				key: "scale",
+				label: "Scale",
+				score: 4,
+				note: "6 mm die arrow: 3.448 um/px (3.44-3.49); modulator lengths a check; 4 mm arrow sets stretch, +-4 %",
+			},
+			{
+				key: "placement",
+				label: "Placement",
+				score: 3,
+				note: "Pads, lanes, L pads within 1-2 px; leads 10 px off, fixed; 4 shuffle guides hidden or merged, estimated",
+			},
+			{
+				key: "geometry",
+				label: "Device geometry",
+				score: 3,
+				note: "Modulator and SOA lengths stated; pads, gold feet, corners measured; MMI, guide width, crossing assumed",
+			},
+			{
+				key: "optical",
+				label: "Optical connectivity",
+				score: 5,
+				note: "All 8 input guides reach all 8 outputs as in the paper; 8 shuffle crossings; checks clean; none withheld",
+			},
+			{
+				key: "electrical",
+				label: "Electrical",
+				score: 4,
+				note: "All 64 pads, 64 leads, 32 electrodes and 32 SOA gold pads drawn; SOA contact strip widths assumed",
+			},
+			{
+				key: "completeness",
+				label: "Completeness",
+				score: 5,
+				note: "444 of 446 netlist components drawn (99.6 %); the two left out are illegible die marks",
+			},
+			{
+				key: "review",
+				label: "Review",
+				score: 3,
+				note: "Three audits, no high finding; last medium (leads) fixed, checked on an overlay; not reviewed by owner",
+			},
+		],
+	},
 	"doerr2011b-si-mcf-diversity-rx": {
 		rubric: 1,
 		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
@@ -561,7 +611,7 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 		rubric: 1,
 		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
 		date: "2026-12-18",
-		overall: 3.9,
+		overall: 3.7,
 		items: [
 			{
 				key: "scale",
@@ -572,8 +622,8 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 			{
 				key: "placement",
 				label: "Placement",
-				score: 4,
-				note: "Cell lattice fitted on 255 cells, rms 0.8 px; a 2.8 px column drift found and fixed; covered cells on it",
+				score: 3,
+				note: "Lattice fit on 255 cells, rms 0.8 px; column drift fixed; 16 strip ends under a label estimated",
 			},
 			{
 				key: "geometry",
@@ -954,6 +1004,56 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 				label: "Review",
 				score: 3,
 				note: "Three audits; three wrongly drawn guides found last were fixed and checked; not yet reviewed live",
+			},
+		],
+	},
+	"stabile2016-inp-4x4-ring-switch": {
+		rubric: 1,
+		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
+		date: "2026-12-19",
+		overall: 3.9,
+		items: [
+			{
+				key: "scale",
+				label: "Scale",
+				score: 5,
+				note: "Stated 850 um column and 250 um row pitch agree: 8.695 um/px (8.68-8.71); the 4.6 mm cell frame agrees",
+			},
+			{
+				key: "placement",
+				label: "Placement",
+				score: 3,
+				note: "Lattice and pads within 1-2 px, fans within 5 px; tap and pad offsets fixed; the 5 column 4 lanes estimated",
+			},
+			{
+				key: "geometry",
+				label: "Device geometry",
+				score: 4,
+				note: "Coupler length, gaps, width, 20 um bends, ring and SOA length stated; crossing arm, photodiode assumed",
+			},
+			{
+				key: "optical",
+				label: "Optical connectivity",
+				score: 4,
+				note: "All 4 inputs reach all 4 outputs through 16 elements; taps, calibration rings drawn; port facets withheld",
+			},
+			{
+				key: "electrical",
+				label: "Electrical",
+				score: 4,
+				note: "All 72 pads traced to 48 electrodes, 8 SOAs and 16 photodiodes and drawn; photodiode contacts assumed",
+			},
+			{
+				key: "completeness",
+				label: "Completeness",
+				score: 4,
+				note: "336 of 345 netlist components drawn (97.4 %); 9 withheld: the 8 port facets and the cell label text",
+			},
+			{
+				key: "review",
+				label: "Review",
+				score: 3,
+				note: "Three audits, no high finding; last mediums fixed and checked on an overlay; not reviewed by owner",
 			},
 		],
 	},

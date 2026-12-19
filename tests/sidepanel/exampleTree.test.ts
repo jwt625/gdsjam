@@ -102,6 +102,7 @@ describe("example metadata", () => {
 			"akazawa2026-ingaasp-si-mesh",
 			"catalalahoz2026-bto-fppga",
 			"chen2012a-si-8x8-switch",
+			"ding2017-inp-4x4-mzi-soa-switch",
 			"doerr2011b-si-mcf-diversity-rx",
 			"doerr2015-si-dqpsk-rx",
 			"fandino2016-inp-mwp-filter",
@@ -118,6 +119,7 @@ describe("example metadata", () => {
 			"rizzo2023-kerr-dwdm-tx",
 			"rombouts2024-inp-bs-switch",
 			"rombouts2025-inp-8x8-bs-switch",
+			"stabile2016-inp-4x4-ring-switch",
 		]);
 	});
 
