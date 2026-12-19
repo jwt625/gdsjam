@@ -25,3 +25,40 @@ export function scorecardForManifestUrl(
 	const ex = examples.find((e) => e.lvsUrl && fileName(e.lvsUrl) === name);
 	return (ex && cards[ex.id]) || null;
 }
+
+const ORDINALS = [
+	"first",
+	"second",
+	"third",
+	"fourth",
+	"fifth",
+	"sixth",
+	"seventh",
+	"eighth",
+	"ninth",
+	"tenth",
+];
+
+function ordinal(n: number): string {
+	const word = ORDINALS[n - 1];
+	if (word) return word;
+	const tens = n % 100;
+	const suffix = tens >= 11 && tens <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+	return `${n}${suffix}`;
+}
+
+/** A date with non-breaking hyphens, so a hover tooltip never wraps inside it. */
+function unbroken(date: string): string {
+	return date.replaceAll("-", "\u2011");
+}
+
+/** Hover text of the `v<N>` label, e.g. "Version 3: the third published layout (2026-12-12)". */
+export function versionTitle(version: number, date: string | null = null): string {
+	const base = `Version ${version}: the ${ordinal(version)} published layout`;
+	return date ? `${base} (${unbroken(date)})` : base;
+}
+
+/** Hover text of the `reviewed` tag. */
+export function reviewedTitle(reviewed: string): string {
+	return `Checked by hand by the site author against the source, last on ${unbroken(reviewed)}`;
+}

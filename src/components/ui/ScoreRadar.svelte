@@ -1,9 +1,12 @@
 <script lang="ts">
 /**
  * Reconstruction confidence scorecard as a radar plot: one axis per aspect on a 1-5 scale, overall score and scoring
- * date above, the hovered (or focused) aspect's note below. Data: `ExampleScorecard` (photonics-atlas rubric).
+ * date above (with the layout version and, if the site author checked it by hand, a `reviewed` tag), the hovered (or
+ * focused) aspect's note below. Data: `ExampleScorecard` (photonics-atlas rubric).
  */
+import { versionTitle } from "../../lib/examples/scorecard";
 import type { ExampleScorecard } from "../../lib/examples/types";
+import ReviewedTag from "./ReviewedTag.svelte";
 
 const { card, size = 260 }: { card: ExampleScorecard; size?: number } = $props();
 
@@ -48,7 +51,11 @@ const note = $derived(axes.find((p) => p.key === active));
 
 <div class="radar" style:width="{size}px" data-testid="score-radar">
 	<div class="head">
-		<span>Confidence <b>{card.overall.toFixed(1)}</b> / 5</span>
+		<span class="score">
+			<span>Confidence <b>{card.overall.toFixed(1)}</b> / 5</span>
+			<span class="ver" title={versionTitle(card.version, card.version_date)} data-testid="score-radar-version">v{card.version}</span>
+			{#if card.reviewed}<ReviewedTag date={card.reviewed} />{/if}
+		</span>
 		<span class="muted">{card.date}, <a href={card.rubric_url} target="_blank" rel="noopener noreferrer">rubric</a></span>
 	</div>
 	<svg viewBox="-152 -78 304 158" width={size} height={(size * 158) / 304} aria-label="Confidence scores">
@@ -92,12 +99,25 @@ const note = $derived(axes.find((p) => p.key === active));
 	}
 	.head {
 		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
 		justify-content: space-between;
-		gap: 8px;
+		gap: 0 8px;
 		font-size: 12px;
 	}
 	.head b {
 		color: #fff;
+	}
+	.score {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		white-space: nowrap;
+	}
+	.ver {
+		color: #8a929e;
+		font-size: 10px;
+		cursor: help;
 	}
 	.muted {
 		color: #8a929e;

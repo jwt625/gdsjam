@@ -7,6 +7,7 @@ import {
 } from "../../../lib/examples/openInViewer";
 import { SCORECARDS } from "../../../lib/examples/scorecards";
 import type { Example } from "../../../lib/examples/types";
+import ReviewedTag from "../../ui/ReviewedTag.svelte";
 import ScoreRadar from "../../ui/ScoreRadar.svelte";
 import { ICONS } from "../icons";
 import type { SidePanelTabProps } from "../sidePanelRegistry";
@@ -117,6 +118,7 @@ $effect(() => {
 				</button>
 			{:else}
 				{@const example = row.node.example}
+				{@const reviewed = SCORECARDS[example.id]?.reviewed}
 				<button
 					type="button"
 					class="row example"
@@ -139,6 +141,9 @@ $effect(() => {
 					<span class="name">{example.name}</span>
 					{#if example.isCompressed}
 						<span class="badge" title="Gzip compressed">GZ</span>
+					{/if}
+					{#if reviewed}
+						<ReviewedTag date={reviewed} />
 					{/if}
 					{#if example.lvsUrl}
 						<span class="badge schematic" title="Schematic available">SCH</span>
