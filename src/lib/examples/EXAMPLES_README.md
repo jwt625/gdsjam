@@ -267,9 +267,9 @@ the Free Software Foundation, either version 3 of the License, or
 **Description**: 16 x 16 silicon optical switch in a Benes network of 56 dual-ring-assisted Mach-Zehnder interferometer (MZI) elements in 7 stages, with TiN heaters, PIN diodes, 88 crossed-MMI crossings and power taps with local grating couplers, on 220 nm SOI, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=guo2017a-si-16x16-dr-mzi-switch
 
 #### Files Used:
-- `guo2017a-si-16x16-dr-mzi-switch_layout_20261219.gds` - Reconstructed layout (3.93 MB)
-- `guo2017a-si-16x16-dr-mzi-switch_layout_20261219.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
-- `guo2017a-si-16x16-dr-mzi-switch_layout_20261219.lyp` - KLayout layer properties (`lypUrl`)
+- `guo2017a-si-16x16-dr-mzi-switch_layout_20261220.gds` - Reconstructed layout (3.95 MB)
+- `guo2017a-si-16x16-dr-mzi-switch_layout_20261220.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `guo2017a-si-16x16-dr-mzi-switch_layout_20261220.lyp` - KLayout layer properties (`lypUrl`)
 
 ---
 

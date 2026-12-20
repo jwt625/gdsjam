@@ -534,9 +534,9 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
 		date: "2026-12-19",
 		overall: 3.4,
-		version: 1,
-		version_date: "2026-12-19",
-		reviewed: "2026-12-19",
+		version: 2,
+		version_date: "2026-12-20",
+		reviewed: "2026-12-20",
 		items: [
 			{
 				key: "scale",
