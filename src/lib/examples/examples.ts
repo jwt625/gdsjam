@@ -135,6 +135,28 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "chen2011a-sin-awg-40ch-rx",
+		name: "SiN AWG and Ge photodetector 40-channel receiver on silicon (reconstruction)",
+		description:
+			"Monolithic 40-channel receiver: SiN AWG of 154 arms, germanium waveguide photodetectors on silicon",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Chen et al., IEEE Photon. Technol. Lett. 2011, Fig. 1 (figure (C) IEEE)",
+		details:
+			'Hierarchical gdsfactory reconstruction from the chip photograph (Fig. 1(b)), the layout drawing (Fig. 1(a)) and the design values stated in L. Chen, C. R. Doerr, L. Buhl, Y. Baeyens, R. A. Aroca, "Monolithically Integrated 40-Wavelength Demultiplexer and Photodetector Array on Silicon", IEEE Photonics Technology Letters 23(13), 869-871 (2011), doi:10.1109/LPT.2011.2141128 (source figure (C) 2011 IEEE). AWG: arrayed waveguide grating; SiN: silicon nitride. Stated: 40 channels at 200 GHz spacing (1503.9 to 1564.5 nm), grating order 15, 154 grating arms; SiN guides (index about 2.0) over silicon-on-insulator; SiN multimode output guides transitioned to silicon guides beneath the SiN; germanium-on-silicon waveguide photodetectors sharing a common bias pad and connected ground pads with built-in capacitors; cantilever spot-size converter to a cleaved single-mode fiber; die approximately 5 x 6.5 mm; 200 mm wafer, CMOS-compatible processes. Drawn: spot-size converter and input loop, the two star couplers, all 154 grating arms at a constant length step, the 40 SiN output guides through the bend band to the SiN-to-silicon transitions, the 40 silicon fan guides to the germanium photodetectors, the 41 pad columns with signal pads, leads and the ground comb, the bias pad and the bias field to every photodetector, metal lines and trenches; 299 cells, 412 components, 596 connections. Measured on the photograph: the pad columns (108.6 um pitch) and pad rows, the photodetector dots, the silicon fan arcs (804 um radius), the output band arcs (828 um radius), the transition line, the star slabs, the edges of the grating-arm region, the input guide and loop (198 um radius), the spot-size converter strip and facet pit, metal lines and trenches. Inferred from the layout drawing: the bias field from the bias pad to every photodetector. Scale: no scale bar; 6.70 um/px (6.63-6.76) from the stated die size over the die outline on the photograph; built die 6.57 x 4.96 mm. Assumed (not stated, not resolved): guide widths (SiN 1.0 um, output guides 2.0 um, silicon 0.5 um), arm corners, the turns from the output star into the bend band (radius rising with channel number, as the paper states; 100 to 300 um assumed), transition and photodetector geometry, the bias field layer and its vias; the arm length step follows the measured arm region, the true step is not resolved. Not drawn: the built-in capacitors (stated, not resolved). The paper states 40 channels and the drawing shows 40 pad columns, but the photograph shows 41: the east column is drawn as a 41st detector cell of assumed purpose (a test or reference detector), outside the 40 channels, its guide not drawn. Not excluded: guides under columns 2-41 with the west column unguided',
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=chen2011a-sin-awg-40ch-rx",
+		license: "derived reconstruction, educational use; source figure (C) 2011 IEEE",
+		url: `${EXAMPLES_BASE_URL}/chen2011a-sin-awg-40ch-rx_layout_20261220.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/chen2011a-sin-awg-40ch-rx_layout_20261220.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/chen2011a-sin-awg-40ch-rx_layout_20261220.lyp`,
+		fileSizeMB: 3.5,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/chen2011a-sin-awg-40ch-rx.png`,
+	},
+
+	{
 		id: "chen2012a-si-8x8-switch",
 		name: "8 x 8 broadband silicon switch-and-select optical switch (reconstruction)",
 		description:
@@ -437,6 +459,50 @@ export const EXAMPLES: Example[] = [
 		isCompressed: false,
 		folder: "photonics/reconstructions",
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/murakowski2024-si-awg.png`,
+	},
+
+	{
+		id: "poet-100g-cwdm4-tx",
+		name: "POET 100G CWDM4 transmit optical engine (reconstruction)",
+		description:
+			"Transmit engine on the POET interposer: 4 flip-chip DFB lasers, monitor taps, AWG multiplexer",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from a Super Photonics Xiamen product picture; dimensions partly assumed",
+		details:
+			'Hierarchical gdsfactory reconstruction from one Super Photonics Xiamen (POET and Sanan joint venture) product picture, as reposted in "This week\'s outside five sigma (#32)", outside5sigma.com, 2025-02-02; no source paper. Content (four flip-chipped CWDM DFB lasers, monitor photodiodes, an integrated multiplexer) from Compound Semiconductor 2021, "POET samples 100G and 200G CWDM4 Optical Interposer-based engines"; four monitor photodiodes and taps for power monitoring from Semiconductor Today 2020. CWDM: coarse wavelength-division multiplexing; DFB: distributed-feedback laser; AWG: arrayed waveguide grating. Drawn: four lanes, each a laser die outline with its contact pads and bond wire, a tap, a drop to a flip-chip monitor photodiode and a through branch into a six-guide bundle; the AWG multiplexer (two star couplers and an arm band) to a tilted edge port; a test input, an alignment guide from the left edge to the right edge, two edge devices, drive pads, the common comb and trace, photodiode traces to five bottom pads, bumps, field pads, trenches, dark windows over the star couplers and the CC5 mark; 110 cells, 92 components, 84 connections. Measured on the picture: laser and photodiode die outlines, lane guides, taps, drops, the through-branch bundle, AWG stars and arm band, test input, alignment guide, edge ports, pads, bond wires, traces, bumps and field features. The picture is squeezed vertically (round bumps image about 0.78 as tall as wide), so it is stretched 1.266x vertically before reading. Scale: no scale bar and no stated die size; 11.1 um/px (10.8-11.3) from the four right-edge ports read as a 250 um fiber-array pitch (assumed standard); a 200 um bump grid and 250 um pads agree; built die 9.3 x 3.2 mm. Assumed (not stated, not resolved at about 11 um per pixel): waveguide (0.5 um), tap (drawn as a Y-branch), AWG (24 arms) and edge coupler dimensions. Not drawn: the laser and photodiode active regions under the flip-chip dies; the leads from the comb and drive pads to the lasers and from the photodiodes\' common bumps to the common trace, hidden by the fill or the dies (kept in the layout-vs-schematic manifest as withheld leads); the checkerboard fill and illegible text. Lane wavelength order not resolved',
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=poet-100g-cwdm4-tx",
+		license: "derived reconstruction, educational use",
+		url: `${EXAMPLES_BASE_URL}/poet-100g-cwdm4-tx_layout_20261220.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/poet-100g-cwdm4-tx_layout_20261220.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/poet-100g-cwdm4-tx_layout_20261220.lyp`,
+		fileSizeMB: 0.29,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/poet-100g-cwdm4-tx.png`,
+	},
+
+	{
+		id: "poet-400g-fr4-tx",
+		name: "POET 400G FR4 transmit optical engine (reconstruction)",
+		description:
+			"Transmit engine on the POET interposer: 4 laser sites, 6-input AWG multiplexer, tilted outputs",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from a Super Photonics Xiamen product picture; dimensions partly assumed",
+		details:
+			'Hierarchical gdsfactory reconstruction from one Super Photonics Xiamen (POET and Sanan joint venture) product picture, as reposted in "This week\'s outside five sigma (#32)", outside5sigma.com, 2025-02-02; no source paper. Function (400G FR4 transmitter with driver, monolithically integrated multiplexer) and the 11.5 x 4.5 mm size from the POET Infinity product page (read 2026-12-19). FR4: 400GBASE-FR4, four wavelength lanes; AWG: arrayed waveguide grating; GSG: ground-signal-ground. Laser type: the picture is read as four electro-absorption modulated lasers (EML), while Lightwave 2022 ("POET Technologies chooses Lumentum for high-speed DMLs") reports directly modulated lasers for these engines; the two disagree, and only the die footprints are drawn. Drawn: four laser sites (laser die, monitor photodiode, gold square, wire-bond array, bond pad with wire loops), four GSG high-speed lines at the left edge, lane waveguides into a six-line fan to the AWG input star (four lanes, a loopback and a second additional input), AWG stars and arm band, the loopback around the round field, three output curves, four tilted edge couplers, the gold bus and bias lines with their via staircase, the via column and rail, ten right fan-out traces, pads, bumps and marks; 183 cells, 97 components, 62 connections. Measured on the picture: the laser sites, the high-speed lines, AWG stars and arm band, the lane bundle and six-line fan, loopback ring, output curves, tilted edge couplers, the gold bus and bias lines, the right fan-out traces, pads, bumps and marks. Inferred: the lane waveguides under the gold field and the output starts, drawn where their visible ends fix them. Scale: no scale bar; 13.31 um/px (13.24-13.39) from the stated 11.5 mm length over the die; the stated 4.5 mm height gives 11.12-11.42 um/px, 18 % lower, and the picture is not squeezed (the round field images as a circle within 0.6 %), so one scale cannot fit both stated sides; the stated size may belong to another revision or package, so the scale is unconfirmed (11.12-13.39 um/px); built die 11.5 x 5.3 mm. Assumed (not stated, not resolved at about 13 um per pixel): waveguide (0.5 um), AWG (24 arms) and coupler dimensions; the AWG matches the measured stars and band, not a phase design. Not drawn: the driver (stated, not identified on the picture), the signal paths under the gold squares, the left half of the fan-out step zone and three short joins, two small gold loops of unresolved role, the faint ring below the round field and the fill pattern. Lane wavelength order not resolved',
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=poet-400g-fr4-tx",
+		license: "derived reconstruction, educational use",
+		url: `${EXAMPLES_BASE_URL}/poet-400g-fr4-tx_layout_20261220.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/poet-400g-fr4-tx_layout_20261220.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/poet-400g-fr4-tx_layout_20261220.lyp`,
+		fileSizeMB: 0.26,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/poet-400g-fr4-tx.png`,
 	},
 
 	{

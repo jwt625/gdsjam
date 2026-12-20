@@ -101,6 +101,7 @@ describe("example metadata", () => {
 		expect(EXAMPLES.filter((e) => e.lvsUrl).map((e) => e.id)).toEqual([
 			"akazawa2026-ingaasp-si-mesh",
 			"catalalahoz2026-bto-fppga",
+			"chen2011a-sin-awg-40ch-rx",
 			"chen2012a-si-8x8-switch",
 			"ding2017-inp-4x4-mzi-soa-switch",
 			"doerr2011b-si-mcf-diversity-rx",
@@ -115,6 +116,8 @@ describe("example metadata", () => {
 			"jayatilleka2019-si-16x16-ring-switch",
 			"liu2023-tfln-wdm-tx",
 			"murakowski2024-si-awg",
+			"poet-100g-cwdm4-tx",
+			"poet-400g-fr4-tx",
 			"poet-800g-2xfr4-rx",
 			"rizzo2023-kerr-dwdm-rx",
 			"rizzo2023-kerr-dwdm-tx",
