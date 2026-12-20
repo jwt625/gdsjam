@@ -288,6 +288,27 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "guo2017a-si-16x16-dr-mzi-switch",
+		name: "16 x 16 silicon Benes switch of dual-ring-assisted MZIs (reconstruction)",
+		description: "Silicon 16 x 16 Benes switch: 56 dual-ring-assisted MZIs, 88 crossings, 236 pads",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Guo et al., J. Lightwave Technol. 2018, Fig. 4 (figure (C) IEEE)",
+		details:
+			"Hierarchical gdsfactory reconstruction from the chip micrograph (Fig. 4(a)) and the values stated in Z. Guo, L. Lu, L. Zhou, L. Shen, J. Chen, \"16 x 16 Silicon Optical Switch Based on Dual-Ring-Assisted Mach-Zehnder Interferometers\", Journal of Lightwave Technology 36(2), 225-232 (2018), doi:10.1109/JLT.2017.2751562 (source figure (C) 2017 IEEE), and in Shen et al., Opt. Express 27, 16945 (2019) on the same chip. MZI: Mach-Zehnder interferometer; MMI: multimode interference coupler; PIN: p-i-n diode. Stated: Benes network of 56 dual-ring-assisted MZI elements in 7 stages, 112 MMIs, 112 rings of 10 um radius with 4.2 um coupling length and 0.2 um gap, 112 TiN heaters, 56 PIN diodes, 88 crossed-MMI crossings, 224 power taps, 500 nm guides, 2 um connection guides with linear tapers; 36 grating couplers of 630 nm pitch and 70 nm etch for a 127 um fibre array, two U-shaped alignment loops; 220 nm SOI (IME Singapore, 248 nm DUV). Drawn: one element (two MMIs, two arms, two rings with heaters, a PIN diode on one ring, trenches, four power taps with local grating couplers, five Al leads) placed 56 times on the ring pairs measured on the picture; 971 cells, 2884 components, 2758 connections. Measured on the picture, partly by code (profiles, lattice and edge fits): the 36 coupler sites and the focusing outline of every grating coupler (about 25 um from the guide end to the grating), both reference loops, the guide bands, the element port legs, 236 pad openings, 19 double spiral waveguides with 20 of their 38 ends joined to guides, 117 small test grating couplers and 76 test guides traced with the dummy fill filtered out, an unbalanced MZI test device and 10 splitters, the lead-fan brackets and 249 pad stems and ground straps. Inferred from the stated topology and the visible ends: the 32 coupler guides, the 96 stage-link guides with all 88 crossings, and the fan runs to 168 pads and 84 ground straps in bundle order. Scale: no scale bar; 5.377 um/px (5.359-5.395) from the 127 um fibre-array pitch on the central grating couplers; the photograph covers 10.41 x 4.36 mm of the 12.1 x 4.6 mm die. Assumed: element internals, tap and crossing geometry, corner radii, spiral pitch and turns. Not drawn: the ground returns of 28 diode cathode leads (no terminal seen), 18 spiral ends with no visible guide, the strap ends at the cropped bottom edge, an unidentified dark band along the long test line, the dummy fill, and test leads under the figure's label and the authors' red dashes",
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=guo2017a-si-16x16-dr-mzi-switch",
+		license: "derived reconstruction, educational use; source figure (C) 2017 IEEE",
+		url: `${EXAMPLES_BASE_URL}/guo2017a-si-16x16-dr-mzi-switch_layout_20261219.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/guo2017a-si-16x16-dr-mzi-switch_layout_20261219.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/guo2017a-si-16x16-dr-mzi-switch_layout_20261219.lyp`,
+		fileSizeMB: 3.93,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/guo2017a-si-16x16-dr-mzi-switch.png`,
+	},
+
+	{
 		id: "hu2025a-mems-benes-switch",
 		name: "Silicon photonic MEMS 64 x 64 Benes switch (reconstruction)",
 		description:
