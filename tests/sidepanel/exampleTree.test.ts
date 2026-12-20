@@ -108,6 +108,7 @@ describe("example metadata", () => {
 			"fandino2016-inp-mwp-filter",
 			"gehl2017-si-awg-1ghz",
 			"geravand2025-si-mrm-iq-tx",
+			"guo2017a-si-16x16-dr-mzi-switch",
 			"hu2025a-mems-benes-switch",
 			"ikeda2020-si-wss-16ch",
 			"infinera-pic",
