@@ -200,6 +200,28 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "doerr2009-si-coherent-rx",
+		name: "Silicon polarization- and phase-diversity coherent receiver (reconstruction)",
+		description:
+			"Coherent receiver: two grating couplers, two phase shifters, four couplers, eight germanium photodiodes",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Doerr et al., J. Lightwave Technol. 2010, Fig. 5 (figure (C) IEEE)",
+		details:
+			'Hierarchical gdsfactory reconstruction from the chip photograph (Fig. 5), the layout drawing (Fig. 1), the coupler and photodiode close-ups (Figs. 2 and 3), the waveguide drawing of the operating principle (Fig. 4) and the values stated in Doerr et al. 2010: two two-dimensional grating couplers, eight equal guides with two crossings, two thermo-optic phase shifters, four 2 x 2 multimode couplers, four pairs of germanium photodiodes in series, six bias capacitors and 18 pads. Metal, heaters and guide positions are measured on the photograph, as is the width of the wide guides near the grating couplers; other guide widths, coupler tapers and bend shapes on Fig. 4; grating hole size, vias and the plain crossings are assumed. The contact plan inside the photodiodes is assumed: one p contact per diode is drawn, on its outer side, while the cross-section in Fig. 3(a) has p+ silicon on both sides of the germanium; the second side is hidden under the upper metal. Doped areas of the photodiodes are not drawn. Source: C. R. Doerr, P. J. Winzer, Y.-K. Chen, S. Chandrasekhar, M. S. Rasras, L. Chen, T.-Y. Liow, K.-W. Ang and G.-Q. Lo, "Monolithic Polarization and Phase Diversity Coherent Receiver in Silicon", J. Lightwave Technol. 28(4), 520-525 (2010), doi:10.1109/JLT.2009.2028656. Layout: 37 cells, 84 components, 100 connections. Platform: Silicon-on-insulator, 220 nm silicon strips between about 2 um upper and 2.0 um lower oxide, 500 nm germanium photodiodes grown on the silicon, two aluminum levels, thin-metal heaters. Scale: 3.625 um/px. No scale bar. From the 127 um pitch of the two grating couplers (3.632 um/px) and the 3.6 mm chip width (3.618 um/px); range 3.60-3.65. The 100 um photodiode length gives 3.65. The stated 1.6 mm height gives 3.76 on the chip face and is not used. Die: As drawn: the chip face inside the dark border of the photograph (995.1 x 425.6 px) at 3.625 um/px. Stated as 3.6 mm x 1.6 mm; the outer edge of the dark border measures 3.66 x 1.59 mm',
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=doerr2009-si-coherent-rx",
+		license: "derived reconstruction, educational use; source figure (C) 2010 IEEE",
+		url: `${EXAMPLES_BASE_URL}/doerr2009-si-coherent-rx_layout_20261220.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/doerr2009-si-coherent-rx_layout_20261220.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/doerr2009-si-coherent-rx_layout_20261220.lyp`,
+		fileSizeMB: 0.08,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/doerr2009-si-coherent-rx.png`,
+	},
+
+	{
 		id: "doerr2011b-si-mcf-diversity-rx",
 		name: "Silicon seven-core fiber, two-wavelength, polarization-diversity receiver (reconstruction)",
 		description:
@@ -441,6 +463,27 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "ma2015-si-pi-wdm-rx",
+		name: "Polarization-insensitive 4-channel WDM receiver on silicon (reconstruction)",
+		description:
+			"WDM receiver: polarization splitter-rotator, two mirrored interferometer demultiplexers, four two-sided germanium photodetectors",
+		category: "photonics",
+		source: "other",
+		attribution: "Reconstructed from Ma et al., Opt. Express 2015, Fig. 3(b) (figure (C) OSA)",
+		details:
+			"Hierarchical gdsfactory reconstruction from the die micrograph (Fig. 3(b)), the block diagram (Fig. 3(a)), the splitter-rotator layout plot (Fig. 2(a)) and the design values stated in Ma et al. 2015: edge coupler, 45 degree polarization splitter-rotator, two mirrored demultiplexers of three unbalanced interferometers each with 24 thermal tuners, eight channel guides to four two-sided germanium photodetectors, 36 probe pads and 12 high-frequency pads with their leads, ground planes and peaking inductors. Photodetector and inductor dimensions follow the group's paper on that cell (Novack et al. 2013), the tuner cross-section the one the paper calls similar (Harris et al. 2014). Inferred from the micrograph: the shape of the arm delays (only the fill-free zones around them are visible; length difference from the channel spacing), the guides where metal covers them, and the six monitor photodetectors on tap couplers, which show contacts, leads and pads on the micrograph but are not mentioned in the paper. Assumed: gap and length of the couplers and taps. Metal fill tiles are not drawn (not resolved). Source: Y. Ma, Y. Liu, H. Guan, A. Gazman, Q. Li, R. Ding, Y. Li, K. Bergman, T. Baehr-Jones and M. Hochberg, \"Symmetrical polarization splitter/rotator design and application in a polarization insensitive WDM receiver\", Opt. Express 23(12), 16052-16062 (2015), doi:10.1364/OE.23.016052. Layout: 130 cells, 217 components, 254 connections. Platform: Silicon-on-insulator, 220 nm silicon, 500 nm wide channel waveguides, 248 nm lithography CMOS-compatible process on 8-inch wafers (OpSIS-IME multi-project wafer run), germanium photodetectors, two metal layers. Scale: 4.05 um/px. From the 100 um pad pitch of the photodetector cell, which is the cell of the group's earlier paper (Novack et al., Opt. Express 21(23), 28387 (2013), p.3): 24.66 px. The distance from photodetector to pads in the same cell (203 um over 50.1 px), the stated 2.4 mm footprint (590 px, 4.07 um/px) and the tuner pad pitch (24.70 px, if also 100 um) agree; range 4.03-4.08. The 300 um bar printed on the figure is 71 px long (4.23 um/px), 4 percent off, and is not used. Die: Stated receiver footprint 2.4 x 2.4 mm2 (p.6); the frame of the micrograph is drawn at 2390 x 2390 um",
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=ma2015-si-pi-wdm-rx",
+		license: "derived reconstruction, educational use; source figure (C) 2015 OSA",
+		url: `${EXAMPLES_BASE_URL}/ma2015-si-pi-wdm-rx_layout_20261220.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/ma2015-si-pi-wdm-rx_layout_20261220.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/ma2015-si-pi-wdm-rx_layout_20261220.lyp`,
+		fileSizeMB: 0.6,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/ma2015-si-pi-wdm-rx.png`,
+	},
+
+	{
 		id: "murakowski2024-si-awg",
 		name: "Silicon 127-arm AWG, 1 GHz class (reconstruction)",
 		description: "Silicon AWG spectrometer die: 127 spiral delay arms, 2 star couplers, 51 outputs",
@@ -633,6 +676,28 @@ export const EXAMPLES: Example[] = [
 		isCompressed: false,
 		folder: "photonics/reconstructions",
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/stabile2016-inp-4x4-ring-switch.png`,
+	},
+
+	{
+		id: "yu2013-si-awgr-8x8-switch",
+		name: "Silicon 8 x 8 AWG router and ring-resonator optical switch (reconstruction)",
+		description:
+			"8 x 8 switch: arrayed waveguide grating router, 64 rings, 32 photodetectors, 138 pads",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from the printed mask layout, Yu et al., Opt. Express 2013, Fig. 5(a)",
+		details:
+			"Hierarchical gdsfactory reconstruction from the printed mask layout (Fig. 5(a), waveguide and metal layers), its close-ups (Fig. 5(b)-(c)), the ring and photodetector library cells (Fig. 7) and the values stated in Yu et al. 2013: 8 inputs with four all-pass rings each, two star couplers and 56 grating arms at a constant length step, 8 outputs with four add-drop rings each, 32 drop guides to 32 photodetectors, all contact leads, straps and 138 pads, every guide and lead traced end to end. Outputs are numbered as in the paper, from the left along the bottom facet; output 1 is the bottom ring row. Guide width, ring gaps, taper tips and the star-coupler port tapers assumed; the germanium boxes follow an outline of Fig. 5(c) that the paper does not name. The last vertical of the guide of output 8 and the right part of the right pad column lie beyond the cut-off edge of the figure and are extrapolated from their neighbours; the first gap between the output rings and the last vertical of the guide of input 8, displaced by lost pixel columns in the figure, are drawn on the regular pitch. Not drawn, not on the printed layers: ring junction doping, contact cuts, implants, the second metal level and the deep trench. Also not drawn, because they appear only on the photograph (Fig. 5(d)) and the paper states neither their layer nor their function: two pads and a bright bar between the two ring arrays at its top edge with their thin leads, the outline around the grating, and lines along the top, right and bottom edges. Source: R. Yu, S. Cheung, Y. Li, K. Okamoto, R. Proietti, Y. Yin and S. J. B. Yoo, \"A scalable silicon photonic chip-scale optical switch for high performance computing systems\", Opt. Express 21(26), 32655-32667 (2013), doi:10.1364/OE.21.032655. Layout: 243 cells, 582 components, 690 connections. Platform: 220 nm silicon-on-insulator with 2 um buried oxide, germanium photodetectors, two metal levels; silicon ring modulators, 200 GHz arrayed waveguide grating router, nanotaper edge couplers. Scale: 0.949 um/px. From the stated 30 um ring radius over the 64 rings (0.948 um/px); the ring pitch and the photodetector pad pitch read on the grids of the paper's close-ups, whose spacing follows from the same radius, agree (0.950 and 0.949 um/px); range 0.945-0.954. The drawn grating then has 199 GHz channel spacing (with a slab index of 2.83, typical for this silicon, assumed) against the stated 200 GHz. The 0.5 mm bar printed on the figure would give 0.764 um/px and contradicts the ring radius, both grids, the stated chip size and the grating's free spectral range, so it is not used. Die: Extent of the printed mask layout, not a die outline (none is printed). The paper states a total device area of approximately 1.2 mm by 2.4 mm (p.7); as drawn the ring, grating and coupler part is 2.35 mm by 1.18 mm and the photodetector column reaches 0.5 mm above it",
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=yu2013-si-awgr-8x8-switch",
+		license: "derived reconstruction, educational use; source figure (C) 2013 OSA",
+		url: `${EXAMPLES_BASE_URL}/yu2013-si-awgr-8x8-switch_layout_20261220.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/yu2013-si-awgr-8x8-switch_layout_20261220.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/yu2013-si-awgr-8x8-switch_layout_20261220.lyp`,
+		fileSizeMB: 1.34,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/yu2013-si-awgr-8x8-switch.png`,
 	},
 
 	// ============================================
