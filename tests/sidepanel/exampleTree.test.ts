@@ -104,6 +104,7 @@ describe("example metadata", () => {
 			"chen2011a-sin-awg-40ch-rx",
 			"chen2012a-si-8x8-switch",
 			"ding2017-inp-4x4-mzi-soa-switch",
+			"doerr2009-si-coherent-rx",
 			"doerr2011b-si-mcf-diversity-rx",
 			"doerr2015-si-dqpsk-rx",
 			"fandino2016-inp-mwp-filter",
@@ -115,6 +116,7 @@ describe("example metadata", () => {
 			"infinera-pic",
 			"jayatilleka2019-si-16x16-ring-switch",
 			"liu2023-tfln-wdm-tx",
+			"ma2015-si-pi-wdm-rx",
 			"murakowski2024-si-awg",
 			"poet-100g-cwdm4-tx",
 			"poet-400g-fr4-tx",
@@ -124,6 +126,7 @@ describe("example metadata", () => {
 			"rombouts2024-inp-bs-switch",
 			"rombouts2025-inp-8x8-bs-switch",
 			"stabile2016-inp-4x4-ring-switch",
+			"yu2013-si-awgr-8x8-switch",
 		]);
 	});
 
