@@ -124,6 +124,21 @@ the Free Software Foundation, either version 3 of the License, or
 
 ---
 
+### Silicon photonic deep neural network (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figures CC BY 4.0
+**Source license as printed**: CC BY 4.0
+**Attribution**: Hierarchical gdsfactory reconstruction from the die picture, its close-ups (Fig. 3) and the device figures (Fig. 2) of Ashtiani et al. 2022: 5 x 6 grating-coupler image array, 48 guides balanced with 2 junctions and 5 crossings each, nine neurons with 66 attenuators and 66 germanium photodetectors, seven ring modulators, the calibration array with 30 photodetectors, the supply coupler with its tree of seven Y-junctions (one of the eight ends open, as in Fig. 3(a)), 132 pads with their leads and ground frames, dummy metal tiles and the lettering. Ring names R1 to R7 as in Fig. 3(a). Inferred where metal covers the guides: the course of the supply tree, parts of the guides between the rings and the hidden and output layers, and which of rings R1 to R4 joins which of the four guides seen beside the hidden neurons; also the tap and detector of the supply monitor, visible but not mentioned in the paper. The ring contacts are shorter than in the close-up because the heater leads seen on the die cross them. Assumed: ring gap, grating period, junction and crossing details, the centre contact of the detectors as cathode, doping sides, contact cuts and vias. In the upper left part of the picture metal edges are blurred and leads may be off by 5 um. Not drawn: marks under pads and leads and single small dummy tiles, not resolved on the picture; the ground metal in the upper left corner is partly hidden by glare. Source: F. Ashtiani, A. J. Geers and F. Aflatouni, "An on-chip photonic deep neural network for image classification", Nature (2022), doi:10.1038/s41586-022-04714-0. Layout: 844 cells, 1385 components, 1591 connections. Platform: Advanced Micro Foundry 180 nm silicon-on-insulator process, 220 nm silicon with 90 nm slab, 500 nm wide guides, 2 um buried oxide, germanium photodetectors, two metal layers. Scale: 2.5 um/px. The die picture was taken at a slight angle; it is mapped to chip um first, at 2.5 um per px. The map is fitted to the pad rows, the attenuator ends and the die edges; a row distance not used in the fit gives 2.494. Range 2.475-2.525. The close-ups have their own scale: 1.004 um per px (image array) and 0.637 um per px (calibration array). Die: Stated 3 x 3.1 mm (Fig. 3(h)); the cut edges of the picture are drawn at that size.
+**Description**: 5 x 6 pixel image classifier: nine neurons, 66 attenuators, 66 photodetectors, seven ring modulators, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=ashtiani2022-si-photonic-dnn
+
+#### Files Used:
+- `ashtiani2022-si-photonic-dnn_layout_20261221.gds` - Reconstructed layout (1.48 MB)
+- `ashtiani2022-si-photonic-dnn_layout_20261221.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `ashtiani2022-si-photonic-dnn_layout_20261221.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
 ### Barium titanate field-programmable photonic gate array (reconstruction)
 
 **Hosting**: https://huggingface.co/datasets/jwt625/gdsii
@@ -166,6 +181,21 @@ the Free Software Foundation, either version 3 of the License, or
 - `chen2012a-si-8x8-switch_layout_20261213.gds` - Reconstructed layout (0.85 MB)
 - `chen2012a-si-8x8-switch_layout_20261213.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
 - `chen2012a-si-8x8-switch_layout_20261213.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
+### Silicon bidirectional AWG with polarization diversity circuit (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figure (C) 2015 OSA
+**Source license as printed**: (C) 2015 Optical Society of America
+**Attribution**: Hierarchical gdsfactory reconstruction from the micrograph (Fig. 8, overview and close-up of the polarization circuit) and the dimensions stated in Chen et al. 2015: TE and TM grating couplers, polarization combiner and splitter (bent directional couplers), cut-corner polarization rotator, two free-propagation regions, 40 arrayed waveguides with a constant length step, and nine output guides with grating couplers on each side; every guide traced end to end. The paper does not state the number of arms; 40 were counted on the micrograph (its schematic drawing shows 39). Outputs are numbered by channel, 1 (shortest wavelength) next to the grating. Estimated: the period of the TE gratings and the port tapers of the free-propagation regions. Assumed: the grating duty cycles, which long edge of the rotator is cut, and the 530 to 500 nm tapers of the splitter. The two free-propagation regions touch at the symmetry axis, as pictured. Every feature of the chip on the micrograph is drawn; dust and the lettering of the figure are not. Source: S. Chen, Y. Shi, S. He and D. Dai, "Compact monolithically-integrated hybrid (de)multiplexer based on silicon-on-insulator nanowires for PDM-WDM systems", Opt. Express 23(10), 12840-12849 (2015), doi:10.1364/OE.23.012840. Layout: 81 cells, 95 components, 130 connections. Platform: 220 nm silicon-on-insulator, 500 nm wide guides, one full etch and one 70 nm shallow etch (grating couplers, cut corner of the polarization rotator); passive, no metal. Scale: 1.07 um/px. From the stated 19.64 um length step of the arrayed waveguides over the step fitted on the 40 pictured arms (1.071 um/px); the stated 190 um width of the grating (1.07-1.09) and the pitches of arms, output couplers, output guides and alignment marks, read as round numbers, agree; range 1.055-1.075. The micrograph is squeezed across by 2.3 percent, which is undone first. The hand-drawn 100 um bars of the figure do not agree with each other and are not used. Die: Extent of the micrograph, not a die outline (none is visible).
+**Description**: 18-channel polarization and wavelength demultiplexer: 40-arm bidirectional AWG, polarization splitter, rotator, 20 grating couplers, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=chen2015a-si-bidir-awg-pdm-demux
+
+#### Files Used:
+- `chen2015a-si-bidir-awg-pdm-demux_layout_20261221.gds` - Reconstructed layout (0.52 MB)
+- `chen2015a-si-bidir-awg-pdm-demux_layout_20261221.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `chen2015a-si-bidir-awg-pdm-demux_layout_20261221.lyp` - KLayout layer properties (`lypUrl`)
 
 ---
 
@@ -285,6 +315,21 @@ the Free Software Foundation, either version 3 of the License, or
 - `guo2017a-si-16x16-dr-mzi-switch_layout_20261220.gds` - Reconstructed layout (3.95 MB)
 - `guo2017a-si-16x16-dr-mzi-switch_layout_20261220.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
 - `guo2017a-si-16x16-dr-mzi-switch_layout_20261220.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
+### 26-mode programmable nanophotonic processor (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figure (c) 2018 Optical Society of America
+**Source license as printed**: (c) 2018 Optical Society of America under the terms of the OSA Open Access Publishing Agreement
+**Attribution**: Hierarchical gdsfactory reconstruction from the die picture (Fig. 2(a), read on the larger copy in Harris et al., Optica 5(12), 1623 (2018), with the metal also read on the sharper color copy of the paper), the close-up of one interferometer (Fig. 2(b)), the mesh (Fig. 1(a)) and the Methods: 88 interferometers in 11 columns of 3 to 13, 176 driven phase shifters, 26 guides from facet to facet with inverse tapers, 194 bond pads, 17 ground buses and the lead runs that can be followed. Inferred: guides where metal covers them, and the order of close leads at their turns. Assumed: the gap of the couplers. The pads of 75 phase shifters are assigned, 43 by a line followed from end to end and 32 concluded from the order of the leads. Not assigned: the pads of the other 101, whose leads run in stacks on two metal levels; pieces of those leads are drawn where the picture shows them. Not drawn: the metal fill outside the mesh columns. The top view of the schematic does not follow the column order of the die. Source: N. C. Harris, G. R. Steinbrecher, J. Mower, Y. Lahini, M. Prabhu, D. Bunandar, C. Chen, F. N. C. Wong, T. Baehr-Jones, M. Hochberg, S. Lloyd and D. Englund, "Quantum transport simulations in a programmable nanophotonic processor", Nature Photonics 11, 447 (2017), doi:10.1038/nphoton.2017.95. Layout: 454 cells, 1302 components, 1911 connections. Platform: Silicon-on-insulator, 500 x 220 nm waveguides with a 90 nm partial etch, doped-silicon thermo-optic phase shifters, two aluminium layers and two via layers. Scale: 5.277 um/px. From the stated 25.4 um spacing of the guides at both facets (4.8128 px). The bond pad pitch (18.98 px, if it is 100 um) gives 5.269 and the stated die size 5.24 (two digits); range 5.267-5.289. Die: Bright rim of the die on the picture at the scale used; the paper states 4.9 x 2.4 mm (p.2).
+**Description**: 88 interferometers in 11 columns, 176 thermo-optic phase shifters, 26 guides, 194 bond pads, with a layout-vs-schematic manifest. Atlas page: https://outside5sigma.com/photonics-atlas/chips?id=harris2017-si-26-mode-processor
+
+#### Files Used:
+- `harris2017-si-26-mode-processor_layout_20261221.gds` - Reconstructed layout (2.84 MB)
+- `harris2017-si-26-mode-processor_layout_20261221.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `harris2017-si-26-mode-processor_layout_20261221.lyp` - KLayout layer properties (`lypUrl`)
 
 ---
 
