@@ -756,10 +756,11 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 	"harris2017-si-26-mode-processor": {
 		rubric: 1,
 		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
-		date: "2026-12-21",
-		overall: 3.7,
-		version: 1,
-		version_date: "2026-12-21",
+		date: "2026-12-22",
+		overall: 4.0,
+		version: 2,
+		version_date: "2026-12-22",
+		reviewed: "2026-12-22",
 		built_by: "Claude Opus 5.6",
 		items: [
 			{
@@ -772,7 +773,7 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 				key: "placement",
 				label: "Placement",
 				score: 3,
-				note: "Mesh, pads, buses, leads measured; guides under metal, fan lanes, order of close leads partly inferred",
+				note: "Mesh, pads, buses measured; parts of 83 leads, guides under metal, fan lanes, outer dummy rows estimated",
 			},
 			{
 				key: "geometry",
@@ -789,20 +790,20 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 			{
 				key: "electrical",
 				label: "Electrical",
-				score: 3,
-				note: "All 194 pads and grounds drawn; 75 of 176 phase shifters joined to a pad (32 inferred), 101 not assigned",
+				score: 4,
+				note: "All 176 heaters on own pads, ground shared; route or pad partly inferred for 83; contacts assumed",
 			},
 			{
 				key: "completeness",
 				label: "Completeness",
-				score: 4,
-				note: "1261 of 1302 netlist components drawn (96.9 %); some of the 41 withheld entries stand for many leads",
+				score: 5,
+				note: "All 1095 netlist components drawn and matched exactly (100 %); none withheld",
 			},
 			{
 				key: "review",
 				label: "Review",
 				score: 3,
-				note: "Three audits; missing pad-row leads added and checked, last lead fixes not re-audited; no owner review yet",
+				note: "Site author had the wiring of version 1 redone; version 2 passed audits, not yet reviewed again",
 			},
 		],
 	},
