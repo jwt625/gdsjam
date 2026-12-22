@@ -100,9 +100,11 @@ describe("example metadata", () => {
 		}
 		expect(EXAMPLES.filter((e) => e.lvsUrl).map((e) => e.id)).toEqual([
 			"akazawa2026-ingaasp-si-mesh",
+			"ashtiani2022-si-photonic-dnn",
 			"catalalahoz2026-bto-fppga",
 			"chen2011a-sin-awg-40ch-rx",
 			"chen2012a-si-8x8-switch",
+			"chen2015a-si-bidir-awg-pdm-demux",
 			"ding2017-inp-4x4-mzi-soa-switch",
 			"doerr2009-si-coherent-rx",
 			"doerr2011b-si-mcf-diversity-rx",
@@ -111,6 +113,7 @@ describe("example metadata", () => {
 			"gehl2017-si-awg-1ghz",
 			"geravand2025-si-mrm-iq-tx",
 			"guo2017a-si-16x16-dr-mzi-switch",
+			"harris2017-si-26-mode-processor",
 			"hu2025a-mems-benes-switch",
 			"ikeda2020-si-wss-16ch",
 			"infinera-pic",

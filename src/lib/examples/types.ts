@@ -66,8 +66,10 @@ export interface ExampleScorecard {
 	version: number;
 	/** Date (YYYY-MM-DD) of the latest published layout file set */
 	version_date: string;
-	/** Last date (YYYY-MM-DD) the site author checked the layout by hand against the paper; absent = agent audits only */
+	/** Last date (YYYY-MM-DD) Wentao Jiang checked the layout by hand against the paper; absent = agent audits only */
 	reviewed?: string;
+	/** Model that did the reconstruction, e.g. "Claude Opus 5.6" */
+	built_by: string;
 	overall: number;
 	items: { key: string; label: string; score: number; note: string }[];
 }
