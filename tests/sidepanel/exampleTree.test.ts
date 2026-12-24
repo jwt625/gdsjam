@@ -102,6 +102,7 @@ describe("example metadata", () => {
 			"akazawa2026-ingaasp-si-mesh",
 			"ashtiani2022-si-photonic-dnn",
 			"catalalahoz2026-bto-fppga",
+			"catalalahoz2026a-si-nonuniform-mesh",
 			"chen2011a-sin-awg-40ch-rx",
 			"chen2012a-si-8x8-switch",
 			"chen2015a-si-bidir-awg-pdm-demux",
