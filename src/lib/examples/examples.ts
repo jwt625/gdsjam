@@ -156,6 +156,27 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "catalalahoz2026a-si-nonuniform-mesh",
+		name: "Non-uniform programmable waveguide mesh on silicon (reconstruction)",
+		description: "21 interferometers in five columns, 42 phase shifters, 28 edge couplers, 44 pads",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from the mask layout, Catala-Lahoz and Capmany, arXiv 2025, Fig. 12",
+		details:
+			'Hierarchical gdsfactory reconstruction from the printed mask layout (Fig. 12), the die photograph (Fig. 3(b)), the close-up of two phase shifters (Fig. 3(c)) and the numbered mesh (Fig. 3(a)): 21 interferometers in five columns, 42 phase shifters, 28 edge couplers (24 to the mesh, as stated, and two alignment loops) and 44 pads. All guides, leads and return buses are followed on the figures. Each phase shifter has a pad of its own; the other ends share two return buses on the lower metal. The round trips of the regular cells and of the cells of four interferometers, which are not adjusted, agree with the stated 5.4 and 4.86 mm within 0.7 %. Assumed or estimated, because the source does not show them: the inside of the edge couplers (drawn as a straight inverse taper), the width of the multimode couplers, the number and spacing of the lines in the two spirals (set by the stated round trips of 4.5 and 6 mm), and the size of the dummy squares. The photograph shows dummy squares only in the middle of the die; outside it they are inferred, continued on the same grid with the clearances measured inside it. The small box printed at the facet of every edge coupler is drawn as an outline, its meaning is not stated. The bar that closes the first return bus at the bottom is drawn as in Fig. 12 and Fig. 3(b) as printed; the image file of the photograph shown here lacks it. The left end of the die is cut off in the figure. Source: C. Catala-Lahoz and J. Capmany, "Non-uniform programmable photonic waveguide meshes", arXiv:2502.19080 (2025). Layout: 195 cells, 384 components, 450 connections. Platform: Silicon-on-insulator (Advanced Micro Foundry), 500 x 220 nm waveguides, TiN heaters over suspended guides, two metal levels. Scale: 1.9349 um/px. From the pitch of the edge couplers (127 um assumed), the pitch of the pads (200 um assumed) and the stated chip height of 2.8 mm, which agree within 0.1 %; range 1.930-1.940. The 3.9 mm arrow of Fig. 3(b) is 5 % off this scale and its 90 um bar 3.6 times off; neither is used, and neither they nor the stated chip length of 4.3 mm can be reconciled with this scale. The round trips of the regular cells come out 0.7 % above the stated 5.4 mm. Die: Printed frame up to the left edge of Fig. 12, where the figure cuts it off; the paper states a chip of 2.8 x 4.3 mm (p.10)',
+		sourceUrl: "https://arxiv.org/abs/2502.19080",
+		license: "derived reconstruction, educational use; source figures CC BY-NC-ND 4.0",
+		url: `${EXAMPLES_BASE_URL}/catalalahoz2026a-si-nonuniform-mesh_layout_20261222.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/catalalahoz2026a-si-nonuniform-mesh_layout_20261222.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/catalalahoz2026a-si-nonuniform-mesh_layout_20261222.lyp`,
+		fileSizeMB: 0.65,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/catalalahoz2026a-si-nonuniform-mesh.png`,
+	},
+
+	{
 		id: "chen2011a-sin-awg-40ch-rx",
 		name: "SiN AWG and Ge photodetector 40-channel receiver on silicon (reconstruction)",
 		description:
