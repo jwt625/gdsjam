@@ -110,6 +110,7 @@ describe("example metadata", () => {
 			"doerr2011b-si-mcf-diversity-rx",
 			"doerr2015-si-dqpsk-rx",
 			"fandino2016-inp-mwp-filter",
+			"fu2023-sin-thin-clos-awgr-32x32",
 			"gehl2017-si-awg-1ghz",
 			"geravand2025-si-mrm-iq-tx",
 			"guo2017a-si-16x16-dr-mzi-switch",

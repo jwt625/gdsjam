@@ -274,6 +274,21 @@ the Free Software Foundation, either version 3 of the License, or
 
 ---
 
+### Five-layer silicon nitride 32 x 32 wavelength router (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figure (c) 2023 Optica Publishing Group
+**Source license as printed**: © 2023 Optica Publishing Group under the terms of the Optica Open Access Publishing Agreement
+**Attribution**: Hierarchical gdsfactory reconstruction from the chip photograph (Fig. 6), the layout drawing (Fig. 2(b)) and the dimensions stated in Fu et al. 2023: four 16 x 16 wavelength routers on the bottom layer, 64 input and 64 output guides, the crossing fields on layers 1 and 5, 250 tri-layer vertical couplers, a single 16 x 16 router and the test guides. Every guide is followed from the picture edge to its router port; inside the crossing fields it is followed by the connection rule of the paper and the order of the guides. Measured: 37 arms per router (range 35-38, 36 or 37 most likely; counted on the inner half of the bundle, the outer half is not resolved; the first arm is drawn about 8 um inside its line), length step 60.2 um from this number and the two edge arms. Open conflict: with a calculated group index of 1.682 this step gives a free spectral range of 2.96 THz, the paper measured 3.209 THz. Estimated: the pitches, tapers and unused guides at the slabs, and the layers of the test guides (by color). Assumed: the gaps between the tapers and which of the two faint test guides is layer 2 and which layer 4. The paper calls input 63 to output 2 the worst channel, with 44 crossings and 8 interlayer couplings. Drawn as in its layout drawing, this channel has 46 crossings, the most on the chip (input 2 to output 63 has 46 too), and 2 tri-layer couplers (4 film steps), the fewest; the 224 channels with a layer 5 diagonal on both sides have 6 (12 film steps). Lettering of the figure and dust are not drawn. Source: M. Fu, G. Liu, Y. Zhang, R. Proietti and S. J. B. Yoo, "Monolithic silicon photonic 32x32 thin-CLOS AWGR for all-to-all interconnections", Opt. Express 31(10), 16623 (2023), doi:10.1364/OE.482938. Layout: 344 cells, 1062 components, 1375 connections. Platform: Five silicon nitride layers in silicon oxide: 150 nm routing layers 1, 3 and 5 and 50 nm transition layers 2 and 4; guides 2.0 um and 1.4 um wide; passive, no metal. Scale: 8.8403 um/px. From the 127 um pitch of the 64 input and output guides, which span 8.001 mm and 905.1 px; the 16 rows of the single router and the 60 degree slope of the crossing guides agree; range 8.82-8.86. The photograph is a mosaic of microscope fields whose rows are shifted by up to 1.6 px at the seams. Die: Extent of the photograph plus a 10 px margin on the left, not a die outline (none is visible); the guides run on past both picture edges
+**Description**: Four 16 x 16 AWG routers, 128 port guides, 250 couplers on five layers, with a layout-vs-schematic manifest.
+
+#### Files Used:
+- `fu2023-sin-thin-clos-awgr-32x32_layout_20261222.gds` - Reconstructed layout (2.61 MB)
+- `fu2023-sin-thin-clos-awgr-32x32_layout_20261222.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `fu2023-sin-thin-clos-awgr-32x32_layout_20261222.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
 ### 11-channel 1 GHz silicon AWG with 35 thermal phase shifters (reconstruction)
 
 **Hosting**: https://huggingface.co/datasets/jwt625/gdsii
