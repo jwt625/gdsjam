@@ -634,6 +634,74 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "poet-1p6t-2xfr4-rx",
+		name: "POET 1.6T 2xFR4 receive optical engine (reconstruction)",
+		description:
+			"Two wavelength demultiplexers, eight photodiode lanes, two four-lane amplifiers, 50 pads",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from the POET Technologies product picture; dimensions partly assumed",
+		details:
+			"Hierarchical gdsfactory reconstruction from the POET Technologies product picture, with the guides in the fill and the contacts under the chips read on a mask picture of the same receiver. Two demultiplexers (waveguide gratings), two bars of four photodiodes, two amplifiers of four lanes, six edge couplers and 50 pads: 16 high-speed output pads in eight pairs, 10 ground pads, 20 control pads, and a double pad at both ends of the supply bus and of the ground bus. The upper demultiplexer feeds the upper photodiode bar, the lower one the lower bar. Each demultiplexer has seven output guides: four go to the photodiodes, two end after a short way and one runs on beside the lanes toward the amplifier. Which photodiode gets which wavelength is not stated by any source and not claimed. Of the six couplers, five at the right and one at the left edge, two are the inputs of the demultiplexers, two are the ends of one long loop around a round disc, and two are the ends of a guide that runs through the die from edge to edge. Inferred: which bus is supply and which is ground, the lines where they run under strips, buses and chips, the places for capacitors, the left part of the guide that runs from edge to edge, the ends of the two long output guides under the amplifiers, the joints of the ground strips with the ground area, that the amplifiers supply the bias of the photodiodes, that the round disc is a filled film. Assumed: guide width and index, number, order and centre wavelength of the grating arms, contact sizes. Left open in the layout: four contacts on the lower side of each amplifier, a group of three on one piece of metal and a single one. The mask picture shows them cut off from ground and supply; no lead is visible and their use is not known. Not known either: the purpose of the disc. Not drawn: the circuits inside the chips, a dark line beside one ground strip and bright spots between round contacts, which the pictures do not explain. Source: Vendor product picture, POET Teralight page, https://www.poet-technologies.com/products/poet-teralight. Rebuilt from the POET Technologies product picture of the 2xFR4 receiver on the POET Teralight product page. No paper describes this die. The guides in the fill and the contacts under the chips are read on a mask picture of the same receiver in the POET Technologies investor presentation of 2024 (fourth quarter); that picture shows an earlier revision, its lettering differs. This is the 1.6T receiver with two amplifiers of four lanes each, not to be confused with the 800G receiver of the same maker, which is a separate entry. Layout: 152 cells, 161 components, 172 connections. Platform: POET Optical Interposer: SiON waveguides and metal layers on a silicon interposer, with flip-chip photodiodes and amplifiers. Scale: 11.34 um/px. No scale bar and no stated size. Left edge pads, control pads and photodiode lanes repeat every 17.64, 13.22 and 44.08 px; taken as the standard values 200, 150 and 500 um they agree on 11.34 um per px. The guides at the right edge, 22.11 px apart and taken as 250 um, give 11.31. Range 11.1-11.4. Die: Die inside its frame line, 1100 x 470.5 px; the photograph is cut 2 px inside the upper frame line, which is read on the mask picture. The size is not stated by the source. The mask picture shows a frame of about 0.15 mm outside this line, which is not drawn",
+		sourceUrl: "https://www.poet-technologies.com/products/poet-teralight",
+		license:
+			"derived reconstruction, educational use; source picture (C) POET Technologies Inc. | All Rights Reserved",
+		url: `${EXAMPLES_BASE_URL}/poet-1p6t-2xfr4-rx_layout_20261223.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/poet-1p6t-2xfr4-rx_layout_20261223.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/poet-1p6t-2xfr4-rx_layout_20261223.lyp`,
+		fileSizeMB: 0.96,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/poet-1p6t-2xfr4-rx.png`,
+	},
+
+	{
+		id: "poet-1p6t-2xfr4-tx",
+		name: "POET 1.6T 2xFR4 transmit optical engine (reconstruction)",
+		description:
+			"Four dual-output laser chips, eight drivers, two multiplexers, a test multiplexer, 89 pads",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from the POET Technologies product picture and Mo et al., ECOC 2025",
+		details:
+			'Hierarchical gdsfactory reconstruction from the POET Technologies product picture, with the guides below the metal and the contacts under the chips read on a mask picture of the same transmitter in the POET Technologies investor presentation of 2024 (fourth quarter), and the function from the paper. Four laser chips with two outputs each, eight drivers, eight monitors, a thermistor place, three waveguide gratings and 89 pads. Each of the 28 supply, monitor and ground lines runs from the upper to the lower long edge and has a pad on both; the 16 pads at the left end are the driver inputs. The upper output of each laser chip goes to one multiplexer, the lower output to the other. The drawing in the paper shows two gratings, one coupler at the lower edge and three at the right edge; the photographed chip has three gratings, five and four couplers, and the layout follows the photograph. The third grating has its own couplers at the lower edge and no laser, so it is drawn as a test multiplexer, beside a guide that runs from coupler to coupler (read as a reference guide, a name printed on the sister DR8 transmitter). The sources do not state its purpose. Ten short input guides and six outer output guides of the gratings end free, as on the photograph. Estimated: order and length step of the grating arms, chosen so that the four stated wavelengths fit. Inferred: the laser supplies, read as the two straps at the rear of each laser chip, which contact of each driver is the supply, the supply lines where they run under the ground area and the drivers, the short piece to the isolated supply pad beside each driver, where the photograph shows no metal, and three links between neighbouring drivers. One contact of each driver stands alone in a cut-out of the ground area; six of the eight show a lead, always at facing drivers, so these are drawn joined in pairs. The first and the last one show no lead and are drawn open; their use is not known. Assumed: the ground lines of the eight modulators, where no metal is seen on the photograph; four further contacts per driver, use not known, are drawn on the ground area; waveguide width, index, number of grating arms, tapers at the free ends, shape and place of the splitters for the monitors. The fill has ten bars per tile as counted in the diagonal tiles; the photograph is too coarse to confirm this for the other tiles. Not drawn: the letters of a line of mask text that is legible only in part (its outline is drawn), the photodiode chips of the monitors and the thermistor, which are not on the photograph, the small print at the right couplers and above the logo, which is not legible, and the ring at the die edge, which the photograph cuts off. Source: J. Mo and S. Venkatesan, "Hybrid Integrated 1.6T 2xFR4 Transmitter PIC using a CMOS based Optical Interposer", European Conference on Optical Communications (ECOC) 2025, https://doi.org/10.1109/ECOC66593.2025.11263191. Layout: 313 cells, 324 components, 341 connections. Platform: POET Optical Interposer: SiON waveguides and several metal layers on a silicon interposer, with flip-chip lasers and drivers. Scale: 10.27 um/px. Stated chip height (7.975 mm) over the die frame on a mask picture of the same chip, because the photograph is cut inside the die edge; the width of the frame and the visible length give the range 10.05-10.30. The pad spacings come out at 190 and 200 um. Die: Stated chip size (p.2). The photograph is cut slightly inside the die edge',
+		sourceUrl: "https://doi.org/10.1109/ECOC66593.2025.11263191",
+		license:
+			"derived reconstruction, educational use; source picture (C) POET Technologies Inc. | All Rights Reserved",
+		url: `${EXAMPLES_BASE_URL}/poet-1p6t-2xfr4-tx_layout_20261222.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/poet-1p6t-2xfr4-tx_layout_20261222.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/poet-1p6t-2xfr4-tx_layout_20261222.lyp`,
+		fileSizeMB: 2.21,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/poet-1p6t-2xfr4-tx.png`,
+	},
+
+	{
+		id: "poet-1p6t-dr8-tx",
+		name: "POET 1.6T DR8 transmit optical engine (reconstruction)",
+		description: "Four dual-output laser chips, eight drivers, eight output ports, 89 pads",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from the POET Technologies product picture; dimensions partly assumed",
+		details:
+			"Hierarchical gdsfactory reconstruction from the POET Technologies product picture, with the guides below the metal and the contacts under the chips checked on a mask picture; the places of most of these contacts come from the mask picture of the related 2xFR4 transmitter. Four laser chips with two outputs each, eight drivers, eight monitors, a thermistor place, twelve couplers at the right edge and 89 pads. Each of the 28 supply, monitor and ground lines runs from the upper to the lower edge and has a pad on both; the 16 pads at the left end are the driver inputs. Each laser output goes through a monitor splitter to its own port, OUTPUT00 to OUTPUT07 from top to bottom, without a crossing. Two more guides join the four ports printed LOOPBACK IN, LOOPBACK OUT, REFWG01 and REFWG02 and run around the lasers. Inferred: their way down the left side and along the lower edge and which of the four ends belong together, which contact of each driver is the supply, the supply lines where they run under the ground area and the drivers and the short piece to the isolated supply pad beside each driver, where the photograph shows no metal, three links between neighbouring drivers whose purpose is not stated, the thermistor. Assumed: the ground lines of the eight modulators (no metal is seen here on the photograph; they are drawn because each modulator needs a ground return, their way and metal level are not known); four further contacts per driver, use not known, are drawn on the ground area; waveguide width, splitter shape, and the way of the monitor branches behind the ground area. At the first and the last driver one contact shows no lead: these two contacts are left open in the layout, their use is not known. The faint fill between the bright fill is drawn where the photograph shows its direction and continued on the same grid beside the input lines; the number of bars per tile is an estimate. Source: Vendor product picture, POET Teralight, https://www.poet-technologies.com/products/poet-teralight. Rebuilt from the photograph of the 1.6T DR8 transmitter on the POET Teralight product page. The guides below the metal are also read on a mask picture in the POET Technologies investor presentation of 2024 (fourth quarter, p.12), an earlier drawing whose revision is not confirmed. No paper on this chip was found. The related 2xFR4 transmitter is described by J. Mo and S. Venkatesan, ECOC 2025, doi:10.1109/ECOC66593.2025.11263191; that paper is used only for the names of the shared parts and for one reading of the scale. Layout: 180 cells, 271 components, 271 connections. Platform: POET Optical Interposer; waveguide core and metal levels taken from the description of the related 2xFR4 transmitter. Scale: 10.5 um/px. No scale bar and no stated size; likely 10.28-10.56. Laser chips, drivers and supply pads shared with the 2xFR4 transmitter (stated size) give 10.28-10.56, the spacing of the twelve ports read as 250 um gives 10.48-10.54. Die: Not stated. Middle of the die frame on the mask picture, about 7.8-8.0 mm in both directions; the photograph is cut inside the die edge",
+		sourceUrl: "https://www.poet-technologies.com/products/poet-teralight",
+		license:
+			"derived reconstruction, educational use; source picture (C) POET Technologies Inc. | All Rights Reserved",
+		url: `${EXAMPLES_BASE_URL}/poet-1p6t-dr8-tx_layout_20261223.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/poet-1p6t-dr8-tx_layout_20261223.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/poet-1p6t-dr8-tx_layout_20261223.lyp`,
+		fileSizeMB: 1.6,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/poet-1p6t-dr8-tx.png`,
+	},
+
+	{
 		id: "poet-400g-fr4-tx",
 		name: "POET 400G FR4 transmit optical engine (reconstruction)",
 		description:
