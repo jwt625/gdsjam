@@ -899,6 +899,28 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "yao2026a-sin-4ch-7bit-delay-line",
+		name: "4-channel 7-bit silicon nitride tunable delay line (reconstruction)",
+		description:
+			"Four channels, 32 thermo-optic switches and 32 delay spirals, with on-chip test structures",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Yao et al., Asia Communications and Photonics Conference (ACP) 2026",
+		details:
+			'Hierarchical gdsfactory reconstruction from the die picture (Fig. 2(g)), the close-ups of a switch, a spiral and the edge couplers (Fig. 2(a)-(c)), the architecture (Fig. 1(a)) and the text: 4 channels, each with 8 switches and 7 delay stages of 1 to 64 units in 8 spirals, 1.55 m of delay guide per channel. Guides, spirals, leads and pads are measured on the die picture; all 64 heater ends of the 32 switches reach one of the 51 pads, 13 of which serve two channels. The turns of the longer spirals are inferred: whole numbers that give the 1:2:4 lengths with a group index of 1.967, which is derived, not stated in the paper; it is a fitted value, a mode estimate gives about 2.0, so the real spirals may be 3 to 5 percent shorter. Contacts between heaters and metal are inferred (leads cross heaters without a connection). Assumed: port and pad distances behind the scale, gaps below the resolution of the picture, the pitch of the long line fields at the lower edge, the heater width at the rings, the phase of the grid of dummy squares. The test structures beside the delay lines are drawn as seen; the paper does not say what most of them are for. Four guides run along the lower edge to the four large line fields; which guide feeds which field is inferred. The eight smaller fields are long test guides folded many times between two grating couplers, as far as the picture shows; their far ends are not resolved. Not drawn: two small signs at the lower left and the joins at the far ends of the long lines. Source: Y. Yao, Z. Wang, R. Ma, Z. Yu, Y. Xie and D. Dai, "Ultra-Low-Loss Silicon Nitride Tunable Photonic Delay Line with Nanosecond-Scale Delay", Asia Communications and Photonics Conference (ACP) 2026, https://doi.org/10.1109/ACP70761.2026.11823155. Layout: 628 cells, 933 components, 783 connections. Platform: 400 nm silicon nitride, 3 um wide spirals, 1 um single-mode guides, thermo-optic switches, one metal level. Scale: 4.78 um/px. No scale bar. The ports repeat every 53.2 px (254 um if that is twice the usual 127 um fibre pitch: 4.77), the pads every 31.5 px (150 um assumed: 4.76-4.77), and the stated 290 um radius at the spiral junction is 60.4 px (4.80); range 4.74-4.84. Die: Edges of the die on the picture at the scale used; the paper does not state a die size. The right edge is chipped (2 px, 10 um), the true one lies further out',
+		sourceUrl: "https://doi.org/10.1109/ACP70761.2026.11823155",
+		license: "derived reconstruction, educational use; source figure ©2026 IEEE",
+		url: `${EXAMPLES_BASE_URL}/yao2026a-sin-4ch-7bit-delay-line_layout_20261225.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/yao2026a-sin-4ch-7bit-delay-line_layout_20261225.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/yao2026a-sin-4ch-7bit-delay-line_layout_20261225.lyp`,
+		fileSizeMB: 8.3,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/yao2026a-sin-4ch-7bit-delay-line.png`,
+	},
+
+	{
 		id: "yu2013-si-awgr-8x8-switch",
 		name: "Silicon 8 x 8 AWG router and ring-resonator optical switch (reconstruction)",
 		description:
