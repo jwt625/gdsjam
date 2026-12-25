@@ -135,6 +135,7 @@ describe("example metadata", () => {
 			"rombouts2024-inp-bs-switch",
 			"rombouts2025-inp-8x8-bs-switch",
 			"stabile2016-inp-4x4-ring-switch",
+			"tanizawa2015-si-32x32-piloss-switch",
 			"yu2013-si-awgr-8x8-switch",
 		]);
 	});

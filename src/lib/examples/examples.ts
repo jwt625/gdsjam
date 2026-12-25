@@ -877,6 +877,28 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "tanizawa2015-si-32x32-piloss-switch",
+		name: "32 x 32 silicon switch, strictly non-blocking (reconstruction)",
+		description:
+			"1024 thermo-optic interferometer switches, 961 intersections, 2050 heaters with 2114 pads",
+		category: "photonics",
+		source: "other",
+		attribution: "Reconstructed from Tanizawa et al., Optics Express 23(13), 17599 (2015)",
+		details:
+			'Hierarchical gdsfactory reconstruction from the die photograph (Fig. 1(a)), the close-up of the switches (Fig. 1(b)), the path matrix (Fig. 6(a)) and the text: 1024 switches in 32 rows and 32 columns, 961 intersections, 32 inputs, 32 outputs, 2050 heaters and 2114 pads. The close-up shows two rows of switches in parts of two columns. Every other cell repeats what is seen there, at the place measured on the die photograph: its pads, common bars and guides are visible there, its couplers, heaters and contacts are repeated, not seen in detail. Followed through the drawn connections, every input reaches every output through 32 switches, one of them driven, and the six paths printed in Fig. 6(a) use the switches given there and pass 31 intersections each, as stated. Paths along the upper or lower edge of the array pass 30 or 29, which follows from the stated total of 961 (the paper gives 31 for any path, p.5). Each heater has a pad of its own; the other ends share two common bars per column, each with one pad. Below the array lie a single test switch, which is drawn, and a test intersection that the photograph cuts: its lower part and the middle of the last guide are outside the photograph and not drawn. No edge coupler is described, so the guides run straight to the die edge. The gap of the intersections (430 nm, as in the couplers) and the bend radius in the fans (20 um, as in the switches) are assumed; the narrow part of the heaters is 6.3 um wide, measured on the close-up. The bright strip and marks at the upper edge are drawn as seen, their use is not stated. The fine texture between the guides is not resolved and is drawn as plain area. Source: K. Tanizawa et al., "Ultra-compact 32 x 32 strictly-non-blocking Si-wire optical switch with fan-out LGA interposer", Optics Express 23(13), 17599 (2015), https://doi.org/10.1364/OE.23.017599. Layout: 200 cells, 9575 components, 14496 connections. Platform: Silicon-on-insulator, 300 mm wafer, 430 x 220 nm waveguides (TM mode), 1.5 um oxide cladding, TiN heaters, aluminium wiring. Scale: 24.15 um/px. From the smallest pad distance (stated 0.18 mm) and the spacing of the guides at the die edges (250 um assumed); range 23.3-24.6. The stated die length gives 23.3 and the 100 um arrow of the close-up 21.7 um/px, 10 % less than the stated pad distance; the arrow is not used. Die: Part of the die on the photograph, which is cropped at the upper and lower edge. The paper states 11 x 25 mm2 (p.1, p.3); at the scale used the die is 25.9 mm long, 3.7 % more than stated',
+		sourceUrl: "https://doi.org/10.1364/OE.23.017599",
+		license:
+			"derived reconstruction, educational use; source figures ©2015 Optical Society of America",
+		url: `${EXAMPLES_BASE_URL}/tanizawa2015-si-32x32-piloss-switch_layout_20261224.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/tanizawa2015-si-32x32-piloss-switch_layout_20261224.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/tanizawa2015-si-32x32-piloss-switch_layout_20261224.lyp`,
+		fileSizeMB: 1.4,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/tanizawa2015-si-32x32-piloss-switch.png`,
+	},
+
+	{
 		id: "yu2013-si-awgr-8x8-switch",
 		name: "Silicon 8 x 8 AWG router and ring-resonator optical switch (reconstruction)",
 		description:
