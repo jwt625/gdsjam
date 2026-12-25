@@ -127,6 +127,7 @@ describe("example metadata", () => {
 			"poet-1p6t-2xfr4-rx",
 			"poet-1p6t-2xfr4-tx",
 			"poet-1p6t-dr8-tx",
+			"poet-1p6t-dr8-rx",
 			"poet-400g-fr4-tx",
 			"poet-800g-2xfr4-rx",
 			"rizzo2023-kerr-dwdm-rx",
