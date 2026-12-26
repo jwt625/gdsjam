@@ -117,6 +117,7 @@ describe("example metadata", () => {
 			"guo2017a-si-16x16-dr-mzi-switch",
 			"harris2017-si-26-mode-processor",
 			"hu2025a-mems-benes-switch",
+			"hulme2015-si-iii-v-beam-scanner",
 			"ikeda2020-si-wss-16ch",
 			"infinera-pic",
 			"jayatilleka2019-si-16x16-ring-switch",
@@ -137,6 +138,7 @@ describe("example metadata", () => {
 			"stabile2016-inp-4x4-ring-switch",
 			"tanizawa2015-si-32x32-piloss-switch",
 			"yao2026a-sin-4ch-7bit-delay-line",
+			"ye2023a-sin-si-64ch-opa",
 			"yu2013-si-awgr-8x8-switch",
 		]);
 	});
