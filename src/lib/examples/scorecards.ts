@@ -12,8 +12,8 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 	"akazawa2026-ingaasp-si-mesh": {
 		rubric: 1,
 		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
-		date: "2026-12-17",
-		overall: 4.0,
+		date: "2026-12-26",
+		overall: 3.9,
 		version: 1,
 		version_date: "2026-12-17",
 		built_by: "Claude Opus 5.5",
@@ -27,8 +27,8 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 			{
 				key: "placement",
 				label: "Placement",
-				score: 4,
-				note: "Mostly within 1 px after taking out a 5 px stitch in the picture; up to 4.6 px off at the seam",
+				score: 3,
+				note: "Mostly within 1 px, up to 4.6 px at the picture seam; parts under metal drawn between visible ends",
 			},
 			{
 				key: "geometry",
@@ -224,8 +224,8 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 	"chen2011a-sin-awg-40ch-rx": {
 		rubric: 1,
 		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
-		date: "2026-12-20",
-		overall: 3.7,
+		date: "2026-12-26",
+		overall: 3.6,
 		version: 1,
 		version_date: "2026-12-20",
 		built_by: "Claude Opus 5.5",
@@ -263,8 +263,8 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 			{
 				key: "completeness",
 				label: "Completeness",
-				score: 5,
-				note: "411 of 412 netlist components drawn (99.8 %); one entry withheld: the built-in bias capacitors",
+				score: 4,
+				note: "411 of 451 parts drawn (91 %); the 40 built-in bias capacitors, one per detector, are withheld",
 			},
 			{
 				key: "review",
@@ -330,7 +330,7 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 	"chen2015a-si-bidir-awg-pdm-demux": {
 		rubric: 1,
 		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
-		date: "2026-12-21",
+		date: "2026-12-26",
 		overall: 4.4,
 		version: 1,
 		version_date: "2026-12-21",
@@ -340,7 +340,7 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 				key: "scale",
 				label: "Scale",
 				score: 5,
-				note: "Stated 19.64 um arm step and 190 um width agree: 1.070 um/px (1.055-1.075); 100 um bars up to 9 % off, unused",
+				note: "Stated 19.64 um arm step, about 190 um width agree: 1.070 um/px; 530 um arrow 2 % low, bars unused",
 			},
 			{
 				key: "placement",
@@ -436,8 +436,8 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 	"doerr2009-si-coherent-rx": {
 		rubric: 1,
 		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
-		date: "2026-12-20",
-		overall: 4.1,
+		date: "2026-12-26",
+		overall: 4.0,
 		version: 1,
 		version_date: "2026-12-20",
 		built_by: "Claude Opus 5.5",
@@ -451,8 +451,8 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 			{
 				key: "placement",
 				label: "Placement",
-				score: 4,
-				note: "Metal, heaters, guides, pads within about 0.5 px (2 um) of the photo; 2 crossings hidden under a bar",
+				score: 3,
+				note: "Metal, guides, pads within 0.5 px; 2 crossings, 4 coupler ends, heater edge under metal estimated",
 			},
 			{
 				key: "geometry",
@@ -489,8 +489,8 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 	"doerr2011b-si-mcf-diversity-rx": {
 		rubric: 1,
 		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
-		date: "2026-12-18",
-		overall: 4.1,
+		date: "2026-12-26",
+		overall: 4.0,
 		version: 1,
 		version_date: "2026-12-18",
 		built_by: "Claude Opus 5.5",
@@ -504,8 +504,8 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 			{
 				key: "placement",
 				label: "Placement",
-				score: 4,
-				note: "Rows, fans, U-turns, lanes, pads, leads within 1 px of the photo; too-tall plate end frames fixed",
+				score: 3,
+				note: "Rows, fans, turns, lanes, pads, leads within 1 px of the photo; hidden bias plate placed by estimate (1)",
 			},
 			{
 				key: "geometry",
@@ -702,7 +702,7 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 	"gehl2017-si-awg-1ghz": {
 		rubric: 1,
 		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
-		date: "2026-12-13",
+		date: "2026-12-26",
 		overall: 3.1,
 		version: 1,
 		version_date: "2026-12-13",
@@ -712,7 +712,7 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 				key: "scale",
 				label: "Scale",
 				score: 3,
-				note: "Longest arm 17.4 cm sets 22.19 um/px (21.69-22.70, +-2.3 %); the 2 mm bar conflicts, 6.1 % lower",
+				note: "Longest arm 17.4 cm sets 22.19 um/px (21.64-22.75, +-2.5 %); the 2 mm bar conflicts, 6.1 % lower",
 			},
 			{
 				key: "placement",
@@ -1981,7 +1981,7 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 	"tanizawa2015-si-32x32-piloss-switch": {
 		rubric: 1,
 		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
-		date: "2026-12-24",
+		date: "2026-12-26",
 		overall: 3.6,
 		version: 1,
 		version_date: "2026-12-24",
@@ -1991,7 +1991,7 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 				key: "scale",
 				label: "Scale",
 				score: 3,
-				note: "Stated 0.18 mm pad distance: 24.15 um/px (23.3-24.6); the 100 um arrow of the close-up reads 10 % lower",
+				note: "Stated 0.18 mm pad distance: 24.15 um/px; 100 um arrow reads 10 % lower, 25 mm die length 4 % lower",
 			},
 			{
 				key: "placement",
@@ -2034,7 +2034,7 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 	"yao2026a-sin-4ch-7bit-delay-line": {
 		rubric: 1,
 		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
-		date: "2026-12-25",
+		date: "2026-12-26",
 		overall: 3.7,
 		version: 1,
 		version_date: "2026-12-25",
@@ -2062,7 +2062,7 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 				key: "optical",
 				label: "Optical connectivity",
 				score: 4,
-				note: "All 4 channels give 128 delays, port to port; checks clean; far ends of long test lines left open",
+				note: "All 4 channels give 128 delays, port to port; checks clean; feeding of some test lines is inferred",
 			},
 			{
 				key: "electrical",
