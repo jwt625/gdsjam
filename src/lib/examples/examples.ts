@@ -482,6 +482,29 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "hulme2015-si-iii-v-beam-scanner",
+		name: "Hybrid silicon 2D beam scanner (reconstruction)",
+		description:
+			"Two tunable lasers, 32 phase and amplifier channels, grating emitters, lens and 32 photodiodes",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Hulme et al., Opt. Express 2015, Fig. 7(a), and the stated dimensions",
+		details:
+			'Hierarchical gdsfactory reconstruction from the die picture (Fig. 7(a)), the layout drawing (Fig. 1), the laser schemes (Fig. 2), electron microscope pictures (Figs. 9, 13 and 14) and the text. The 132 components that the paper lists are drawn: 2 tunable lasers, 34 amplifiers, 32 phase modulators, 31 couplers, a graded index lens and 32 photodiodes. With the 32 grating emitters this is 164, the number the paper gives. Followed through the drawn connections, each laser reaches all 32 emitters through five coupler stages; the channels are not equally long (11.26 to 11.86 mm as drawn), and the paper does not ask for it. Every device has a signal pad, only the two gain sections of the upper laser share one: 105 signal pads, and three separate ground areas with 5 ground pads. The paper speaks of 101 signals and does not break the number down. Pads, leads, ground areas, amplifiers, modulators and most guides are measured on the die picture, a microscope mosaic whose tiles were moved back into line first. One amplifier lies in a strip that the mosaic lost; its place follows from the spacing. Guides under metal follow the layout drawing. The order of the guides from the lens to the photodiodes is inferred: it is the only one without crossings. The holes of the lens (radius 65 to 75 nm) are far below the picture resolution and their places are not listed, so the lens is drawn as its slab and the area of the holes. The two ring lengths of each laser and the bodies of the couplers are estimated; implant edges and the metals between two photodiodes are assumed. The small squares are openings in the silicon on a 50 um lattice, measured on the picture, also between the amplifiers and in the modulators. Ten metal shapes without a lead, a III-V frame around the photodiodes and colored marks at the edges are drawn as seen; their use is not stated. The eight dumbbells among them are probably intermediate bond pads for the lasers. Source: J. C. Hulme et al., "Fully integrated hybrid silicon two dimensional beam scanner", Optics Express 23(5), 5861 (2015), https://doi.org/10.1364/OE.23.005861. Layout: 486 cells, 578 components, 700 connections. Platform: Hybrid silicon: bonded III-V on silicon-on-insulator with 500 nm silicon and 1 um buried oxide, rib guides etched 275 nm deep. Scale: 10.76 um/px. From the 3 mm channel amplifiers, the stated die size and the 2 mm phase modulators, which agree within 1.1 %; range 10.69-10.84. Die: The paper states 11.5 x 6 mm (p.8); the length as drawn is 0.7 % less',
+		sourceUrl: "https://doi.org/10.1364/OE.23.005861",
+		license:
+			"derived reconstruction, educational use; source figures ©2015 Optical Society of America",
+		url: `${EXAMPLES_BASE_URL}/hulme2015-si-iii-v-beam-scanner_layout_20261225.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/hulme2015-si-iii-v-beam-scanner_layout_20261225.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/hulme2015-si-iii-v-beam-scanner_layout_20261225.lyp`,
+		fileSizeMB: 1.62,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/hulme2015-si-iii-v-beam-scanner.png`,
+	},
+
+	{
 		id: "ikeda2020-si-wss-16ch",
 		name: "2 x 2 16-channel silicon wavelength-selective switch with contra-directional couplers (reconstruction)",
 		description:
@@ -918,6 +941,29 @@ export const EXAMPLES: Example[] = [
 		isCompressed: false,
 		folder: "photonics/reconstructions",
 		previewOverviewUrl: `${PREVIEWS_BASE_URL}/yao2026a-sin-4ch-7bit-delay-line.png`,
+	},
+
+	{
+		id: "ye2023a-sin-si-64ch-opa",
+		name: "64-channel SiN-Si optical phased array (reconstruction)",
+		description:
+			"64 channels, 63 splitters, thermo-optic phase shifters and dual-layer grating antennas, 80 bond pads",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Ye et al., Opt. Express 2023, Fig. 7(a), and the stated dimensions",
+		details:
+			'Hierarchical gdsfactory reconstruction from the die picture (Fig. 7(a)), the close-ups of the antennas, phase shifters and layer couplers (Fig. 7(c) to (e)) and the stated dimensions: fiber coupler, 63 splitters in 6 levels, 64 channels with a layer coupler, a phase shifter, a second layer coupler and a grating, 80 bond pads and two ground fields. The pads count out exactly: each heater has a pad of its own, and the other heater ends share the two ground fields with 8 pads each. Inferred: the way of the silicon guides under the ground metal, from the heaters to the antenna rows, and six close pairs of antennas that the picture does not resolve; four of these lines are clearly brighter than single ones, the places of the other two are assumed, since other lines are as bright. The antenna rows follow the picture, because the pitches plotted in the paper add up to 2.52 mm and not to the stated 2 mm. Assumed: the places of the splitter outputs, the length of the gratings, and the teeth of the couplers at the 18 test guides. Not drawn: small devices in the test guides, which the picture does not resolve and the paper does not mention. Source: M. Ye, Y. Chen, J. Li, Y. Deng, J. Chen, W. Zhang, Y. Li, K. Hu, C. Xu, L. Liu and Y. Yu, "Large steering range and low-loss integrated optical phased array with SiN-Si dual-layer non-uniform antenna", Optics Express 31(26), 44564 (2023), https://doi.org/10.1364/OE.507381. Layout: 423 cells, 842 components, 882 connections. Platform: Silicon-on-insulator with 220 nm silicon and a 400 nm SiN layer 250 nm above it, TiN heaters on the silicon guides with etched trenches beside them, one metal level. Scale: 3.904 um/px. From the stated 2 mm width of the antenna array (512.7 px). The guides at the left edge (250 um apart, assumed), the rows of leads (20 um, assumed) and the stated heater length agree; range 3.84-3.93. Die: Left, top and bottom are the outer edges of the blue bands on the picture; at the right the published picture ends and the die may go on. The paper states no die size',
+		sourceUrl: "https://doi.org/10.1364/OE.507381",
+		license:
+			"derived reconstruction, educational use; source figure ©2023 Optica Publishing Group under the terms of the Optica Open Access Publishing Agreement",
+		url: `${EXAMPLES_BASE_URL}/ye2023a-sin-si-64ch-opa_layout_20261225.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/ye2023a-sin-si-64ch-opa_layout_20261225.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/ye2023a-sin-si-64ch-opa_layout_20261225.lyp`,
+		fileSizeMB: 0.81,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/ye2023a-sin-si-64ch-opa.png`,
 	},
 
 	{
