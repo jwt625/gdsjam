@@ -922,6 +922,28 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "xu2026e-si-vector-opa",
+		name: "Silicon vector optical phased array with four outputs (reconstruction)",
+		description:
+			"24 tunable ring filters, 16 thermo-optic phase shifters and four polarization-controlled outputs, 80 bond pads",
+		category: "photonics",
+		source: "other",
+		attribution: "Reconstructed from Xu et al., OFC 2026, Fig. 1(b), and the stated dimensions",
+		details:
+			'Hierarchical gdsfactory reconstruction from the die picture (Fig. 1(b)), the circuit drawing (Fig. 1(a)) and the stated dimensions: input splitter-rotator, two splitter trees to 8 channels, 24 tunable ring filters, 16 phase shifters, 8 couplers of 2 x 2, 4 output splitter-rotators and 80 bond pads. The pads count out exactly: each of the 40 heaters has two pads of its own. The 80 leads follow the picture, except five short steps under the dashed boxes of the authors, which are inferred. Eight more heater lines, in the lower arm of each coupler stage, show a contact at each end and no lead; they are drawn that way, unconnected. The order of the channels and the six crossings between the filters and the phase shifters follow Fig. 1(a), the places of three crossings are estimates; the folds there are read on the picture, and in two of the eight rows their number is not settled. The paper says that all channels are extended to the same length; the drawn ones are 968 to 1050 um long in this part, and the real lengths are not known. Beside every ring the picture shows two dark patches of unknown use, drawn as plain areas. The measured dips (about 2 to 3 nm wide, over 30 dB deep) suggest a second way out of each ring, but none is resolved, so none is drawn. The gap of the rings is assumed and does not reproduce the measured width of the dips. Inferred: the number of runs and the pairing of the six folded guides with grating couplers along the long edges, which the paper does not mention. Assumed: the sizes of splitters, couplers, crossings, splitter-rotators, edge couplers and grating teeth, the ring radius (7.6 um, from the stated 12 nm free spectral range with a group index of 4.2; the outline of the rings is not resolved) and the guide width. The dummy fill is one periodic field; its pitch is an estimate near the limit of the picture and its square size is assumed. Source: X. Xu, H. Han, Y. Wang, F. Wei, K. Zhao, Q. Li, Y. Huang, Y. Yan, H. Cai, P. Hou and J. Sun, "Silicon Vector Optical Phased Array with Polarization Multiplexing and Wavelength Selectivity for 100 Gbps Free Space Coherent Optical Communication", Optical Fiber Communication Conference (OFC) 2026, paper M1H.5 (2026), https://doi.org/10.1364/ofc.2026.m1h.5. Layout: 202 cells, 351 components, 358 connections. Platform: Silicon-on-insulator with 220 nm silicon on 3 um of buried oxide, metal heaters above the guides, one level of leads and pads. Scale: 6.535 um/px. From the stated 254 um spacing of the four outputs (38.85 px). The rows of phase shifters (127 um, inferred) and the columns of ring filters (500 um, assumed) agree; range 6.50-6.57. Die: Outer edges of the die on Fig. 1(b), 764 x 318 px, at the used scale. The paper states no die size',
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=xu2026e-si-vector-opa",
+		license:
+			"derived reconstruction, educational use; source figure ©2026 The Author(s), Optica Publishing Group 2026",
+		url: `${EXAMPLES_BASE_URL}/xu2026e-si-vector-opa_layout_20261226.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/xu2026e-si-vector-opa_layout_20261226.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/xu2026e-si-vector-opa_layout_20261226.lyp`,
+		fileSizeMB: 0.6,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/xu2026e-si-vector-opa.png`,
+	},
+
+	{
 		id: "yao2026a-sin-4ch-7bit-delay-line",
 		name: "4-channel 7-bit silicon nitride tunable delay line (reconstruction)",
 		description:
