@@ -122,6 +122,7 @@ describe("example metadata", () => {
 			"infinera-pic",
 			"jayatilleka2019-si-16x16-ring-switch",
 			"liu2023-tfln-wdm-tx",
+			"lu2015d-si-4x4-benes-switch",
 			"ma2015-si-pi-wdm-rx",
 			"murakowski2024-si-awg",
 			"poet-100g-cwdm4-tx",
