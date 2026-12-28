@@ -451,6 +451,21 @@ the Free Software Foundation, either version 3 of the License, or
 
 ---
 
+### 4 x 4 silicon Benes switch with ring-assisted interferometers (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figure (C) 2015 IEEE
+**Source license as printed**: 1041-1135 (C) 2015 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission.
+**Attribution**: Hierarchical gdsfactory reconstruction from the chip picture (Fig. 2(a)), the close-up of one switch element (Fig. 2(b)), the circuit drawing (Fig. 1) and the stated dimensions: six 2 x 2 switch elements with a racetrack ring on each arm, two crossings between the stages, an output tap in each output guide, ten fibre-array couplers, four test ports and 14 rows of 10, 20 or 30 crossings for loss tests. The pads count out exactly: each of the 12 diodes and 12 heaters has a pad of its own, and the inner contacts share one wide pad per kind, so there are two separate returns, not one common ground. All 36 leads were followed on the picture from pad to ring. Inferred: the light runs from right to left on the picture, because the output taps lie on the left and the short contact of the rings is on the output side in the circuit drawing; from the same reading the pads at the top edge drive the diodes and the pads at the bottom edge the heaters. Elements 1, 3 and 5 are taken as the upper row, as in the drawing of the paper; the picture does not number them. Guides hidden under leads follow the circuit drawing; the upright part of output 4 is visible only in part, between two leads. The close-up and the picture of the bonded chip are printed mirrored, so the picture of the whole chip may be too, and the real chip may be the mirror image of this layout. Two of the fibre couplers are joined by a loop of unstated use. Measured on the pictures: bend radii, pads, leads, straps, the etched band beside the guides and the length of the coupler tapers. Assumed: the bend behind the output taps, contact holes, doping outlines, the short tapers at the 2 x 2 couplers and the fill of the grating lines. The gap and the length of the output taps are as the paper states, but with the assumed bend behind them the drawn taps couple more strongly than the paper's: calculated, about 7.8 to 8.8 dB (range 6.4 to 11) is lost towards the fibre array, against the stated 6.2 dB. The coupler of one test guide is left out, because the photograph ends there. Source: L. Lu, L. Zhou, Z. Li, D. Li, S. Zhao, X. Li and J. Chen, "4 x 4 Silicon Optical Switches Based on Double-Ring-Assisted Mach-Zehnder Interferometers", IEEE Photonics Technology Letters 27(23), 2457-2460 (2015), https://doi.org/10.1109/LPT.2015.2470133. Layout: 137 cells, 295 components, 288 connections. Platform: Silicon-on-insulator with 220 nm silicon on 2 um of buried oxide, 60 nm slab, p-i-n diodes and doped silicon heaters in the rings, one level of aluminium. Scale: 4.01 um/px. From the stated chip width, the 200 um scale bar and repeated parts (fibre couplers at 127 um and test rows at round spacings, both assumed); range 3.98-4.06. The scale bar alone gives 4.06. Die: Stated chip size with pads and fibre couplers (3.4 x 1.6 mm). The edge of the die is not visible on the picture; the frame in the layout only encloses the drawn parts.
+**Description**: Six switch elements with two racetrack rings each, 12 diodes, 12 heaters, crossing test rows, with a layout-vs-schematic manifest.
+
+#### Files Used:
+- `lu2015d-si-4x4-benes-switch_layout_20261228.gds` - Reconstructed layout (0.4 MB)
+- `lu2015d-si-4x4-benes-switch_layout_20261228.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `lu2015d-si-4x4-benes-switch_layout_20261228.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
 ### Polarization-insensitive 4-channel WDM receiver on silicon (reconstruction)
 
 **Hosting**: https://huggingface.co/datasets/jwt625/gdsii
