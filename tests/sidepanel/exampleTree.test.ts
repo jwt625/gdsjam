@@ -131,6 +131,7 @@ describe("example metadata", () => {
 			"poet-1p6t-dr8-rx",
 			"poet-400g-fr4-tx",
 			"poet-800g-2xfr4-rx",
+			"ribeiro2020-si-1x16-splitter-tree",
 			"rizzo2023-kerr-dwdm-rx",
 			"rizzo2023-kerr-dwdm-tx",
 			"rombouts2024-inp-bs-switch",
