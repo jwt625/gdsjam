@@ -792,6 +792,29 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "ribeiro2020-si-1x16-splitter-tree",
+		name: "Silicon 1 x 16 splitter tree with row-column heater wiring (reconstruction)",
+		description:
+			"15 thermo-optic interferometers in four stages, 16 outputs; 30 heater ends on 8 pads",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Ribeiro et al., JSTQE 2020, printed mask layout Fig. 4(a) (CC BY 4.0)",
+		details:
+			'Hierarchical gdsfactory reconstruction from the printed mask layout (Fig. 4(a)), the close-up of one interferometer (Fig. 4(b)), the circuit and heater matrix (Fig. 2) and the text: 15 interferometers in four stages, 32 grating couplers, 30 couplers of 2 x 2, 15 heated arms with eight diode stripes each, 5 driver channels on the first metal, 3 control lines on the second and 8 pads. Every heater end reaches the driver channel and the control line that Fig. 2(b) gives it, 30 of 30. The guide passes the heater three times, and the reference arm below has the same shape. Bends are drawn nearly circular, as the figure shows them. Wiring lines are 10 um wide as stated. The pink areas around the guides are not named in the figure; they are read as the area cleared of silicon, in line with the full etch of the 220 nm layer that the paper states. The boxes drawn around the grating couplers follow the figure; their purpose is not named in the paper. The 2 x 2 couplers have the outline of the figure; the paper does not give their inner design, and our simplified two-dimensional calculation of this outline alone does not give an equal split. Which end of a stripe is p-doped is inferred from the drive voltages and Fig. 2(b); one sentence on p.3 says the opposite. Assumed: the vias between the two metals at the 15 control line landings and the contacts on the heater stripes, neither of which the figure shows; period and fill of the grating lines, which it shows as a plain area; the openings in the pads; and the outline, which is a drawing window. Source: A. Ribeiro, S. Declercq, U. Khan, M. Wang, L. Van Iseghem and W. Bogaerts, "Column-Row Addressing of Thermo-Optic Phase Shifters for Controlling Large Silicon Photonic Circuits", IEEE Journal of Selected Topics in Quantum Electronics 26(5), 6100708 (2020), https://doi.org/10.1109/JSTQE.2020.2975669. Layout: 117 cells, 184 components, 190 connections. Platform: imec iSiPP50G, 220 nm silicon-on-insulator, doped silicon heaters with diodes, two metal levels. Scale: 0.8125 um/px. From the stated 50 um spacing of the 16 output couplers (61.54 px); range 0.804-0.821. The stated 10 um wide wiring lines do not fit it: they measure 8.9 um on the close-up (Fig. 4(b)). The stated width is drawn. Die: Assumed drawing window around the circuit, not a chip edge. The mask layout shows no edge and the paper states no chip size; the chip holds other circuits, which are left out',
+		sourceUrl:
+			"https://outside5sigma.com/photonics-atlas/chips?id=ribeiro2020-si-1x16-splitter-tree",
+		license: "derived reconstruction, educational use; source figures CC BY 4.0",
+		url: `${EXAMPLES_BASE_URL}/ribeiro2020-si-1x16-splitter-tree_layout_20261228.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/ribeiro2020-si-1x16-splitter-tree_layout_20261228.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/ribeiro2020-si-1x16-splitter-tree_layout_20261228.lyp`,
+		fileSizeMB: 0.47,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/ribeiro2020-si-1x16-splitter-tree.png`,
+	},
+
+	{
 		id: "rizzo2023-kerr-dwdm-rx",
 		name: "Kerr comb-driven 32-channel DWDM silicon photonic receiver (reconstruction)",
 		description:
