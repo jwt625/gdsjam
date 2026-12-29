@@ -615,6 +615,29 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "dasmahapatra2014-si-8x7-crosspoint",
+		name: "8 x 7 silicon crosspoint switch with fifth-order ring resonators (reconstruction)",
+		description:
+			"56 elements with five coupled rings each; the 56 control pads lie outside the photograph",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from DasMahapatra et al., IEEE JSTQE 2014, Figs. 1 and 2, and stated dimensions",
+		details:
+			'Hierarchical gdsfactory reconstruction from the microscope picture (Fig. 1(b)), the circuit drawing (Fig. 1(a)), the mask figure of one switch element (Fig. 2) and the stated dimensions: 56 switch elements in seven rows and eight columns, each with five coupled racetrack rings, two heaters in parallel and a crossing of the two guides, 19 fibre couplers, a ground line per row and a control lead per element. All 56 light paths were followed through the layout to their output. The 56 control pads lie outside the picture and are not drawn: the control leads end at the picture edge, and the 14 ground pads are cut there. The rings, heaters and crossings are too small to be seen on the picture; they follow the mask figure and the stated values. The stated numbers do not fit together: the paper gives 72.1 um for the longest couplers, which would make rings 207 um long, and 200 um for the ring length. The longest couplers are drawn 68.6 um, which gives 200 um and the ring height of the mask figure. Where the mask figure and the picture disagree the picture is followed: the ground and the control side of the element are exchanged, and the gold ends 13 and 6 um further out, so the heater ends are drawn longer. The stated heater length of 330 um is taken as the part over the rings; from gold to gold a heater is drawn 502 um long. The bright upright strip beside column 8 is not named in the paper. It is not gold, because it would short the leads of columns 5 to 8 and the ground lines; it is drawn below the gold as silicon, which is inferred. Also inferred: the crossings lie under the edge of the ground lines, and guides hidden by gold follow the circuit drawing. The paper lists four paths as not connected because of open circuits (inputs 6, 7 and 8 to output 4, input 8 to output 3); where the breaks are is not stated, and the leads are drawn intact. Assumed: the bends outside the array, the grating lines, three of the four tapers of each crossing and the open ends of the row guides. Two faint lines at the upper edge of the picture, with both ends hidden, are left out. Source: P. DasMahapatra, R. Stabile, A. Rohit and K. A. Williams, "Optical Crosspoint Matrix Using Broadband Resonant Switches", IEEE Journal of Selected Topics in Quantum Electronics 20(4), 5900410 (2014), https://doi.org/10.1109/JSTQE.2013.2296746. Layout: 217 cells, 625 components, 705 connections. Platform: Silicon-on-insulator with 220 nm silicon on 2 um of buried oxide and 1.2 um of oxide above, Ti/Pt heaters, one level of gold. Scale: 2.5 um/px. On a straightened copy of the picture, from the stated spacings of the guides: 250 um across and 300 um down; range 2.46-2.54 across and 2.36-2.54 down. The text names the two the other way round, which neither the picture nor the 100 um bar of the mask figure allows. The copy takes out a difference of 5.9 percent between the two directions; if the picture is not stretched, the rows are 283 um apart. Die: The chip size is not stated and the picture ends inside the chip; the frame in the layout is the edge of the picture',
+		sourceUrl:
+			"https://outside5sigma.com/photonics-atlas/chips?id=dasmahapatra2014-si-8x7-crosspoint",
+		license: "derived reconstruction, educational use; source figure (C) 2013 IEEE",
+		url: `${EXAMPLES_BASE_URL}/dasmahapatra2014-si-8x7-crosspoint_layout_20261228.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/dasmahapatra2014-si-8x7-crosspoint_layout_20261228.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/dasmahapatra2014-si-8x7-crosspoint_layout_20261228.lyp`,
+		fileSizeMB: 0.37,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/dasmahapatra2014-si-8x7-crosspoint.png`,
+	},
+
+	{
 		id: "ma2015-si-pi-wdm-rx",
 		name: "Polarization-insensitive 4-channel WDM receiver on silicon (reconstruction)",
 		description:
