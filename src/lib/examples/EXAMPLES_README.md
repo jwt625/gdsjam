@@ -481,6 +481,21 @@ the Free Software Foundation, either version 3 of the License, or
 
 ---
 
+### 8 x 8 x 2-wavelength switch with coupled silicon nitride rings (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figure (c) 2025 IEEE
+**Source license as printed**: 979-8-3503-5740-0/25/$31.00 (c)2025 IEEE
+**Attribution**: Hierarchical gdsfactory reconstruction from the photograph of the chip (Fig. 3), the circuit drawings (Figs. 1 and 2) and the stated dimensions: 64 switch elements with two pairs of coupled nitride rings each, one pair per wavelength, silicon row guides below and upper nitride column guides above the rings, 64 crossings between the two levels, 43 edge couplers and part of a test structure. The counts close: 256 rings and heaters, 128 routes, and five pads per element, four drives and one common return. Stated: guide widths at the rings and crossings, the three gaps, the counts. Measured on the photograph: places of all pads, lines, contacts and couplers, bend radii of the column guides, the bright silicon between the elements. Estimated: ring radius 37.9 um (37.0-38.8), from the distance between row and column guide and the stated gaps, since the paper does not give it; metal lines 8.5 um wide (7-11). Inferred: the course of the heaters along the rings, of which only the contacts are visible; the order of the guides in the bundles at the left and right edge; the wide part of the column guides between two rows. Assumed: 0.5 um routing silicon, all tapers and coupler tips, nitride for the column guides down to the couplers, silicon for the reference loops and the test guides, and that the bright spots around the rings are openings. Not resolved: the gap between the middle pad and the line of the upper right pad in each element, under about 3 um; it is drawn open, because the heater would be shorted otherwise. The tinted areas between the elements and at the die edges are drawn as outlines on a layer of their own; they are probably dummy fill, their pattern is not resolved. The nitride of the column guides is kept down to the left couplers, but the photograph shows their bundle changing from green to grey at the lower left corner, which may be a change of layer that the paper does not describe. Three bright bars at the lower edge of the photograph are drawn on a marker layer, not identified. Left out: faint rims beside the openings, a thin bent line at the lower right that is probably a hair or a scratch, a short bright mark beside the test structure, and the lower ring of the test structure, which lies below the edge of the photograph. Source: Y. Yu, L. Lu, Y. Zhou, X. Li, J. Chen, W. Bao, W. Gao and L. Zhou, "8 x 8 x 2-lambda optical switch based on 3D integrated dual coupled microring resonators", Asia Communications and Photonics Conference (ACP) 2025, https://doi.org/10.1109/ACP66871.2025.11350790. Layout: 222 cells, 1678 components, 1711 connections. Platform: Silicon with two silicon nitride layers above it (Advanced Micro Foundry); one metal level drawn. Scale: 6.945 um/px. From the 127 um pitch of the two fibre arrays (assumed, the usual pitch), range 6.80-6.96. The stated chip size would give less: 6.87 from the length and 6.82 from the height, which by itself excludes 6.945. At those values the arrays would have a pitch of 125.6 or 124.6 um. Die: Between the two cleaved edges and the upper and lower end of the photograph, at the scale used. The paper states 5.5 x 3.3 mm; the drawn size is 1.1 and 1.9 percent larger, for a reason that is not known. The photograph cuts a test structure at its lower edge, so the die may reach a little further.
+**Description**: 64 elements with four nitride rings and four heaters each, 320 pads, 43 edge couplers, with a layout-vs-schematic manifest.
+
+#### Files Used:
+- `yu2025c-si-sin-8x8x2-crossbar_layout_20261228.gds` - Reconstructed layout (0.9 MB)
+- `yu2025c-si-sin-8x8x2-crossbar_layout_20261228.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `yu2025c-si-sin-8x8x2-crossbar_layout_20261228.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
 ### Polarization-insensitive 4-channel WDM receiver on silicon (reconstruction)
 
 **Hosting**: https://huggingface.co/datasets/jwt625/gdsii

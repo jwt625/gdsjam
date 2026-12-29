@@ -2402,4 +2402,57 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 			},
 		],
 	},
+	"yu2025c-si-sin-8x8x2-crossbar": {
+		rubric: 1,
+		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
+		date: "2026-12-29",
+		overall: 3.6,
+		version: 1,
+		version_date: "2026-12-28",
+		built_by: "Claude Opus 5.6",
+		items: [
+			{
+				key: "scale",
+				label: "Scale",
+				score: 3,
+				note: "Assumed 127 um fibre pitch: 6.945 um/px (6.80-6.96); stated 5.5 x 3.3 mm die reads 1-2 % smaller",
+			},
+			{
+				key: "placement",
+				label: "Placement",
+				score: 3,
+				note: "Pads, lines within about 1 px; five kinds of parts estimated, among them all rings (not visible), bundle lanes",
+			},
+			{
+				key: "geometry",
+				label: "Device geometry",
+				score: 3,
+				note: "Ring width, gaps, crossing width stated; ring radius estimated; heater width, routing width, tapers assumed",
+			},
+			{
+				key: "optical",
+				label: "Optical connectivity",
+				score: 4,
+				note: "All 8 inputs reach all 8 outputs on both wavelengths; guide order inferred, layer of some ends assumed",
+			},
+			{
+				key: "electrical",
+				label: "Electrical",
+				score: 4,
+				note: "All 256 heaters traced to own pad and shared return; contact size assumed, one gap per element not resolved",
+			},
+			{
+				key: "completeness",
+				label: "Completeness",
+				score: 5,
+				note: "1803 of 1806 parts drawn (99.8 %), rings counted singly; left out: a cut-off test ring, two unidentified marks",
+			},
+			{
+				key: "review",
+				label: "Review",
+				score: 3,
+				note: "Four audits, no high finding; both defects in the tinted areas fixed; not yet reviewed by the owner",
+			},
+		],
+	},
 };

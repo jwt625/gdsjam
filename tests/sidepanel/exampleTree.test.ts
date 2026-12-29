@@ -124,6 +124,7 @@ describe("example metadata", () => {
 			"liu2023-tfln-wdm-tx",
 			"lu2015d-si-4x4-benes-switch",
 			"dasmahapatra2014-si-8x7-crosspoint",
+			"yu2025c-si-sin-8x8x2-crossbar",
 			"ma2015-si-pi-wdm-rx",
 			"murakowski2024-si-awg",
 			"poet-100g-cwdm4-tx",
