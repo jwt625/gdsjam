@@ -682,6 +682,29 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "geravand2025a-si-oband-mrm-iq-tx",
+		name: "Silicon O-band I/Q transmitter with four microring modulators (reconstruction)",
+		description:
+			"Four ring modulators, two 14-turn metal spirals, 48 isolation trenches, 12 heaters, 27 pads",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Geravand et al., SiPhotonics 2025, chip photograph Fig. 1(a), and stated dimensions",
+		details:
+			'Hierarchical gdsfactory reconstruction from the die photograph and the close-up of the four rings (Fig. 1(a)). Two nested interferometers behind three tunable couplers, one add-drop ring modulator with photodetector in every arm, five phase shifters and all 22 wirebond pads with every lead followed from pad to device. Ring radius (10 um) and coupler gap (170 nm) are the values of the group\'s earlier paper on the same device (ACP / IPOC 2024). The rings work in pairs between two signal pads; the electrode shared by a pair is joined to a d.c. pad through a square metal spiral, probably a bias inductor (function inferred from the wiring), drawn with about 14 turns, the coarsest pitch that fits the photograph; about 25 turns at 2.2 um cannot be excluded. All 48 isolation trenches of the photograph are drawn, among them the curved ones between the rings. The paper does not mention the spirals. They are drawn on the lower metal (inferred from the colour); line and gap (2.05 um each) are assumed, only the sum is seen. The silicon field between the two signal pads of a pair is probably a load resistor (function inferred, resistance not known). The contacts from metal to silicon and the p and n areas are not resolved and not drawn. One pad on the upper edge has no visible lead and is left unconnected. The schematic of the paper shows one phase shifter per pair of arms; the photograph shows one on every arm, and five are drawn. Hidden and inferred: the left ends of the edge couplers and of the trenches beside them, under the drawn fibre array, the loops behind three of the four photodetectors, two guide corners under leads, the link from the outer window of each spiral to its first turn. Assumed: guide width 0.4 um, also inside the four return guides with a slab band, period and depth of the grating teeth, positions of the guides at the 3 dB couplers, contact shapes under the metal, pad openings. Estimated: width of the 3 dB couplers (2.9 um), and the span of the grating teeth, drawn across the whole fan because single teeth are not resolved. The etch depth of the silicon fields between the signal pads is not known; they are drawn as partly etched silicon, like the fields round the rings. The photograph is stitched, with steps of up to 3.5 pixels; the layout has straight guides on the levels of its middle part. Source: A. Geravand et al., "Microring Modulator-Based O-Band Coherent Transmission: 400-Gbps Net Rate per Polarization", IEEE Silicon Photonics Conference (SiPhotonics), paper ThC7 (2025), https://doi.org/10.1109/SiPhotonics64386.2025.10985070. Layout: 136 cells, 207 components, 175 connections. Platform: Silicon on insulator, 220 nm silicon, TiN heaters, germanium photodetectors, deep isolation trenches, two metal levels; foundry not named. Scale: 2.87 um/px. From the 660 um label of the core area on the close-up, carried over to the die photograph by the four rings (2.863), and the grating couplers at an assumed 127 um pitch (2.880); range 2.855-2.882. The 100 um label of the short side of the same area is 4.4 % off. Die: Photographed part, not the die; the left and right picture edges cut the chip',
+		sourceUrl:
+			"https://outside5sigma.com/photonics-atlas/chips?id=geravand2025a-si-oband-mrm-iq-tx",
+		license: "derived reconstruction, educational use; source figure (c) 2025 IEEE",
+		url: `${EXAMPLES_BASE_URL}/geravand2025a-si-oband-mrm-iq-tx_layout_20261230.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/geravand2025a-si-oband-mrm-iq-tx_layout_20261230.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/geravand2025a-si-oband-mrm-iq-tx_layout_20261230.lyp`,
+		fileSizeMB: 0.6,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/geravand2025a-si-oband-mrm-iq-tx.png`,
+	},
+
+	{
 		id: "ma2015-si-pi-wdm-rx",
 		name: "Polarization-insensitive 4-channel WDM receiver on silicon (reconstruction)",
 		description:

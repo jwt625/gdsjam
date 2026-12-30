@@ -126,6 +126,7 @@ describe("example metadata", () => {
 			"dasmahapatra2014-si-8x7-crosspoint",
 			"yu2025c-si-sin-8x8x2-crossbar",
 			"doerr2011d-inp-dp-coherent-rx",
+			"geravand2025a-si-oband-mrm-iq-tx",
 			"ma2015-si-pi-wdm-rx",
 			"murakowski2024-si-awg",
 			"poet-100g-cwdm4-tx",
