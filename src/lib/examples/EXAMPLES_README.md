@@ -496,6 +496,21 @@ the Free Software Foundation, either version 3 of the License, or
 
 ---
 
+### InP dual-polarization, dual-quadrature coherent receiver (reconstruction)
+
+**Hosting**: https://huggingface.co/datasets/jwt625/gdsii
+**License**: derived reconstruction, educational use; source figure (c) 2011 IEEE
+**Source license as printed**: 1041-1135/$26.00 (c) 2011 IEEE; publisher PDF, restricted
+**Attribution**: Hierarchical gdsfactory reconstruction from the printed waveguide layout (Fig. 1(c)), the chip photograph (Fig. 1(d)), the splitter drawing (Fig. 2), the cross-sections (Fig. 3) and the values stated in Doerr et al. 2011: two Mach-Zehnder polarization splitters with heaters in the cladding of their arms, two 2 x 4 multimode hybrids, eight photodiodes in four series pairs, six bias capacitors, 21 receiver pads, a test photodiode with three pads and a straight test guide. Guide courses, mesas and metal are measured on the two pictures; splitter couplers, tapers and arms on Fig. 2, which has no scale and is scaled by the spacing of the end contacts along the guides and of the two arms across them, both measured on the chip pictures. One picture pixel is 6 um, so guide widths, bend shapes below that size and the marks are estimates. Inferred, not stated in the paper: the positive bias reaches the middle capacitor plates through an InP mesa under the negative line, and two thin arms beside that line; the polarity of the photodiodes, and with it the names of the positive and negative bias pads, which the paper does not label; the InP mesas as lower plates of the capacitors; which guide is the straight test guide and which diode the test photodiode; the slot between pad and capacitor mesas; the dark spots on the bias plates as openings to the lower capacitor plates; the upper arm of each splitter as the narrow one, from Fig. 2; the roles of the three test pads, the third as a second ground. Estimated or assumed: the hybrid width of 24 um, eight equal photodiode bodies, their absorber and contact plan, all opening sizes, the port places and unused tapers of the hybrids, crossings without widening, and the guide end at the right edge as part of the next chip. The receiver photodiodes have one n contact where the cross-section in Fig. 3 shows two, and the chip has six capacitor plates where Fig. 1(b) draws eight capacitors, the middle plates serving two pairs each. Not drawn: a bright band along the upper chip edge and two bright spots in the lettering. The paper does not say which polarization goes to which hybrid nor which pair is in-phase or quadrature; the parts are named by place. Source: C. R. Doerr, L. Zhang, P. J. Winzer, N. Weimann, V. Houtsma, T.-C. Hu, N. J. Sauer, L. L. Buhl, D. T. Neilson, S. Chandrasekhar and Y. K. Chen, "Monolithic InP Dual-Polarization and Dual-Quadrature Coherent Receiver", IEEE Photon. Technol. Lett. 23(11), 694-696 (2011), https://doi.org/10.1109/LPT.2011.2123088. Layout: 89 cells, 114 components, 130 connections. Platform: InGaAsP ridge guides under n-InP on semi-insulating InP, one epitaxial step with the InGaAs photodiode layers on top, one lift-off Ti/Pt/Au metal on glass and benzocyclobutene. Scale: 6.16 um/px. No scale bar. From the stated chip length of 5.9 mm (6.163 um/px), which puts the pads on a 150 um pitch (6.160 um/px); range 6.11-6.22. The stated splitter length of 1.6 mm and chip height of 0.7 mm agree within their rounding. Die: As drawn: the chip on the photograph (957.4 x 112.3 px) at 6.16 um/px. Stated as 5.9 mm x 0.7 mm.
+**Description**: Two polarization splitters with heaters, two 2 x 4 hybrids, eight photodiodes, 24 pads, with a layout-vs-schematic manifest.
+
+#### Files Used:
+- `doerr2011d-inp-dp-coherent-rx_layout_20261230.gds` - Reconstructed layout (0.2 MB)
+- `doerr2011d-inp-dp-coherent-rx_layout_20261230.lvs.json` - Layout-vs-schematic manifest (`lvsUrl`)
+- `doerr2011d-inp-dp-coherent-rx_layout_20261230.lyp` - KLayout layer properties (`lypUrl`)
+
+---
+
 ### Polarization-insensitive 4-channel WDM receiver on silicon (reconstruction)
 
 **Hosting**: https://huggingface.co/datasets/jwt625/gdsii
