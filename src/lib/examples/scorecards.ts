@@ -2355,8 +2355,9 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 		rubric_url: "https://github.com/jwt625/photonics-atlas/blob/main/pic_layouts/SCORECARD.md",
 		date: "2026-12-30",
 		overall: 3.3,
-		version: 1,
+		version: 2,
 		version_date: "2026-12-30",
+		reviewed: "2026-12-30",
 		built_by: "Claude Opus 5.6",
 		items: [
 			{
@@ -2375,7 +2376,7 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 				key: "geometry",
 				label: "Device geometry",
 				score: 2,
-				note: "Spiral size measured; ring radius, gap estimated from another circuit; turns, splitters, doping assumed",
+				note: "Spiral size measured; ring radius, gap estimated; turns, splitters, T segments, doping assumed",
 			},
 			{
 				key: "optical",
@@ -2399,7 +2400,7 @@ export const SCORECARDS: Record<string, ExampleScorecard> = {
 				key: "review",
 				label: "Review",
 				score: 3,
-				note: "Four audits, no high finding, last one only low; not yet reviewed by the owner",
+				note: "Owner found solid rails, then wrong T proportions; missed by four audits; redrawn, not yet confirmed",
 			},
 		],
 	},
