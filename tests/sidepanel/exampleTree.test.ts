@@ -130,6 +130,7 @@ describe("example metadata", () => {
 			"geravand2025a-si-oband-mrm-iq-tx",
 			"lee2022-inp-dual-laser-thz",
 			"rhee2020-si-64ch-opa",
+			"wang2017e-si-delay-line",
 			"wang2023m-si-mwp-filter",
 			"ma2015-si-pi-wdm-rx",
 			"murakowski2024-si-awg",

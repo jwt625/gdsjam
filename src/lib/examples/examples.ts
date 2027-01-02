@@ -771,6 +771,28 @@ export const EXAMPLES: Example[] = [
 	},
 
 	{
+		id: "wang2017e-si-delay-line",
+		name: "Silicon tunable delay line, seven switched stages and two rings (reconstruction)",
+		description: "Eight switches, seven delay loops of 10 to 640 ps, two rings, 62 heaters",
+		category: "photonics",
+		source: "other",
+		attribution:
+			"Reconstructed from Wang et al., Optica 2017, mask drawing Fig. 2(a), and stated dimensions",
+		details:
+			'Hierarchical gdsfactory reconstruction from the mask drawing (Fig. 2(a), p.3). Light enters at port 1, or at port 2 past two rings, and runs through eight switches with seven stages between them; each stage leads it over a short path or over a delay loop of 10 to 640 ps. Every path has an attenuator and every stage a test port. The phase shifters are titanium nitride heaters, not diodes: 62 heaters on 62 pads, with one shared ground per die edge. The extra length of each stage comes from the drawing and was not fitted: 1.14 to 75.3 mm, doubling from stage to stage. Measured on the mask drawing: the places of guides, heaters, leads and pads, the spacing of the interferometer arms and of the delay loops. Stated in the paper: guide widths 1 and 2.5 um, heater width 5 um, ring radius 25 um with 3 um coupling length and 0.2 um gap, grating coupler pitch 127 um. Inferred: the shared grounds, the use of the two outer coupler pairs for alignment, the dotted rectangle as die outline, and the course of two metal leads inside merged bundles (from the pad count and their visible ends). Assumed: bodies of the multimode couplers and splitters, gap and length of the power taps, taper length, contact holes, pad openings, bend shape, 5 um between ground frame and leads, overlap of the heater tabs with the metal, clearance of the air trenches, the 3 um between neighbouring metal lines (lines moved by up to about 10 um for it), standard gdsfactory grating couplers (teeth not resolved). The bodies of the couplers (55 x 4.5 um) and splitters (23 x 6 um) are chosen for even splitting by a mode calculation. The paper states an active arm length of 625 um; it is taken as the straight arm between the bends (inferred). The heater on it is drawn as on the mask drawing, about 495 um long. The half turns of the delay loops (24.8 um, because the runs are drawn 50 um apart), one half turn of the guide to output port 4 (25.7 um) and the open ends of the taps (20 um) are tighter than the 30 um the paper names for its earlier work. Left out: the test structures of the chip photograph, which the mask drawing does not show. Source: X. Wang, L. Zhou, R. Li, J. Xie, L. Lu, K. Wu and J. Chen, "Continuously tunable ultra-thin silicon waveguide optical delay line", Optica 4(5), 507 (2017), https://doi.org/10.1364/OPTICA.4.000507. Layout: 190 cells, 358 components, 457 connections. Platform: Silicon on insulator, 220 nm film thinned to 60 nm, titanium nitride heaters, one aluminium level (stated). Scale: 7.79 um/px. Range 7.75-7.84, from the stated 127 um pitch of the grating couplers; the stated chip width agrees. The printed drawing holds 1.58 px (12 um) too much in x right of the seventh coupler; this is taken out in the layout. Die: Dotted outline of the mask drawing; the paper states 5.4 x 5.3 mm.',
+		sourceUrl: "https://outside5sigma.com/photonics-atlas/chips?id=wang2017e-si-delay-line",
+		license:
+			"derived reconstruction, educational use; source figure (c) 2017 Optical Society of America",
+		url: `${EXAMPLES_BASE_URL}/wang2017e-si-delay-line_layout_20270101.gds`,
+		lvsUrl: `${EXAMPLES_BASE_URL}/wang2017e-si-delay-line_layout_20270101.lvs.json`,
+		lypUrl: `${EXAMPLES_BASE_URL}/wang2017e-si-delay-line_layout_20270101.lyp`,
+		fileSizeMB: 0.6,
+		isCompressed: false,
+		folder: "photonics/reconstructions",
+		previewOverviewUrl: `${PREVIEWS_BASE_URL}/wang2017e-si-delay-line.png`,
+	},
+
+	{
 		id: "wang2023m-si-mwp-filter",
 		name: "Silicon microwave photonic filter with eight delay spirals (reconstruction)",
 		description:
