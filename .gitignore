@@ -41,3 +41,6 @@ artifacts/devlog-008/
 
 # DevLog-009 showcase video frames, clips and logs
 artifacts/showcase-video/
+
+# Cloudflare Wrangler local state
+.wrangler/

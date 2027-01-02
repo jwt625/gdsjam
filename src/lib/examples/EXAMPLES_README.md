@@ -917,6 +917,7 @@ To add a new example:
 4. Add entry to `examples.ts` with all required metadata; `description` and `attribution` show on the gallery card and hold at most 15 words each (test `tests/sidepanel/exampleCardText.test.ts`); the full credit goes in this file
 5. Set `folder` (directory in the side-panel example tree, for example `photonics/gdsfactory`) and, when a layout-vs-schematic manifest exists, `lvsUrl`; when a KLayout layer properties file exists, `lypUrl`
 6. Generate the preview with `node scripts/generate-previews.js --only <id>` (see the script header)
+7. Generate the link preview card with `node --experimental-strip-types scripts/link-preview-cards.mjs --only <id>` and commit `public/og/<id>.jpg` (test `tests/linkPreviews/linkPreviews.test.ts`)
 
 ### File Size Guidelines
 

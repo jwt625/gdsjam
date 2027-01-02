@@ -1,0 +1,6 @@
+# Link previews for gdsjam.com. Deploy and route setup: README.md in this folder.
+name = "gdsjam-link-previews"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false

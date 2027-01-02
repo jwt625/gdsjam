@@ -10,6 +10,7 @@
 import { derived, get, type Readable, writable } from "svelte/store";
 import { isEmbeddedPage } from "../../lib/embed/embedMode";
 import { EXAMPLES, getExampleById } from "../../lib/examples/examples";
+import { LEGACY_LVS_EXAMPLE_ID } from "../../lib/examples/linkPreviews";
 import { exampleLoadingId, openExampleInViewer } from "../../lib/examples/openInViewer";
 import { lypParamFromSearch } from "../../lib/layers/lyp";
 import { isLvsFileName, lvsParamFromSearch } from "../../lib/lvs/activation";
@@ -34,8 +35,6 @@ import LvsPanelTab from "./LvsPanelTab.svelte";
 
 export const LVS_TAB_ID = "lvs";
 
-/** Old LVS links (selection without `example=`) were made when this was the only example with a manifest. */
-const LEGACY_LVS_EXAMPLE_ID = "infinera-pic";
 /** Circuit-like stroke icon (24x24, square caps). */
 const LVS_ICON = "M3 6h6v4H3zM15 14h6v4h-6zM9 8h3v8h3M3 18h6M6 10v8";
 
