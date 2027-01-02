@@ -151,6 +151,8 @@ export class ViewerKeyModeController {
 	}
 
 	private handleCKeyUp(_event: KeyboardEvent): void {
+		// pressed in a text field: "cc" typed quickly is not a double press
+		if (this.cKeyDownTime === null) return;
 		if (this.cKeyHoldTimer) {
 			clearTimeout(this.cKeyHoldTimer);
 			this.cKeyHoldTimer = null;
@@ -170,11 +172,9 @@ export class ViewerKeyModeController {
 			this.callbacks.toggleCommentPanel();
 			this.lastCKeyPressTime = null;
 		} else {
-			if (this.cKeyDownTime !== null) {
-				const holdDuration = now - this.cKeyDownTime;
-				if (holdDuration < COMMENT_HOLD_DURATION_MS) {
-					this.callbacks.toggleCommentMode();
-				}
+			const holdDuration = now - this.cKeyDownTime;
+			if (holdDuration < COMMENT_HOLD_DURATION_MS) {
+				this.callbacks.toggleCommentMode();
 			}
 			this.lastCKeyPressTime = now;
 		}

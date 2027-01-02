@@ -4,12 +4,78 @@
  * At minimap scale a dense layout (dummy fill, pad dot arrays) becomes tens of
  * thousands of sub-pixel proxy boxes. Filling and framing them as Canvas2D
  * paths took 0.74 s for 29k boxes (DevLog-008-26), and a frame around each
- * one paints the layer as an opaque blanket. Instead the axis-aligned
- * proxies of a layer are accumulated here as exact per-pixel area coverage
+ * one paints the layer as an opaque blanket. Instead the proxies of a
+ * layer, also those of rotated lattices, are accumulated here as exact per-pixel area coverage
  * (clamped to 1) and painted once as an alpha mask in the layer's fill.
  */
 
-/** Pixel area covered by axis-aligned boxes, accumulated per pixel of a width x height target. */
+function ringArea(ring: Float64Array, n: number): number {
+	let sum = 0;
+	for (let i = 0, j = n - 1; i < n; j = i++)
+		sum +=
+			(ring[2 * j] as number) * (ring[2 * i + 1] as number) -
+			(ring[2 * i] as number) * (ring[2 * j + 1] as number);
+	return sum / 2;
+}
+
+function ringBounds(
+	ring: Float64Array,
+	n: number,
+	out: [number, number, number, number],
+): [number, number, number, number] {
+	out[0] = out[1] = Infinity;
+	out[2] = out[3] = -Infinity;
+	for (let i = 0; i < n; i++) {
+		const x = ring[2 * i] as number;
+		const y = ring[2 * i + 1] as number;
+		if (x < out[0]) out[0] = x;
+		if (y < out[1]) out[1] = y;
+		if (x > out[2]) out[2] = x;
+		if (y > out[3]) out[3] = y;
+	}
+	return out;
+}
+
+/** Keep the part of a convex ring where `side * (coordinate[axis] - at) >= 0`; returns its corner count. */
+function clipRing(
+	ring: Float64Array,
+	n: number,
+	axis: 0 | 1,
+	at: number,
+	side: 1 | -1,
+	out: Float64Array,
+): number {
+	let m = 0;
+	for (let i = 0, j = n - 1; i < n; j = i++) {
+		const di = side * ((ring[2 * i + axis] as number) - at);
+		const dj = side * ((ring[2 * j + axis] as number) - at);
+		const xi = ring[2 * i] as number;
+		const yi = ring[2 * i + 1] as number;
+		if (di >= 0 !== dj >= 0) {
+			const t = dj / (dj - di);
+			const xj = ring[2 * j] as number;
+			const yj = ring[2 * j + 1] as number;
+			out[2 * m] = xj + t * (xi - xj);
+			out[2 * m + 1] = yj + t * (yi - yj);
+			m++;
+		}
+		if (di >= 0) {
+			out[2 * m] = xi;
+			out[2 * m + 1] = yi;
+			m++;
+		}
+	}
+	return m;
+}
+
+/** Shorter side of a parallelogram (4 corners, ring order). */
+export function shortSide(q: ArrayLike<number>): number {
+	const a = Math.hypot((q[2] as number) - (q[0] as number), (q[3] as number) - (q[1] as number));
+	const b = Math.hypot((q[4] as number) - (q[2] as number), (q[5] as number) - (q[3] as number));
+	return Math.min(a, b);
+}
+
+/** Pixel area covered by boxes and convex quads, accumulated per pixel of a width x height target. */
 export class CoverageRaster {
 	width = 0;
 	height = 0;
@@ -19,6 +85,12 @@ export class CoverageRaster {
 	minY = 0;
 	maxX = 0;
 	maxY = 0;
+	// scratch rings of addQuad: a quad clipped by four half planes has at most 8 corners
+	private readonly ring = new Float64Array(8);
+	private readonly row = new Float64Array(16);
+	private readonly clipA = new Float64Array(16);
+	private readonly clipB = new Float64Array(16);
+	private readonly bounds: [number, number, number, number] = [0, 0, 0, 0];
 
 	/** Clear to zero coverage for a width x height target (reuses the buffer). */
 	reset(width: number, height: number): void {
@@ -64,6 +136,40 @@ export class CoverageRaster {
 			for (let c = c0; c < c1; c++) {
 				const wx = Math.min(bx, c + 1) - Math.max(ax, c);
 				if (wx > 0) cov[row + c] = (cov[row + c] as number) + wx * wy;
+			}
+		}
+		if (c0 < this.minX) this.minX = c0;
+		if (c1 > this.maxX) this.maxX = c1;
+		if (r0 < this.minY) this.minY = r0;
+		if (r1 > this.maxY) this.maxY = r1;
+	}
+
+	/** Add the exact pixel-area overlap of a convex quad (4 corners, x/y interleaved, ring order). */
+	addQuad(q: ArrayLike<number>): void {
+		for (let k = 0; k < 8; k++) this.ring[k] = q[k] as number;
+		const [x0, y0, x1, y1] = ringBounds(this.ring, 4, this.bounds);
+		const c0 = Math.max(0, Math.floor(x0));
+		const c1 = Math.min(this.width, Math.ceil(x1));
+		const r0 = Math.max(0, Math.floor(y0));
+		const r1 = Math.min(this.height, Math.ceil(y1));
+		if (!(c1 > c0 && r1 > r0)) return;
+		const cov = this.coverage;
+		if (c1 - c0 === 1 && r1 - r0 === 1 && x0 >= c0 && x1 <= c1 && y0 >= r0 && y1 <= r1) {
+			// inside one pixel, the common case for dummy fill
+			cov[r0 * this.width + c0] =
+				(cov[r0 * this.width + c0] as number) + Math.abs(ringArea(this.ring, 4));
+		} else {
+			for (let r = r0; r < r1; r++) {
+				let n = clipRing(this.ring, 4, 1, r, 1, this.clipA);
+				n = clipRing(this.clipA, n, 1, r + 1, -1, this.row);
+				if (n < 3) continue;
+				for (let c = c0; c < c1; c++) {
+					let m = clipRing(this.row, n, 0, c, 1, this.clipA);
+					m = clipRing(this.clipA, m, 0, c + 1, -1, this.clipB);
+					if (m >= 3)
+						cov[r * this.width + c] =
+							(cov[r * this.width + c] as number) + Math.abs(ringArea(this.clipB, m));
+				}
 			}
 		}
 		if (c0 < this.minX) this.minX = c0;

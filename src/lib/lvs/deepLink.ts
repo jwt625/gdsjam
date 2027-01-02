@@ -2,7 +2,7 @@
  * Self-contained links (DevLog-008-19): the URL names the loaded layout's source, so a link to an
  * LVS selection opens the same layout and manifest in a fresh page.
  * - `example=<id>`: a built-in example (layout, layer properties and LVS manifest as on a click);
- * - `url=<link>` (+ `lvs=`, `lyp=`): a remote file;
+ * - `url=<link>` (+ `lvs=`, `lyp=`, `review=`): a remote file;
  * - local files and session downloads cannot be linked: no source and no LVS view parameters.
  * Pure helpers; the wiring is in `src/components/lvs/lvsIntegration.ts` and `App.svelte`.
  */
@@ -12,20 +12,21 @@ import { URL_KEYS } from "./urlState";
 
 export const EXAMPLE_PARAM = "example";
 /** Parameters that name the layout and its side files. */
-const SOURCE_PARAMS = [EXAMPLE_PARAM, "url", "lvs", "lyp"] as const;
+const SOURCE_PARAMS = [EXAMPLE_PARAM, "url", "lvs", "lyp", "review"] as const;
 
 export type LayoutSource =
 	/**
-	 * `lvs` / `lyp`: the start-up URL's manifest / layer properties were applied to this example
-	 * (they replace the example's own), so the URL keeps them to reproduce what is shown.
+	 * `lvs` / `lyp` / `review`: the start-up URL's manifest / layer properties / review list were
+	 * applied to this example (the first two replace the example's own), so the URL keeps them to
+	 * reproduce what is shown.
 	 */
-	| { kind: "example"; id: string; lvs?: boolean; lyp?: boolean }
+	| { kind: "example"; id: string; lvs?: boolean; lyp?: boolean; review?: boolean }
 	| { kind: "url"; url: string }
 	| { kind: "local" };
 
 /**
  * Query string (without "?") naming `source`, other parameters kept; null when the URL already
- * says so. An example drops `url`, and `lvs` / `lyp` unless they were applied to it. Local layouts
+ * says so. An example drops `url`, and `lvs` / `lyp` / `review` unless they were applied to it. Local layouts
  * drop every source and LVS view parameter: a link cannot reproduce them.
  */
 export function searchForLayoutSource(search: string, source: LayoutSource): string | null {
@@ -36,6 +37,7 @@ export function searchForLayoutSource(search: string, source: LayoutSource): str
 		q.delete("url");
 		if (!source.lvs) q.delete("lvs");
 		if (!source.lyp) q.delete("lyp");
+		if (!source.review) q.delete("review");
 	} else if (source.kind === "url") {
 		if (q.get("url") !== source.url) q.set("url", source.url);
 		q.delete(EXAMPLE_PARAM);

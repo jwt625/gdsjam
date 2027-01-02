@@ -11,17 +11,26 @@
  * - No animations (instant display)
  */
 import { untrack } from "svelte";
+import { MAX_COMMENT_CHARS } from "../../lib/comments/utils";
 
 interface Props {
 	visible: boolean;
-	onSubmit: (content: string) => void;
+	/** Return false when the comment was refused: the dialog stays open with its text. */
+	onSubmit: (content: string) => boolean;
 	onCancel: () => void;
 	initialContent?: string;
+	title?: string;
 }
 
-let { visible = $bindable(false), onSubmit, onCancel, initialContent = "" }: Props = $props();
+let {
+	visible = $bindable(false),
+	onSubmit,
+	onCancel,
+	initialContent = "",
+	title = "Add Comment",
+}: Props = $props();
 
-const MAX_CHARS = 1000;
+const MAX_CHARS = MAX_COMMENT_CHARS;
 // initial value only; later prop changes do not reset the draft
 let content = $state(untrack(() => initialContent));
 let textareaElement: HTMLTextAreaElement | null = $state(null);
@@ -44,7 +53,7 @@ function handleSubmit() {
 		return;
 	}
 
-	onSubmit(content.trim());
+	if (!onSubmit(content.trim())) return;
 	content = "";
 	visible = false;
 }
@@ -116,7 +125,7 @@ $effect(() => {
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div class="modal-backdrop" onclick={handleBackdropClick} onkeydown={handleBackdropKeyDown}>
 		<div class="modal-content">
-			<h3>Add Comment</h3>
+			<h3>{title}</h3>
 			<textarea
 				bind:this={textareaElement}
 				bind:value={content}

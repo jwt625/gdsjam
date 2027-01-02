@@ -26,6 +26,7 @@ import type { C3RendererLike } from "../../lib/lvs/rendererProbe";
 import { type LvsMode, type LvsSel, selExists, selKey } from "../../lib/lvs/selection";
 import { LvsSession } from "../../lib/lvs/session";
 import { type LvsUrlState, viewStateFromSearch } from "../../lib/lvs/urlState";
+import { reviewParamFromSearch } from "../../lib/review/parse";
 import { collaborationStore } from "../../stores/collaborationStore";
 import { gdsStore } from "../../stores/gdsStore";
 import { registerFileHandler, registerSidePanelTab, sidePanel } from "../sidepanel";
@@ -149,10 +150,11 @@ function replaceSearch(search: string): void {
 /** Keeps `layoutLinkable` and the layout source in the URL (not in embed mode or a session). */
 function trackLayoutSource(): () => void {
 	const embedded = isEmbeddedPage();
-	// The sessions apply the start-up `lvs` / `lyp` to the first layout loaded (same parsers).
-	let sideFiles: { lvs: boolean; lyp: boolean } | null = {
+	// The sessions apply the start-up `lvs` / `lyp` / `review` to the first layout loaded (same parsers).
+	let sideFiles: { lvs: boolean; lyp: boolean; review: boolean } | null = {
 		lvs: lvsParamFromSearch(location.search) !== null,
 		lyp: lypParamFromSearch(location.search) !== null,
+		review: reviewParamFromSearch(location.search) !== null,
 	};
 	let doc: unknown = null;
 	return gdsStore.subscribe((s) => {
@@ -162,7 +164,7 @@ function trackLayoutSource(): () => void {
 		const exampleId = get(exampleLoadingId);
 		const viaUrl = urlLoad && urlLoad.fileName === s.fileName ? urlLoad.url : null;
 		urlLoad = null;
-		const applied = sideFiles ?? { lvs: false, lyp: false };
+		const applied = sideFiles ?? { lvs: false, lyp: false, review: false };
 		sideFiles = null;
 		const source: LayoutSource = exampleId
 			? { kind: "example", id: exampleId, ...applied }

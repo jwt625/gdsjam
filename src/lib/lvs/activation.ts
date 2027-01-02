@@ -121,11 +121,16 @@ export function isLvsFileName(name: string): boolean {
 	return /\.lvs\.json(\.gz)?$/i.test(name);
 }
 
-/** The `lvs` query parameter: an absolute http(s) URL or a same-origin path, else null. */
-export function lvsParamFromSearch(search: string): string | null {
-	const raw = new URLSearchParams(search).get("lvs");
+/** Query parameter naming a file: an absolute http(s) URL or a same-origin path, else null. */
+export function linkedFileParam(search: string, name: string): string | null {
+	const raw = new URLSearchParams(search).get(name);
 	if (!raw) return null;
 	const v = raw.trim();
 	if (/^https?:\/\//i.test(v) || (v.startsWith("/") && !v.startsWith("//"))) return v;
 	return null;
+}
+
+/** The `lvs` query parameter: an absolute http(s) URL or a same-origin path, else null. */
+export function lvsParamFromSearch(search: string): string | null {
+	return linkedFileParam(search, "lvs");
 }

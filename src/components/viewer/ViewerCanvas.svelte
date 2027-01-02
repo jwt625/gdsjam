@@ -8,12 +8,13 @@ import type {
 } from "../../lib/collaboration/types";
 import { DEBUG_MEASUREMENT } from "../../lib/debug";
 import { KeyboardShortcutManager } from "../../lib/keyboard/KeyboardShortcutManager";
+import { createCommentController } from "../../lib/viewer/createCommentController";
 import type { ViewerRenderer } from "../../lib/viewer/initializeViewerRenderer";
 import { initializeViewerRenderer } from "../../lib/viewer/initializeViewerRenderer";
 import { dockedMinimapRect } from "../../lib/viewer/minimapDock";
 import { rightRailRect } from "../../lib/viewer/rightRail";
 import { setupViewerCollabSync } from "../../lib/viewer/setupViewerCollabSync";
-import { ViewerCommentController } from "../../lib/viewer/ViewerCommentController";
+import type { ViewerCommentController } from "../../lib/viewer/ViewerCommentController";
 import { ViewerKeyModeController } from "../../lib/viewer/ViewerKeyModeController";
 import { ViewerMeasurementController } from "../../lib/viewer/ViewerMeasurementController";
 import { collaborationStore } from "../../stores/collaborationStore";
@@ -31,6 +32,9 @@ import CommentInputModal from "../comments/CommentInputModal.svelte";
 import CommentPanel from "../comments/CommentPanel.svelte";
 // biome-ignore lint/correctness/noUnusedImports: Used in Svelte template
 import PickingLayer from "../hierarchy/PickingLayer.svelte";
+// biome-ignore lint/correctness/noUnusedImports: Used in Svelte template
+import ReviewRegion from "../review/ReviewRegion.svelte";
+import { reviewSession } from "../review/reviewIntegration";
 // biome-ignore lint/correctness/noUnusedImports: Used in Svelte template
 import LayerPanel from "../ui/LayerPanel.svelte";
 // biome-ignore lint/correctness/noUnusedImports: Used in Svelte template
@@ -83,10 +87,15 @@ let commentPanelVisible = $state(false);
 // Comment display state
 const comments = $derived($commentStore.comments);
 const allCommentsVisible = $derived($commentStore.allCommentsVisible);
-const commentPermissions = $derived($commentStore.permissions);
 const rootComments = $derived(
 	Array.from(comments.values()).filter((comment) => comment.parentId === null),
 );
+// The selected review item (DevLog-010-00): comments placed meanwhile belong to it
+const review = reviewSession();
+const reviewNumber = $derived(
+	($review.list?.items.findIndex((item) => item.id === $review.selectedId) ?? -1) + 1,
+);
+const reviewItem = $derived($review.list?.items[reviewNumber - 1] ?? null);
 // Track viewport changes to trigger comment bubble position updates
 let viewportVersion = $state(0);
 
@@ -250,13 +259,15 @@ function handleCanvasClick(event: MouseEvent | PointerEvent): void {
 /**
  * Handle comment submission from modal
  */
-function handleCommentSubmit(content: string): void {
-	const submitted = commentController?.submitComment(content, pendingCommentPosition) ?? false;
-	if (!submitted) return;
+function handleCommentSubmit(content: string): boolean {
+	const submitted =
+		commentController?.submitComment(content, pendingCommentPosition, reviewItem?.id) ?? false;
+	if (!submitted) return false;
 
 	pendingCommentPosition = null;
 	showCommentModal = false;
 	commentModeActive = false;
+	return true;
 }
 
 /**
@@ -412,17 +423,9 @@ onMount(() => {
 		MOBILE_BREAKPOINT,
 	);
 
-	commentController = new ViewerCommentController({
+	commentController = createCommentController({
 		getRenderer: () => renderer,
 		getCanvas: () => canvas,
-		getCommentsCount: () => comments.size,
-		getIsInSession: () => $collaborationStore.isInSession,
-		getIsHost: () => $collaborationStore.isHost,
-		getCommentPermissions: () => commentPermissions,
-		getSessionManager: () => collaborationStore.getSessionManager(),
-		checkRateLimit: (userId, isHost) => commentStore.checkRateLimit(userId, isHost),
-		showToast: (message) => commentStore.showToast(message),
-		addComment: (comment, isInSession) => commentStore.addComment(comment, isInSession),
 	});
 
 	keyModeController = new ViewerKeyModeController({
@@ -874,6 +877,7 @@ function toggleMinimap() {
 	<!-- Comment input modal -->
 	<CommentInputModal
 		visible={showCommentModal}
+		title={reviewItem ? `Comment on ${reviewNumber}: ${reviewItem.title}` : undefined}
 		onSubmit={handleCommentSubmit}
 		onCancel={handleCommentCancel}
 	/>
@@ -883,6 +887,16 @@ function toggleMinimap() {
 		visible={commentPanelVisible}
 		onRecenterViewport={handleRecenterViewport}
 	/>
+
+	{#if renderer && reviewItem && $gdsStore.document}
+		<ReviewRegion
+			bbox={reviewItem.bbox}
+			number={reviewNumber}
+			databaseMeters={$gdsStore.document.units.database}
+			{renderer}
+			{viewportVersion}
+		/>
+	{/if}
 
 	<!-- Comment bubbles -->
 	{#if allCommentsVisible && renderer}
@@ -1158,7 +1172,8 @@ function toggleMinimap() {
 		font-size: 13px;
 		font-weight: 500;
 		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-		z-index: 1000;
+		/* above the comment dialog, which stays open when a comment is refused */
+		z-index: 10001;
 		/* NO ANIMATIONS */
 		transition: none;
 	}

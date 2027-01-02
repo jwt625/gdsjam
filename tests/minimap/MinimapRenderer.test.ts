@@ -88,6 +88,22 @@ describe("MinimapRenderer (Canvas2D)", () => {
 		renderer.destroy();
 	});
 
+	it("draws nothing while paused and catches up on resume", async () => {
+		const { renderer, source } = await setup();
+		const frames: FrameRequestCallback[] = [];
+		vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => frames.push(cb));
+		renderer.setPaused(true);
+		renderer.setLayerStyle(new Map([["1:0", false]]));
+		renderer.renderNow();
+		expect(frames).toHaveLength(0);
+		expect(source.draws).toHaveLength(1);
+		renderer.setPaused(false);
+		expect(frames).toHaveLength(1);
+		frames[0]?.(0);
+		expect(source.draws).toHaveLength(2);
+		renderer.destroy();
+	});
+
 	it("draws the viewport outline at the mapped position", async () => {
 		const { renderer } = await setup();
 		renderer.updateViewportOutline({ minX: 500, minY: 250, maxX: 1500, maxY: 750 });

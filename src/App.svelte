@@ -10,6 +10,7 @@ import {
 	openStartupLayout,
 	requestViewState,
 } from "./components/lvs/lvsIntegration";
+import ReviewHost from "./components/review/ReviewHost.svelte";
 import SidePanel from "./components/sidepanel/SidePanel.svelte";
 import ErrorToast from "./components/ui/ErrorToast.svelte";
 import FileUpload from "./components/ui/FileUpload.svelte";
@@ -641,6 +642,7 @@ onDestroy(() => {
 		<SidePanel />
 	{/if}
 	<LvsHost />
+	<ReviewHost />
 
 	<div class="viewer-wrapper" bind:this={viewerWrapper}>
 		<RenderDiagnosticsBanner diagnostics={$gdsStore.renderDiagnostics} />

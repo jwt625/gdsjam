@@ -18,6 +18,7 @@ import {
 	isAxisAlignedQuad,
 	paintCoverage,
 	scratchContextFor,
+	shortSide,
 } from "./proxyCoverage";
 import { layerKeyOf, type RenderBatch } from "./renderSource";
 import {
@@ -193,7 +194,7 @@ export function createMinimapSource(
 				}
 				ctx.setTransform(1, 0, 0, 1, 0, 0);
 				// Proxies stand for geometry below the proxy size (small cells, collapsed
-				// AREF lattices such as dummy fill). Axis-aligned ones are painted as
+				// AREF lattices such as dummy fill). They are painted as
 				// per-pixel area coverage in the layer fill, without frames: a 1 px frame
 				// around each sub-pixel proxy would paint dense fill as an opaque blanket
 				// over the layers below it. Hollow layers keep frames on proxies of 2 px
@@ -220,6 +221,9 @@ export function createMinimapSource(
 								raster.addBox(x0, y0, x1, y1);
 								continue;
 							}
+						} else if (raster && (fillLayer || shortSide(quad) < 2)) {
+							raster.addQuad(quad);
+							continue;
 						}
 						if (pathCount === 0) ctx.beginPath();
 						pathCount++;

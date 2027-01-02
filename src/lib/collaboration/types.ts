@@ -180,6 +180,8 @@ export interface Comment {
 	deleted: boolean;
 	/** Soft-delete timestamp (null if not deleted) */
 	deletedAt: number | null;
+	/** Id of the review item the comment belongs to (DevLog-010-00); absent for a general comment */
+	reviewItemId?: string;
 }
 
 /**

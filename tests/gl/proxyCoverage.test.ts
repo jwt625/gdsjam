@@ -50,6 +50,46 @@ describe("coverage raster", () => {
 		expect(Array.from(data)).toEqual([255, 255, 255, 128, 255, 255, 255, 128]);
 	});
 
+	it("accumulates the exact pixel-area overlap of tilted quads", () => {
+		const raster = new CoverageRaster();
+		raster.reset(4, 4);
+		// Diamond of area 2 around a pixel corner: 0.5 in each of the four pixels, either winding.
+		raster.addQuad([2, 1, 3, 2, 2, 3, 1, 2]);
+		for (const [x, y] of [
+			[1, 1],
+			[2, 1],
+			[1, 2],
+			[2, 2],
+		] as const)
+			expect(raster.at(x, y)).toBeCloseTo(0.5);
+		expect([raster.minX, raster.minY, raster.maxX, raster.maxY]).toEqual([1, 1, 3, 3]);
+		raster.reset(4, 4);
+		raster.addQuad([1, 2, 2, 3, 3, 2, 2, 1]);
+		expect(raster.at(1, 1)).toBeCloseTo(0.5);
+		// Inside one pixel: the area of the quad.
+		raster.addQuad([0.5, 0.2, 0.8, 0.5, 0.5, 0.8, 0.2, 0.5]);
+		expect(raster.at(0, 0)).toBeCloseTo(0.18);
+		// An axis-aligned quad gives the same coverage as the box.
+		const box = new CoverageRaster();
+		box.reset(4, 4);
+		box.addBox(0.3, 0.6, 2.7, 3.2);
+		raster.reset(4, 4);
+		raster.addQuad([0.3, 0.6, 2.7, 0.6, 2.7, 3.2, 0.3, 3.2]);
+		for (let y = 0; y < 4; y++)
+			for (let x = 0; x < 4; x++) expect(raster.at(x, y)).toBeCloseTo(box.at(x, y));
+	});
+
+	it("clips tilted quads to the target", () => {
+		const raster = new CoverageRaster();
+		raster.reset(2, 2);
+		raster.addQuad([10, 9, 11, 10, 10, 11, 9, 10]);
+		expect(raster.isEmpty()).toBe(true);
+		// Diamond around the origin: one quadrant is on the target.
+		raster.addQuad([0, -1, 1, 0, 0, 1, -1, 0]);
+		expect(raster.at(0, 0)).toBeCloseTo(0.5);
+		expect([raster.minX, raster.minY, raster.maxX, raster.maxY]).toEqual([0, 0, 1, 1]);
+	});
+
 	it("recognizes axis-aligned quads in either winding", () => {
 		expect(isAxisAlignedQuad([0, 0, 2, 0, 2, 1, 0, 1])).toBe(true);
 		expect(isAxisAlignedQuad([0, 0, 0, 1, 2, 1, 2, 0])).toBe(true);
@@ -62,7 +102,7 @@ describe("coverage raster", () => {
  * 3 mm x 2.5 mm die, under one 20 um waveguide strip on a second layer. More lattice proxies than
  * the old 20,000-item minimap cap.
  */
-function denseFillScene(): RenderSource {
+function denseFillScene(rotation = 0): RenderSource {
 	const b = new RenderSourceBuilder("dense-fill");
 	const wg = b.layer(1, 0);
 	const fill = b.layer(84, 0);
@@ -78,6 +118,7 @@ function denseFillScene(): RenderSource {
 				rowPitch: [0, 0],
 				x: i * 30_000,
 				y: j * 12_000,
+				rotation,
 			});
 		}
 	}
@@ -173,6 +214,27 @@ describe("minimap source on dense fill", () => {
 		expect(mean).toBeLessThan(0.5);
 		const opaque = alpha.filter((a) => a > 0.99).length / alpha.length;
 		expect(opaque).toBeLessThan(0.05);
+	});
+
+	it("paints tilted lattices as coverage too, without one path of all outlines", () => {
+		const scene = prepareScene(denseFillScene(30));
+		const { target, painted, strokes } = recordingContexts(600, 504);
+		const lineTo = vi.spyOn(target, "lineTo");
+		const source = createMinimapSource(
+			() => scene,
+			() => scene.source.topCellIds,
+			{ getStyle: () => resolveLayerStyles(scene, new Map(), "pattern", 1) },
+		);
+		const stats = source.drawInto(
+			target,
+			{ minX: -900, minY: -900, maxX: 3_000_000, maxY: 2_520_000 },
+			600,
+			504,
+		);
+		expect(stats.proxies).toBe(21_000);
+		expect(painted).toHaveLength(1);
+		expect(strokes).toHaveLength(1); // the waveguide strip's frame only
+		expect(lineTo.mock.calls.length).toBeLessThan(100);
 	});
 
 	it("falls back to filled paths when no scratch canvas is available", () => {

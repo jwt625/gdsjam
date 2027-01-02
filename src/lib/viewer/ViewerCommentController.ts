@@ -1,5 +1,6 @@
 import type { SessionManager } from "../collaboration/SessionManager";
 import type { Comment, CommentPermissions } from "../collaboration/types";
+import { MAX_COMMENTS } from "../comments/utils";
 import { generateUUID } from "../utils/uuid";
 import type { ViewerRenderer } from "./initializeViewerRenderer";
 
@@ -103,11 +104,16 @@ export class ViewerCommentController {
 		});
 	}
 
-	submitComment(content: string, pendingPosition: WorldPoint | null): boolean {
+	/** Add a comment; false when it was refused (the reason is shown as a toast). */
+	submitComment(
+		content: string,
+		pendingPosition: WorldPoint | null,
+		reviewItemId?: string,
+	): boolean {
 		if (!pendingPosition) return false;
 
 		const currentCommentCount = this.callbacks.getCommentsCount();
-		if (currentCommentCount >= 100) {
+		if (currentCommentCount >= MAX_COMMENTS) {
 			this.callbacks.showToast("Comment limit reached (100 comments maximum)");
 			return false;
 		}
@@ -150,6 +156,7 @@ export class ViewerCommentController {
 			rootId: "",
 			deleted: false,
 			deletedAt: null,
+			...(reviewItemId ? { reviewItemId } : {}),
 		};
 		comment.rootId = comment.id;
 
