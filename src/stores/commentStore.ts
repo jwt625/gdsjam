@@ -40,6 +40,11 @@ function normalizeComment(raw: Comment): Comment {
 	};
 }
 
+/** Review comments start small: a preview bubble would cover the region under review. */
+function initialDisplayState(comment: Comment): CommentDisplayState {
+	return comment.reviewItemId ? "minimal" : "preview";
+}
+
 function toPersistableComments(
 	comments: Map<string, CommentWithDisplayState>,
 ): Map<string, Comment> {
@@ -65,9 +70,20 @@ function createCommentStore() {
 		permissions: { ...DEFAULT_PERMISSIONS },
 		fileIdentifier: null,
 		toastMessage: null,
+		saveFailed: false,
 	};
 
 	const { subscribe, set, update } = writable<CommentStoreState>(initialState);
+
+	/** Deferred: saving runs inside `update` callbacks, whose result would overwrite this. */
+	const reportSave = (ok: boolean) =>
+		queueMicrotask(() => {
+			if (get({ subscribe }).saveFailed === ok) update((state) => ({ ...state, saveFailed: !ok }));
+			if (!ok)
+				commentStore.showToast(
+					"Comments could not be saved in this browser (storage full or blocked)",
+				);
+		});
 
 	return {
 		subscribe,
@@ -78,13 +94,10 @@ function createCommentStore() {
 		 */
 		initializeForFile: (fileName: string, fileSize: number) => {
 			const fileIdentifier = `${fileName}_${fileSize}`;
+			// Already initialized: reading again would drop comments that could not be saved
+			if (get({ subscribe }).fileIdentifier === fileIdentifier) return;
 
 			update((state) => {
-				// Skip if already initialized for this file
-				if (state.fileIdentifier === fileIdentifier) {
-					return state;
-				}
-
 				return {
 					...state,
 					fileIdentifier,
@@ -93,14 +106,12 @@ function createCommentStore() {
 					allCommentsVisible: true,
 					previousVisibilityState: true,
 					rateLimits: new Map(),
+					saveFailed: false,
 				};
 			});
 
-			// Load from localStorage (solo mode) - only if we actually initialized
-			const currentState = get({ subscribe });
-			if (currentState.fileIdentifier === fileIdentifier) {
-				commentStore.loadFromLocalStorage(fileIdentifier);
-			}
+			// Load from localStorage (solo mode)
+			commentStore.loadFromLocalStorage(fileIdentifier);
 		},
 
 		/**
@@ -146,7 +157,10 @@ function createCommentStore() {
 				const commentsMap = new Map(
 					commentsArray.map((c) => {
 						const normalized = normalizeComment(c);
-						return [normalized.id, { ...normalized, displayState: "preview" as const }] as const;
+						return [
+							normalized.id,
+							{ ...normalized, displayState: initialDisplayState(normalized) },
+						] as const;
 					}),
 				);
 
@@ -167,8 +181,10 @@ function createCommentStore() {
 				const key = `${STORAGE_KEY_PREFIX}${fileIdentifier}`;
 				const commentsArray = Array.from(comments.values());
 				localStorage.setItem(key, JSON.stringify(commentsArray));
+				reportSave(true);
 			} catch (error) {
 				console.error("[commentStore] Failed to save to localStorage:", error);
+				reportSave(false);
 			}
 		},
 
@@ -194,7 +210,7 @@ function createCommentStore() {
 						// New comment - default to preview state
 						newCommentsMap.set(normalized.id, {
 							...normalized,
-							displayState: "preview" as const,
+							displayState: initialDisplayState(normalized),
 						});
 					}
 				}
@@ -251,7 +267,7 @@ function createCommentStore() {
 				// Add default display state
 				const commentWithState: CommentWithDisplayState = {
 					...normalized,
-					displayState: "preview",
+					displayState: initialDisplayState(normalized),
 				};
 				newComments.set(normalized.id, commentWithState);
 

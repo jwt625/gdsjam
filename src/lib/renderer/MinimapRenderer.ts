@@ -76,6 +76,7 @@ export class MinimapRenderer {
 	private participantViewports: ParticipantViewport[] = [];
 	private participantViewportBounds: ParticipantViewportScreenBounds[] = [];
 	private frameHandle: number | null = null;
+	private paused = false;
 
 	private stats: MinimapRenderStats = {
 		instanceCount: 0,
@@ -223,8 +224,15 @@ export class MinimapRenderer {
 		return { x: fit.offsetX + x * fit.scale, y: fit.offsetY - y * fit.scale };
 	}
 
+	/** Nothing is drawn while paused (the minimap is not shown); what changed is drawn on resume. */
+	setPaused(paused: boolean): void {
+		if (paused === this.paused) return;
+		this.paused = paused;
+		if (!paused) this.scheduleDraw();
+	}
+
 	private scheduleDraw(): void {
-		if (!this.isInitialized || this.frameHandle !== null) return;
+		if (this.paused || !this.isInitialized || this.frameHandle !== null) return;
 		this.frameHandle = requestAnimationFrame(() => {
 			this.frameHandle = null;
 			this.draw();
@@ -283,7 +291,8 @@ export class MinimapRenderer {
 	}
 
 	private draw(): void {
-		if (!this.context || !this.thumbnail || this.widthPx <= 0 || this.heightPx <= 0) return;
+		if (this.paused || !this.context || !this.thumbnail || this.widthPx <= 0 || this.heightPx <= 0)
+			return;
 		const ctx = this.context;
 		const thumbnail = this.thumbnail;
 		this.ensureThumbnail(thumbnail);

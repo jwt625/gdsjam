@@ -150,8 +150,37 @@ Native file picker with GDS/DXF filters, file watching with auto-reload (500 ms 
 | `?example=<id>` | Open a built-in example (for example `infinera-pic`) with its layer properties and LVS manifest; with `lvsmode`, `lvssel`, `lvssvb`, `lvsview` the LVS view opens at that selection (the address bar keeps these while the view is open) |
 | `?lvs=<URL>` | Load an LVS manifest (`.lvs.json`) for the layout and enable the LVS view |
 | `?lyp=<URL>` | Apply a KLayout layer properties file (`.lyp`) to the first layout loaded |
+| `?review=<URL>` | Load a review list (`.review.json`, see below) for the first layout loaded and open the Review tab |
 | `?embed=true` | Embed mode: viewer only (see below) |
 | `?sidepanel=true` | With `embed=true`, keep the side panel |
+
+### Review lists
+
+A review list names regions of a layout to look at. The Review tab zooms to each region, takes a verdict and comments, and exports them as JSON (`gdsjam-review-result/1`). Link it with `?review=`, open it from the Files tab, or drop it on the viewer.
+
+```json
+{
+  "schema": "gdsjam-review/1",
+  "title": "Coupler check",
+  "layout": "chip.gds",
+  "units": "um",
+  "created": "2027-01-01",
+  "items": [
+    {
+      "id": "input-coupler",
+      "title": "Input coupler",
+      "bbox": [10, 20, 60, 45],
+      "uncertain": "The gap is an estimate.",
+      "check": "Is the gap plausible?",
+      "layers": ["1/0", "3/10"],
+      "repeats": "one per channel"
+    }
+  ]
+}
+```
+
+- `bbox`: `[x0, y0, x1, y1]` in micrometers, y up; `layout`, `created`, `layers` and `repeats` are optional
+- Answers stay in the browser per layout file (name and size) and item `id`: keep ids when a list is revised
 
 ## Embedding (iframe)
 

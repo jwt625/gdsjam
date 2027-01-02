@@ -149,6 +149,7 @@ async function openFile(file: FileTreeFile, folder: string) {
 
 function fileIcon(file: FileTreeFile): string {
 	if (file.fileKind === "lvs") return ICONS.schematic;
+	if (file.fileKind === "review") return ICONS.review;
 	if (file.fileKind === "dxf") return ICONS.dxf;
 	return ICONS.layout;
 }
@@ -167,7 +168,7 @@ function fileTitle(file: FileTreeFile): string {
 			type="button"
 			class="tool-button"
 			onclick={handleOpenFolder}
-			title="Open a local folder and list its .gds, .gds.gz, .dxf, .lvs.json and .lyp files"
+			title="Open a local folder and list its .gds, .gds.gz, .dxf, .lvs.json, .review.json and .lyp files"
 			data-testid="side-panel-open-folder"
 		>
 			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">

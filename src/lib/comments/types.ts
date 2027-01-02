@@ -52,4 +52,6 @@ export interface CommentStoreState {
 	fileIdentifier: string | null;
 	/** Toast notification message (null = no toast) */
 	toastMessage: string | null;
+	/** The last write to localStorage failed: the comments exist only on this page */
+	saveFailed: boolean;
 }

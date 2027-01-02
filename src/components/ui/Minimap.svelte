@@ -574,7 +574,7 @@ $effect(() => {
 });
 
 // Keep the canvas backing store at the canvas box size in every placement (floating resize,
-// docking, column width changes). A collapsed or hidden minimap has no box and is skipped.
+// docking, column width changes). A collapsed or hidden minimap has no box and is not drawn.
 $effect(() => {
 	const renderer = minimapRenderer;
 	const content = contentElement;
@@ -582,7 +582,9 @@ $effect(() => {
 	const sync = () => {
 		// Fractional CSS size (a 202.5 px box at DPR 2 is 405 device px, not 406)
 		const r = content.getBoundingClientRect();
-		if (r.width > 0 && r.height > 0) renderer.resize(r.width, r.height);
+		const shown = r.width > 0 && r.height > 0;
+		renderer.setPaused(!shown);
+		if (shown) renderer.resize(r.width, r.height);
 	};
 	sync();
 	const observer = new ResizeObserver(sync);

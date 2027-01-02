@@ -2,6 +2,10 @@
  * Comment Utilities - Helper functions for comment feature
  */
 
+/** Limits shared by every place that adds comments. */
+export const MAX_COMMENTS = 100;
+export const MAX_COMMENT_CHARS = 1000;
+
 /**
  * Extract user initials from display name
  * Examples:

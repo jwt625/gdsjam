@@ -185,6 +185,18 @@ $effect(() => {
 				</section>
 
 				<section class="collapsible-section">
+					{@render sectionHeader("review", "Review Lists")}
+					{#if expanded["review"]}
+						<ul>
+							<li>Open a .review.json list from the Files tab, drop it on the viewer, or use <code>?review=</code>; the Review tab appears in the rail</li>
+							<li>Click an item to zoom to its region, or press <kbd>[</kbd> and <kbd>]</kbd> for the previous and next item</li>
+							<li>Give a verdict (OK, Wrong, Unsure; click again to clear) and add comments; press <kbd>C</kbd> and click on the layout to comment on an exact spot of the selected item</li>
+							<li>Answers are kept in this browser; Export JSON downloads them, also text not added yet</li>
+						</ul>
+					{/if}
+				</section>
+
+				<section class="collapsible-section">
 					{@render sectionHeader("measurement", "Measurement Mode")}
 					{#if expanded["measurement"]}
 						<ul>
@@ -247,6 +259,7 @@ $effect(() => {
 							<li><code>?example=&lt;id&gt;</code> opens a built-in example; with the LVS view open the address bar links to its selection</li>
 							<li><code>?lyp=&lt;link&gt;</code> applies a layer properties file to the first layout</li>
 							<li><code>?lvs=&lt;link&gt;</code> applies an LVS manifest to the first layout</li>
+							<li><code>?review=&lt;link&gt;</code> loads a review list for the first layout</li>
 							<li><code>?embed=true</code> viewer only, for iframes (add <code>&amp;sidepanel=1</code> to keep the side panel)</li>
 						</ul>
 					{/if}

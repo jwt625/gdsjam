@@ -1,0 +1,25 @@
+{
+	"schema": "gdsjam-review/1",
+	"title": "Two shapes",
+	"layout": "non_default_dbu.gds",
+	"units": "um",
+	"created": "2027-01-01",
+	"items": [
+		{
+			"id": "rectangle",
+			"title": "Rectangle",
+			"bbox": [1.25, -0.5, 3.75, 2],
+			"uncertain": "Its <b>width</b> is an estimate.",
+			"check": "Is 2.5 um plausible?",
+			"layers": ["1/7"],
+			"repeats": "once"
+		},
+		{
+			"id": "triangle",
+			"title": "Triangle",
+			"bbox": [5, 0, 6, 1.5],
+			"uncertain": "The tip may be cut.",
+			"check": "Does the tip reach 1.5 um?"
+		}
+	]
+}
