@@ -58,7 +58,17 @@ export function versionTitle(version: number, date: string | null = null): strin
 	return date ? `${base} (${unbroken(date)})` : base;
 }
 
+/** Short label of the model that did the reconstruction, e.g. "Opus 5.6". */
+export function builderLabel(builtBy: string): string {
+	return builtBy.replace(/^Claude /, "");
+}
+
+/** Hover text of the builder tag. */
+export function builderTitle(builtBy: string): string {
+	return `Reconstructed by ${builtBy}`;
+}
+
 /** Hover text of the `reviewed` tag. */
 export function reviewedTitle(reviewed: string): string {
-	return `Checked by hand by the site author against the source, last on ${unbroken(reviewed)}`;
+	return `Checked by hand by Wentao Jiang against the source, last on ${unbroken(reviewed)}`;
 }

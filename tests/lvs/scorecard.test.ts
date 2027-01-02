@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { EXAMPLES } from "../../src/lib/examples/examples";
 import {
+	builderLabel,
+	builderTitle,
 	reviewedTitle,
 	scorecardForManifestUrl,
 	versionTitle,
@@ -60,6 +62,7 @@ describe("reconstruction scorecards", () => {
 			const ex = EXAMPLES.find((e) => e.id === id);
 			const m = /_layout_(\d{4})(\d{2})(\d{2})(?:r\d+)?\.gds/.exec(ex?.url ?? "");
 			expect(m && `${m[1]}-${m[2]}-${m[3]}`, id).toBe(sc.version_date);
+			expect(sc.built_by, id).toMatch(/^Claude [A-Z][a-z]+ \d+(\.\d+)?$/);
 			if (sc.reviewed !== undefined) expect(sc.reviewed, id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 		}
 	});
@@ -73,8 +76,10 @@ describe("reconstruction scorecards", () => {
 		expect(versionTitle(1)).toBe("Version 1: the first published layout");
 		expect(versionTitle(11)).toBe("Version 11: the 11th published layout");
 		expect(versionTitle(22)).toBe("Version 22: the 22nd published layout");
+		expect(builderLabel("Claude Opus 5.6")).toBe("Opus 5.6");
+		expect(builderTitle("Claude Opus 5.6")).toBe("Reconstructed by Claude Opus 5.6");
 		expect(nb(reviewedTitle("2026-12-11"))).toBe(
-			"Checked by hand by the site author against the source, last on 2026-12-11",
+			"Checked by hand by Wentao Jiang against the source, last on 2026-12-11",
 		);
 	});
 });

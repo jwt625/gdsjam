@@ -1,11 +1,12 @@
 <script lang="ts">
 /**
  * Reconstruction confidence scorecard as a radar plot: one axis per aspect on a 1-5 scale, overall score and scoring
- * date above (with the layout version and, if the site author checked it by hand, a `reviewed` tag), the hovered (or
+ * date above (with the layout version, the model that built it and, if checked by hand, a `reviewed` tag), the hovered (or
  * focused) aspect's note below. Data: `ExampleScorecard` (photonics-atlas rubric).
  */
 import { versionTitle } from "../../lib/examples/scorecard";
 import type { ExampleScorecard } from "../../lib/examples/types";
+import BuilderTag from "./BuilderTag.svelte";
 import ReviewedTag from "./ReviewedTag.svelte";
 
 const { card, size = 260 }: { card: ExampleScorecard; size?: number } = $props();
@@ -56,7 +57,7 @@ const note = $derived(axes.find((p) => p.key === active));
 			<span class="ver" title={versionTitle(card.version, card.version_date)} data-testid="score-radar-version">v{card.version}</span>
 			{#if card.reviewed}<ReviewedTag date={card.reviewed} />{/if}
 		</span>
-		<span class="muted">{card.date}, <a href={card.rubric_url} target="_blank" rel="noopener noreferrer">rubric</a></span>
+		<span class="muted">{card.date}, <a href={card.rubric_url} target="_blank" rel="noopener noreferrer">rubric</a> <BuilderTag model={card.built_by} /></span>
 	</div>
 	<svg viewBox="-152 -78 304 158" width={size} height={(size * 158) / 304} aria-label="Confidence scores">
 		{#each [1, 2, 3, 4, 5] as k (k)}
